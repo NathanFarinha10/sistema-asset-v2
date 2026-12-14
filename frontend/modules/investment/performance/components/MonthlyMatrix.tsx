@@ -24,8 +24,6 @@ function Cell({ cell }: { cell: MatrixCell | null }) {
 /** A lâmina: retorno de cada mês (e o do benchmark, abaixo), por ano, com o total do ano. */
 export function MonthlyMatrix({ months }: { months: MonthlyRow[] }) {
   const rows = buildMonthlyMatrix(months);
-  const hasFirst = months.some((month) => month.primeiro_mes_parcial);
-  const hasOpen = months.some((month) => month.mes_incompleto);
 
   return (
     <div className="flex flex-col gap-2">
@@ -87,12 +85,6 @@ export function MonthlyMatrix({ months }: { months: MonthlyRow[] }) {
           </tbody>
         </table>
       </div>
-      {hasFirst || hasOpen ? (
-        <p className="text-caption text-ink-mute">
-          {hasFirst ? '* primeiro mês: conta do primeiro dia da série. ' : null}
-          {hasOpen ? '† mês ainda não fechado.' : null}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -61,8 +61,10 @@ export interface ClassDetailProps {
   canWrite: boolean;
   type: TypeFilter;
   situation: Situation;
-  /** Endereço da lista de classes ("← Todas as classes"). */
-  backHref: string;
+  /** Endereço da lista de classes ("← Todas as classes"); sem ele, não há volta. */
+  backHref?: string;
+  /** Dentro da página do fundo: sem o link de volta nem o título da classe. */
+  embedded?: boolean;
   go: (change: Record<string, string | null>) => void;
   /** Abre o modal de lançamento já preenchido. */
   onLaunch: (initial: NewEventInitial) => void;
@@ -147,6 +149,7 @@ export function ClassDetail({
   type,
   situation,
   backHref,
+  embedded = false,
   go,
   onLaunch,
   onChanged,
@@ -161,11 +164,15 @@ export function ClassDetail({
     [detail]
   );
 
-  const back = (
-    <Link href={backHref} className="text-body-md text-primary underline-offset-2 hover:underline">
-      ← Todas as classes
-    </Link>
-  );
+  const back =
+    embedded || !backHref ? null : (
+      <Link
+        href={backHref}
+        className="text-body-md text-primary underline-offset-2 hover:underline"
+      >
+        ← Todas as classes
+      </Link>
+    );
 
   if (!detail && remote?.status === 'error') {
     return (
@@ -195,12 +202,14 @@ export function ClassDetail({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        {back}
-        <h2 className="text-heading-lg text-ink-heading">
-          {classLabel(detail.fundo, detail.classe)}
-        </h2>
-      </div>
+      {embedded ? null : (
+        <div className="flex flex-col gap-2">
+          {back}
+          <h2 className="text-heading-lg text-ink-heading">
+            {classLabel(detail.fundo, detail.classe)}
+          </h2>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Figure
@@ -223,8 +232,9 @@ export function ClassDetail({
       {detail.livro_desde ? (
         <PartialDataBanner>
           Esta classe tem livro aberto desde{' '}
-          <span className="tnum">{formatDate(detail.livro_desde)}</span>. O evento lançado aqui
-          ainda não gera lançamento no livro.
+          <span className="tnum">{formatDate(detail.livro_desde)}</span>. O evento de depois dessa
+          data também entra no livro de transações: o pagamento sai do caixa e a cota gerencial o
+          reflete. Os anteriores já estão no saldo inicial.
         </PartialDataBanner>
       ) : null}
       {pending > 0 ? (

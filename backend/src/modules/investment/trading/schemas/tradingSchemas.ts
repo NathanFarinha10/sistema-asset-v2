@@ -42,7 +42,10 @@ export const newOperationBodySchema = z.object({
   classe_id: z.uuid('Informe um id de classe válido'),
   lado: z.enum(SIDES, { message: 'O lado é compra ou venda' }),
   segmento: z.enum(SEGMENTS, { message: 'Segmento inválido' }),
-  credito_privado: z.boolean({ message: 'Diga se é crédito privado' }),
+  levar_ao_comite: z
+    .boolean({ message: 'Diga se a operação vai ao comitê' })
+    .nullish()
+    .transform((v) => v ?? null),
   instrumento_id: z
     .uuid('Informe um id de ativo válido')
     .nullish()

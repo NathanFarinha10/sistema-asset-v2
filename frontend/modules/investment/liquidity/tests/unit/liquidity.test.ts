@@ -1,31 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AssetByTerm, Coverage, Redemption } from '../../schemas/liquidity.schemas';
+import type { AssetByTerm, Coverage } from '../../schemas/liquidity.schemas';
 import {
-  buildCancelReason,
   buildPolicyBody,
   buildProfileBody,
-  buildRedemptionBody,
   coverageChip,
   definedByLabel,
-  filterRedemptions,
   formatPct,
   formatRatio,
   fullLiquidityText,
   initialPolicyForm,
   initialProfileForm,
-  initialRedemptionForm,
-  isOverdueRedemption,
+  movementsHref,
   natureOptions,
   parseDecimal,
-  parseSituationFilter,
+  parseSharePct,
   pressureChip,
-  redemptionQueueHref,
   runSummary,
-  sealFor,
   selectAssets,
   sortPolicies,
-  sortRedemptions,
   stepAt,
   stepLabel,
   termLabel,
@@ -46,29 +39,6 @@ const coverage = (over: Partial<Coverage>): Coverage => ({
   ...over,
 });
 
-const redemption = (over: Partial<Redemption>): Redemption => ({
-  id: 'r',
-  fundo_id: 'f',
-  classe_id: null,
-  tipo: 'resgate',
-  cliente: 'Cliente',
-  codigo_pco: null,
-  data_do_pedido: null,
-  data_de_cotizacao: null,
-  data_de_liquidacao: '2026-12-01',
-  cotas: null,
-  resgate_total: false,
-  valor: 1000,
-  situacao: 'previsto',
-  observacao: null,
-  criado_em: null,
-  fechado_em: null,
-  nota_do_fechamento: null,
-  criado_por: null,
-  fechado_por: null,
-  ...over,
-});
-
 const asset = (over: Partial<AssetByTerm>): AssetByTerm => ({
   chave: 'a',
   nome: 'Ativo',
@@ -82,9 +52,21 @@ const asset = (over: Partial<AssetByTerm>): AssetByTerm => ({
   ...over,
 });
 
-describe('fila de resgates no Passivo', () => {
-  it('monta o link do fundo', () => {
-    expect(redemptionQueueHref('f 1')).toBe('/operacao/backoffice/passivo?aba=fila&fundo=f%201');
+describe('fila de resgates nas Movimentações', () => {
+  it('monta o link das movimentações do fundo', () => {
+    expect(movementsHref('f 1')).toBe('/operacao/fundos/f%201/carteira/movimentacoes');
+  });
+});
+
+describe('parseSharePct', () => {
+  it('aceita de 1 a 100, com vírgula ou ponto, e recusa o resto', () => {
+    expect(parseSharePct('20')).toBe(20);
+    expect(parseSharePct('12,5')).toBe(12.5);
+    expect(parseSharePct('100')).toBe(100);
+    expect(parseSharePct('0')).toBeNull();
+    expect(parseSharePct('101')).toBeNull();
+    expect(parseSharePct('')).toBeNull();
+    expect(parseSharePct('abc')).toBeNull();
   });
 });
 
@@ -139,11 +121,6 @@ describe('formatação', () => {
     expect(parseDecimal('')).toBeNull();
     expect(parseDecimal('abc')).toBeNull();
     expect(toInputNumber(1234.5)).toBe('1234,50');
-  });
-
-  it('selo do catálogo de métricas', () => {
-    expect(sealFor('Gerencial')).toBe('managerial');
-    expect(sealFor('desconhecido')).toBeNull();
   });
 });
 
@@ -229,88 +206,6 @@ describe('ativos por prazo', () => {
   });
 });
 
-describe('resgates', () => {
-  const rows = [
-    redemption({ id: '1', data_de_liquidacao: '2026-12-10', cliente: 'B' }),
-    redemption({ id: '2', data_de_liquidacao: '2026-11-01', cliente: 'A', situacao: 'liquidado' }),
-    redemption({ id: '3', data_de_liquidacao: '2026-12-10', cliente: 'A' }),
-  ];
-
-  it('previstos por padrão', () => {
-    expect(parseSituationFilter(null)).toBe('previsto');
-    expect(parseSituationFilter('liquidado')).toBe('liquidado');
-    expect(parseSituationFilter('xyz')).toBe('previsto');
-  });
-
-  it('filtra por situação; "todos" não filtra', () => {
-    expect(filterRedemptions(rows, 'previsto').map((row) => row.id)).toEqual(['1', '3']);
-    expect(filterRedemptions(rows, 'todos')).toHaveLength(3);
-  });
-
-  it('ordena pela liquidação e, no empate, pelo cliente', () => {
-    expect(sortRedemptions(rows).map((row) => row.id)).toEqual(['2', '3', '1']);
-  });
-
-  it('atraso é previsto com liquidação no passado', () => {
-    const late = redemption({ data_de_liquidacao: '2026-11-01' });
-    expect(isOverdueRedemption(late, '2026-11-13')).toBe(true);
-    expect(
-      isOverdueRedemption(redemption({ data_de_liquidacao: '2026-11-13' }), '2026-11-13')
-    ).toBe(false);
-    expect(isOverdueRedemption({ ...late, situacao: 'liquidado' }, '2026-11-13')).toBe(false);
-  });
-});
-
-describe('buildRedemptionBody', () => {
-  const filled = {
-    ...initialRedemptionForm(),
-    client: ' Maria ',
-    settlement: '2026-12-01',
-    value: '1.500,00',
-  };
-
-  it('monta o corpo com números e nulos', () => {
-    const built = buildRedemptionBody('f1', filled);
-    expect(built.ok).toBe(true);
-    if (built.ok) {
-      expect(built.body).toMatchObject({
-        fundo_id: 'f1',
-        classe_id: null,
-        tipo: 'resgate',
-        cliente: 'Maria',
-        codigo_pco: null,
-        data_do_pedido: null,
-        data_de_cotizacao: null,
-        data_de_liquidacao: '2026-12-01',
-        cotas: null,
-        resgate_total: false,
-        valor: 1500,
-        observacao: null,
-      });
-    }
-  });
-
-  it('recusa sem cliente, sem liquidação ou com valor inválido', () => {
-    expect(buildRedemptionBody('f1', { ...filled, client: '' })).toEqual({
-      ok: false,
-      message: 'Informe o cliente.',
-    });
-    expect(buildRedemptionBody('f1', { ...filled, settlement: '' }).ok).toBe(false);
-    expect(buildRedemptionBody('f1', { ...filled, value: '' })).toEqual({
-      ok: false,
-      message: 'Informe o valor.',
-    });
-    expect(buildRedemptionBody('f1', { ...filled, value: '0' })).toEqual({
-      ok: false,
-      message: 'O valor precisa ser maior que zero.',
-    });
-  });
-
-  it('cotas que não são número não passam em silêncio', () => {
-    expect(buildRedemptionBody('f1', { ...filled, shares: 'abc' }).ok).toBe(false);
-  });
-});
-
 describe('buildPolicyBody', () => {
   const filled = { ...initialPolicyForm('2026-11-13'), minPct: '5', note: 'Política do comitê' };
 
@@ -361,14 +256,6 @@ describe('buildProfileBody', () => {
 });
 
 describe('formulários curtos', () => {
-  it('o cancelamento pede motivo', () => {
-    expect(buildCancelReason('  ').ok).toBe(false);
-    expect(buildCancelReason(' Cliente desistiu ')).toEqual({
-      ok: true,
-      reason: 'Cliente desistiu',
-    });
-  });
-
   it('a política mais nova vem primeiro', () => {
     expect(
       sortPolicies([{ vigencia_desde: '2026-01-01' }, { vigencia_desde: '2026-06-01' }])

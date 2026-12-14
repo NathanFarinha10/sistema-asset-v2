@@ -4,7 +4,6 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable, type DataTableColumn } from '@/shared/components/ui/DataTable';
-import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate } from '@/shared/utils/format';
@@ -20,6 +19,23 @@ import { ToneBadge } from './ToneBadge';
 
 const loadProfiles = () => getProfiles();
 
+const ORIGIN_LABELS = { cadastro: 'cadastro', manual: 'ajuste' } as const;
+
+/** O valor que vale e, embaixo dele, de onde vem: o cadastro do instrumento ou o ajuste feito aqui. */
+function resolvedValue(
+  value: number | null | undefined,
+  origin: 'cadastro' | 'manual' | null | undefined,
+  format: (value: number) => string
+) {
+  if (value === null || value === undefined) return null;
+  return (
+    <span className="flex flex-col items-end">
+      <span>{format(value)}</span>
+      {origin ? <span className="text-caption text-ink-mute">{ORIGIN_LABELS[origin]}</span> : null}
+    </span>
+  );
+}
+
 export interface ProfilesPaneProps {
   /** O nome do fundo: só as cotas que ele detém entram. */
   fundName: string;
@@ -28,7 +44,11 @@ export interface ProfilesPaneProps {
   onChanged: () => void;
 }
 
-/** O perfil de liquidez das cotas que o fundo detém: giro diário e prazo de resgate. */
+/**
+ * A liquidez das cotas e das ações que o fundo detém: o giro diário e o prazo de resgate vêm do
+ * cadastro do instrumento (e, nas cotas de fundo cadastrado, do próprio fundo); o ajuste daqui
+ * vale só quando o cadastro ainda não tem o dado.
+ */
 export function ProfilesPane({ fundName, canWrite, version, onChanged }: ProfilesPaneProps) {
   const remote = useRemote(`profiles#${version}`, loadProfiles);
   const catalog = useLastReady(remote);
@@ -53,10 +73,27 @@ export function ProfilesPane({ fundName, canWrite, version, onChanged }: Profile
       render: (row) => formatCurrency(row.valor_nas_carteiras),
     },
     {
+      key: 'natureza',
+      header: 'Tipo',
+      render: (row) => (row.natureza === 'acao' ? 'Ação' : 'Cota'),
+    },
+    {
+      key: 'giro',
+      header: 'Giro diário',
+      numeric: true,
+      render: (row) => resolvedValue(row.giro_diario, row.origem_do_giro, formatCurrency),
+    },
+    {
+      key: 'prazo',
+      header: 'Prazo de resgate',
+      numeric: true,
+      render: (row) => resolvedValue(row.prazo_de_resgate, row.origem_do_prazo, termLabel),
+    },
+    {
       key: 'perfil',
-      header: 'Tem perfil',
+      header: 'Situação',
       render: (row) =>
-        row.tem_perfil ? <Pill>com perfil</Pill> : <ToneBadge tone="soft">sem perfil</ToneBadge>,
+        row.tem_perfil ? null : <ToneBadge tone="soft">sem giro nem prazo</ToneBadge>,
     },
     ...(canWrite
       ? [
@@ -67,10 +104,10 @@ export function ProfilesPane({ fundName, canWrite, version, onChanged }: Profile
               <Button
                 size="sm"
                 variant="ghost"
-                aria-label={`Informar perfil de ${row.instrumento}`}
+                aria-label={`Ajustar o perfil de ${row.instrumento}`}
                 onClick={() => setInforming(row)}
               >
-                {row.tem_perfil ? 'Atualizar perfil' : 'Informar perfil'}
+                Ajustar
               </Button>
             ),
           },
@@ -135,19 +172,18 @@ export function ProfilesPane({ fundName, canWrite, version, onChanged }: Profile
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="max-w-3xl text-body-md text-ink-secondary">
-        O giro diário faz a cota desmontar aos poucos; o prazo de resgate a põe num dia. Prazo 0 é
-        caixa de hoje. Sem os dois, a cota entra em 30 dias e a avaliação avisa.
-      </p>
-
-      <section aria-label="Cotas nas carteiras" className="flex flex-col gap-3">
-        <h4 className="text-heading-md text-ink-heading">Cotas nas carteiras</h4>
+      <section aria-label="Cotas e ações nas carteiras" className="flex flex-col gap-3">
+        <h4 className="text-heading-md text-ink-heading">Cotas e ações nas carteiras</h4>
+        <p className="text-caption text-ink-mute">
+          Giro e prazo são lidos do cadastro do instrumento, então valem para todos os fundos que o
+          detêm. Onde faltam, preencha no cadastro; o ajuste daqui cobre só o intervalo até lá.
+        </p>
         <DataTable<ShareHolding>
-          caption="Cotas de outros fundos que o fundo detém e se têm perfil de liquidez"
+          caption="Cotas e ações que o fundo detém, com o giro e o prazo de resgate que a liquidez usa"
           rows={holdings}
           getRowKey={(row) => row.instrumento_id}
           maxHeight={420}
-          emptyMessage="Este fundo não detém cotas de outros fundos."
+          emptyMessage="Este fundo não detém cotas nem ações."
           columns={holdingColumns}
         />
       </section>

@@ -57,16 +57,9 @@ const CATEGORY_SEGMENTS: Record<string, SegmentId> = {
   caixa: 'caixa',
 };
 
-/**
- * A sugestão do formulário a partir do ativo escolhido. A cota de FIDC sugere crédito
- * privado (é crédito na prática), mas quem solicita confirma: a marca decide a análise.
- */
-export function suggestFromCategory(category: string): {
-  segment: SegmentId | null;
-  privateCredit: boolean;
-} {
-  const segment = CATEGORY_SEGMENTS[category] ?? null;
-  return { segment, privateCredit: segment === 'credito_privado' || category === 'cota_fidc' };
+/** A sugestão de segmento do formulário a partir da categoria do ativo escolhido. */
+export function suggestFromCategory(category: string): { segment: SegmentId | null } {
+  return { segment: CATEGORY_SEGMENTS[category] ?? null };
 }
 
 export type StageLook = 'feita' | 'atual' | 'pendente' | 'negativa' | 'nao_exigida';

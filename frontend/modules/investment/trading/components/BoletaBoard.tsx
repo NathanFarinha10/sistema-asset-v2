@@ -1,0 +1,239 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+
+import { DataTable } from '@/shared/components/ui/DataTable';
+import { DateInput, Field, Select } from '@/shared/components/ui/Field';
+import { FiguresBand } from '@/shared/components/ui/FiguresBand';
+import { FilterChips } from '@/shared/components/ui/FilterChips';
+import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { useRemote } from '@/shared/lib/useRemote';
+import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+
+import type { BoardBoleta } from '../schemas/trading.schemas';
+import { listBoletas, listClasses } from '../services/trading.service';
+import {
+  boardQuery,
+  LINK_FILTERS,
+  parseBoardState,
+  withBoardState,
+  type BoardState,
+} from '../utils/boletaBoardView';
+
+const loadBoard = (key: string) => listBoletas(key);
+const NO_CLASSES = () => Promise.resolve([]);
+const loadClasses = () => listClasses();
+
+function EsteiraCell({ row }: { row: BoardBoleta }) {
+  if (row.vinculo === 'ligada' && row.operacao) {
+    return (
+      <span className="flex flex-col">
+        <Link
+          href={`/operacao/trading/operacoes/${row.operacao.id}`}
+          className="text-primary hover:underline"
+        >
+          {row.operacao.lado_nome} {row.operacao.ativo}
+        </Link>
+        <span className="text-caption text-ink-mute">{row.operacao.situacao_nome}</span>
+      </span>
+    );
+  }
+  if (row.vinculo === 'sem_operacao') {
+    return (
+      <span className="flex flex-col">
+        <span className="text-overdue">{row.vinculo_nome}</span>
+        <span className="text-caption text-ink-mute">A investigar</span>
+      </span>
+    );
+  }
+  return <span className="text-ink-mute">{row.vinculo_nome}</span>;
+}
+
+/**
+ * Operação › Trading › Boletas: o que o livro recebeu, de todos os fundos, com a liquidação e a
+ * operação da esteira de cada boleta. Só leitura: a boleta nasce no Livro de transações e a
+ * operação a liga na conferência. Compra ou venda sem operação é o controle "boleta sem operação".
+ *
+ * Com `fundId`, é o quadro de um fundo só (Fundo › Carteira › Movimentações): o fundo é fixo, e o
+ * período e o vínculo ficam no estado local, sem tocar na URL da página do fundo.
+ */
+export function BoletaBoard({ fundId }: { fundId?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [local, setLocal] = useState<BoardState>({ from: '', to: '', fundId: '', link: 'todas' });
+  const fixed = fundId !== undefined;
+  const state: BoardState = fixed ? { ...local, fundId } : parseBoardState(params);
+  const remote = useRemote(boardQuery(state), loadBoard);
+  // O seletor de fundo só existe no quadro da casa; no do fundo, não há o que listar.
+  const classes = useRemote(fixed ? 'sem-fundos' : 'classes', fixed ? NO_CLASSES : loadClasses);
+
+  const go = (change: Partial<BoardState>) => {
+    if (fixed) {
+      setLocal((current) => ({ ...current, ...change }));
+      return;
+    }
+    const query = withBoardState(params, change).toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
+  const funds =
+    classes?.status === 'ready' && !fixed
+      ? [...new Map(classes.data.map((c) => [c.fundo_id, c.fundo_nome])).entries()].sort((a, b) =>
+          a[1].localeCompare(b[1], 'pt-BR')
+        )
+      : [];
+  const board = remote?.status === 'ready' ? remote.data : null;
+
+  return (
+    <section className="flex flex-col gap-4" aria-label="Boletas do livro">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="De">
+          <DateInput
+            value={state.from || board?.periodo.de || ''}
+            onChange={(event) => go({ from: event.target.value })}
+          />
+        </Field>
+        <Field label="Até">
+          <DateInput
+            value={state.to || board?.periodo.ate || ''}
+            onChange={(event) => go({ to: event.target.value })}
+          />
+        </Field>
+        {fixed ? null : (
+          <Field label="Fundo">
+            <Select value={state.fundId} onChange={(event) => go({ fundId: event.target.value })}>
+              <option value="">Todos os fundos</option>
+              {funds.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+      </div>
+      <FilterChips
+        label="Vínculo com a esteira"
+        options={LINK_FILTERS.map((f) => ({ id: f.id, label: f.label }))}
+        value={state.link}
+        onChange={(link) => go({ link })}
+      />
+
+      {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={6} /> : null}
+      {remote?.status === 'error' ? (
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      ) : null}
+
+      {board ? (
+        <>
+          <FiguresBand
+            dense
+            figures={[
+              {
+                label: 'Boletas no período',
+                value: formatNumber(board.resumo.boletas),
+                context: `${formatDate(board.periodo.de)} a ${formatDate(board.periodo.ate)}`,
+              },
+              { label: 'Sem operação', value: formatNumber(board.resumo.sem_operacao) },
+              { label: 'A liquidar', value: formatNumber(board.resumo.a_liquidar) },
+            ]}
+          />
+          {board.limitado ? (
+            <p role="status" className="text-body-md text-ink-secondary">
+              O período tem mais boletas do que a tela mostra. Reduza o período ou escolha um fundo.
+            </p>
+          ) : null}
+          {board.boletas.length === 0 ? (
+            <EmptyState title="Nenhuma boleta neste filtro">
+              Boleta se lança no Livro de transações. Mude o período ou o vínculo para ver outras.
+            </EmptyState>
+          ) : (
+            <DataTable
+              caption="Boletas"
+              rows={board.boletas}
+              getRowKey={(row) => row.id}
+              onRowClick={(row) => {
+                if (row.operacao) router.push(`/operacao/trading/operacoes/${row.operacao.id}`);
+              }}
+              columns={[
+                {
+                  key: 'data',
+                  header: 'Operação',
+                  numeric: true,
+                  render: (row) => formatDate(row.data_operacao),
+                },
+                fixed
+                  ? {
+                      key: 'classe',
+                      header: 'Classe',
+                      render: (row) => row.classe_nome ?? '—',
+                    }
+                  : {
+                      key: 'fundo',
+                      header: 'Fundo',
+                      render: (row) => (
+                        <span className="flex flex-col">
+                          <span>{row.fundo_nome}</span>
+                          {row.classe_nome ? (
+                            <span className="text-caption text-ink-mute">{row.classe_nome}</span>
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                {
+                  key: 'boleta',
+                  header: 'Boleta',
+                  render: (row) => (
+                    <span className="flex flex-col">
+                      <span>
+                        {row.tipo_nome}
+                        {row.instrumento_nome ? ` ${row.instrumento_nome}` : ''}
+                      </span>
+                      {row.documento ? (
+                        <span className="text-caption text-ink-mute">
+                          {row.documento.tipo_nome}
+                          {row.documento.numero ? ` nº ${row.documento.numero}` : ''}
+                        </span>
+                      ) : null}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'quantidade',
+                  header: 'Quantidade',
+                  numeric: true,
+                  render: (row) => (row.quantidade === null ? '—' : formatNumber(row.quantidade)),
+                },
+                {
+                  key: 'valor',
+                  header: 'Valor líquido',
+                  numeric: true,
+                  render: (row) => (row.valor === null ? '—' : formatCurrency(row.valor)),
+                },
+                {
+                  key: 'liquidacao',
+                  header: 'Liquidação',
+                  numeric: true,
+                  render: (row) => (
+                    <span className="flex flex-col items-end">
+                      <span>{formatDate(row.data_liquidacao)}</span>
+                      <span className="text-caption text-ink-mute">{row.liquidacao_nome}</span>
+                    </span>
+                  ),
+                },
+                {
+                  key: 'esteira',
+                  header: 'Esteira',
+                  render: (row) => <EsteiraCell row={row} />,
+                },
+              ]}
+            />
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}

@@ -31,14 +31,18 @@ import {
  *   já congelado).
  */
 
-/** Compra de crédito privado passa pela análise; o resto vai direto ao pré-trade. */
-export function requiredStages(side: Side, privateCredit: boolean): Stage[] {
-  return STAGES.filter((stage) => stage !== 'analise' || (side === 'compra' && privateCredit));
+/**
+ * Toda operação passa pelas seis etapas, qualquer que seja o ativo ou o sentido (decisão do
+ * usuário, 12/12/2026: a análise deixou de ser só da compra de crédito privado).
+ */
+export function requiredStages(): Stage[] {
+  return [...STAGES];
 }
 
 /**
- * Vai ao comitê quando passa da alçada (% do PL); igual ao limite ainda é alçada do gestor.
- * Sem PL conhecido, vai: na dúvida, a instância maior decide.
+ * A sugestão da alçada: vai ao comitê quando passa do limite (% do PL); igual ao limite ainda é
+ * alçada do gestor. Sem PL conhecido, vai: na dúvida, a instância maior decide. Quem solicita
+ * escolhe se leva ao comitê ou não (decisão de 12/12/2026); isto é só o ponto de partida da escolha.
  */
 export function requiresCommittee(
   amount: number,
@@ -61,11 +65,8 @@ const latestByStage = (records: StageRecord[]): Map<Stage, StageRecord> => {
 const isDone = (record: StageRecord | null | undefined): boolean =>
   !!record && record.result !== 'negativo';
 
-export function operationSituation(
-  operation: { side: Side; privateCredit: boolean },
-  records: StageRecord[],
-): OperationSituation {
-  const required = new Set(requiredStages(operation.side, operation.privateCredit));
+export function operationSituation(records: StageRecord[]): OperationSituation {
+  const required = new Set(requiredStages());
   const latest = latestByStage(records);
   const stages: StageSituation[] = STAGES.map((stage) => {
     const record = latest.get(stage) ?? null;
@@ -171,8 +172,8 @@ export function pretradeResult(simulation: {
 /* ------------------------------ a fila de cada etapa ------------------------------ */
 
 /** A próxima etapa exigida depois desta; nula quando esta é a última. */
-export function nextStage(side: Side, privateCredit: boolean, stage: Stage): Stage | null {
-  const required = requiredStages(side, privateCredit);
+export function nextStage(stage: Stage): Stage | null {
+  const required = requiredStages();
   return required[required.indexOf(stage) + 1] ?? null;
 }
 
@@ -216,8 +217,6 @@ export function stageTask(
  *   negativo) e cancela qualquer outra aberta.
  */
 export function taskOutcome(
-  side: Side,
-  privateCredit: boolean,
   stage: Stage,
   result: Result,
   newStatus: OperationStatus,
@@ -226,6 +225,6 @@ export function taskOutcome(
     return { closeOwn: true, cancelOpen: true, open: null };
   }
   if (result === 'negativo') return { closeOwn: false, cancelOpen: false, open: null };
-  const next = newStatus === 'em_andamento' ? nextStage(side, privateCredit, stage) : null;
+  const next = newStatus === 'em_andamento' ? nextStage(stage) : null;
   return { closeOwn: true, cancelOpen: false, open: next === 'solicitacao' ? null : next };
 }

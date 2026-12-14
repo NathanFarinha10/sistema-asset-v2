@@ -3,8 +3,10 @@ import { Router } from 'express';
 import {
   getDailyClasses,
   getDailyReview,
-  postDailyApproval,
+  postDailyHistorical,
   postDailyPreview,
+  postDailyPublish,
+  postDailyRead,
   postDailyReturn,
   postDailyVoid,
   postDailyXml,
@@ -25,10 +27,12 @@ import {
 } from './controllers/ingestionController';
 import { registerIngestionListeners } from './listeners';
 import {
+  dailyClassQuerySchema,
   dailyContextSchema,
   dailyReasonSchema,
   dailyReviewParams,
   dailySubmissionSchema,
+  dailyXmlQuerySchema,
 } from './schemas/dailyPortfolioSchemas';
 import {
   fileIdParamsSchema,
@@ -80,12 +84,29 @@ ingestionRouter.get(
   getDailyReview,
 );
 ingestionRouter.post(
+  '/daily/xml/read',
+  authenticate,
+  canSend,
+  validateRequest({ query: dailyClassQuerySchema }),
+  upload,
+  postDailyRead,
+);
+ingestionRouter.post(
   '/daily/xml',
   authenticate,
   canSend,
-  validateRequest({ query: dailyContextSchema }),
+  validateRequest({ query: dailyXmlQuerySchema }),
   upload,
   postDailyXml,
+);
+ingestionRouter.post(
+  '/daily/historical',
+  authenticate,
+  canSend,
+  canReview,
+  validateRequest({ query: dailyClassQuerySchema }),
+  upload,
+  postDailyHistorical,
 );
 ingestionRouter.post(
   '/daily/reviews/:id/preview',
@@ -95,11 +116,11 @@ ingestionRouter.post(
   postDailyPreview,
 );
 ingestionRouter.post(
-  '/daily/reviews/:id/approval',
+  '/daily/reviews/:id/publish',
   authenticate,
   canReview,
   validateRequest({ params: dailyReviewParams, body: dailySubmissionSchema }),
-  postDailyApproval,
+  postDailyPublish,
 );
 ingestionRouter.post(
   '/daily/reviews/:id/return',

@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { metric } from '@shared/domain/metrics';
 
-import type { EndScenarioBody, RunBody, ScenarioBody } from '../schemas/riskSchemas';
+import type { EndScenarioBody, FundQuery, RunBody, ScenarioBody } from '../schemas/riskSchemas';
 import { riskService } from '../services/riskService';
 import {
   MAX_GAP_BUSINESS_DAYS,
@@ -120,7 +120,8 @@ export const postRun: RequestHandler = async (req, res, next) => {
 
 export const getFund: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const d = await riskService.fund(req.params.id);
+    const { data } = req.query as FundQuery;
+    const d = await riskService.fund(req.params.id, data ?? null);
     res.json({
       fundo: {
         fundo_id: d.fund.fundId,

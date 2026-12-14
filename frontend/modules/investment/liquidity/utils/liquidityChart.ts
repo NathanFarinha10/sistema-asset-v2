@@ -23,13 +23,9 @@ export const Y_TICKS = [0, 25, 50, 75, 100];
 export const DEFAULT_X_TICKS = [0, 1, 5, 30, 90, 360];
 
 /**
- * O eixo X é a raiz quadrada do dia: os primeiros dias (D0, D+1, D+5) ficam legíveis sem
- * esconder os 360 dias do horizonte.
+ * Posição do dia no eixo, de 0 a 1, pela raiz quadrada: os primeiros dias (D0, D+1, D+5) ficam
+ * legíveis sem esconder os 360 dias do horizonte. Fora de 0 a horizonte, prende nas pontas.
  */
-export const X_SCALE_NOTE =
-  'O eixo dos dias usa escala de raiz quadrada, para os primeiros dias ficarem legíveis.';
-
-/** Posição do dia no eixo, de 0 a 1, pela raiz quadrada; fora de 0 a horizonte, prende nas pontas. */
 export function xFraction(day: number, horizon: number): number {
   if (horizon <= 0) return 0;
   return Math.sqrt(Math.min(Math.max(day / horizon, 0), 1));

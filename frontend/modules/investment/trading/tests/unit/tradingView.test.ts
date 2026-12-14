@@ -4,9 +4,9 @@ import { isStaleBase, parseAmount, stageLook, suggestFromCategory } from '../../
 
 describe('esteira na tela', () => {
   it('o ativo sugere segmento e crédito privado; cota de FIDC sugere crédito', () => {
-    expect(suggestFromCategory('cri')).toEqual({ segment: 'credito_privado', privateCredit: true });
-    expect(suggestFromCategory('cota_fidc')).toEqual({ segment: 'fundos', privateCredit: true });
-    expect(suggestFromCategory('cota_fii')).toEqual({ segment: 'fundos', privateCredit: false });
+    expect(suggestFromCategory('cri')).toEqual({ segment: 'credito_privado' });
+    expect(suggestFromCategory('cota_fidc')).toEqual({ segment: 'fundos' });
+    expect(suggestFromCategory('cota_fii')).toEqual({ segment: 'fundos' });
     expect(suggestFromCategory('desconhecida').segment).toBeNull();
   });
 

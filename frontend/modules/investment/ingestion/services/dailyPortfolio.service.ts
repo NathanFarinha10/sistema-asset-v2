@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { PickerOption } from '@/shared/components/ui/SearchPicker';
 import { apiFetch } from '@/shared/lib/api';
 
 const base = '/investment/ingestion/daily';
@@ -42,15 +43,113 @@ const adjustment = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('retirar'), ordem: z.number(), motivo: z.string() }),
   z.object({ tipo: z.literal('incluir'), instrumento: z.string(), motivo: z.string() }),
   z.object({
+    tipo: z.literal('novo'),
+    instrumento: z.string(),
+    quantidade: z.number(),
+    preco: z.number(),
+    valor: z.number(),
+    motivo: z.string(),
+  }),
+  z.object({
     tipo: z.literal('saldo'),
     campo: z.enum(['valorreceber', 'valorpagar', 'quantidade']),
     valor: z.number(),
     motivo: z.string(),
   }),
 ]);
+
+/** O demonstrativo da consolidação: o resultado do motor, que a tela só lê (ADR 0008). */
+const statement = z.object({
+  versao: z.string(),
+  data: z.string(),
+  data_anterior: z.string().nullable(),
+  leitura: z.array(z.string()),
+  balanco: z.array(
+    z.object({
+      id: z.string(),
+      rotulo: z.string(),
+      tipo: z.enum(['item', 'subtotal', 'total', 'check']),
+      unidade: z.enum(['valor', 'cotas', 'cota']),
+      anterior: nullableNumber,
+      atual: z.number(),
+      paralela: nullableNumber,
+      variacao: nullableNumber,
+      peso: nullableNumber,
+    })
+  ),
+  ponte: z
+    .object({
+      pl_anterior: z.number(),
+      resultado: z.number(),
+      captacao_liquida: z.number(),
+      diferenca: z.number(),
+      pl_atual: z.number(),
+      rentabilidade: nullableNumber,
+      variacao_da_cota: z.number(),
+      variacao_das_cotas: z.number(),
+    })
+    .nullable(),
+  contas: z.array(
+    z.object({
+      id: z.string(),
+      rotulo: z.string(),
+      anterior: z.number(),
+      atual: z.number(),
+      variacao: z.number(),
+    })
+  ),
+  composicao: z.array(
+    z.object({
+      bloco: z.string(),
+      rotulo: z.string(),
+      valor: z.number(),
+      peso: nullableNumber,
+      peso_anterior: nullableNumber,
+    })
+  ),
+  posicoes: z.array(
+    z.object({
+      chave: z.string(),
+      nome: z.string(),
+      bloco: z.string(),
+      identificado: z.boolean(),
+      situacao: z.enum(['nova', 'encerrada', 'quantidade', 'preco', 'saldo', 'igual']),
+      quantidade_anterior: nullableNumber,
+      preco_anterior: nullableNumber,
+      valor_anterior: z.number(),
+      quantidade: nullableNumber,
+      preco: nullableNumber,
+      valor: z.number(),
+      efeito_quantidade: z.number(),
+      efeito_preco: z.number(),
+      efeito_outros: z.number(),
+      variacao: z.number(),
+      peso: nullableNumber,
+    })
+  ),
+  provisoes: z.object({
+    credito: z.number(),
+    debito: z.number(),
+    quantidade: z.number(),
+    itens: z.array(
+      z.object({
+        codigo: z.string().nullable(),
+        sentido: z.enum(['C', 'D']).nullable(),
+        data: z.string().nullable(),
+        valor: nullableNumber,
+      })
+    ),
+  }),
+});
+
 const review = z.object({
   id: z.string(),
+  data: z.iso.date(),
   arquivo: z.string(),
+  origem: z.object({
+    tipo: z.enum(['xml', 'manual', 'historico']),
+    data_xml: z.string().nullable(),
+  }),
   versao: z.string(),
   base: z.string().nullable(),
   publicado_em: z.string().nullable(),
@@ -80,7 +179,9 @@ const review = z.object({
   inclusoes: z.array(line),
   consolidado: portfolio.nullable(),
   ajustes: z.array(adjustment),
+  demonstrativo: statement,
 });
+const situation = z.enum(['publicada', 'em_revisao']);
 const queue = z.object({
   hoje: z.iso.date(),
   classes: z.array(
@@ -91,6 +192,48 @@ const queue = z.object({
       fundo: z.string(),
       ultima_publicada: z.iso.date().nullable(),
       pendentes: z.array(z.iso.date()),
+      recentes: z.array(z.object({ data: z.iso.date(), situacao: situation })),
+    })
+  ),
+});
+/** O que o XML diz de si antes de qualquer coisa ser guardada. */
+const xmlReading = z.object({
+  arquivo: z.string(),
+  carteiras: z.array(
+    z.object({
+      data: z.iso.date(),
+      nome: z.string(),
+      pl: z.number(),
+      cota: nullableNumber,
+      cotas: z.number(),
+      linhas: z.number(),
+      pronta: z.boolean(),
+      data_futura: z.boolean(),
+      fecha: z.boolean(),
+      problemas: z.array(z.string()),
+      situacao: situation.nullable(),
+    })
+  ),
+});
+const historicalResult = z.object({
+  arquivo: z.string(),
+  resultados: z.array(
+    z.object({
+      data: z.iso.date(),
+      situacao: z.enum(['publicada', 'ignorada', 'recusada']),
+      mensagem: z.string(),
+      pl: nullableNumber,
+      cota: nullableNumber,
+    })
+  ),
+});
+const instrumentSearch = z.object({
+  instrumentos: z.array(
+    z.object({
+      id: z.string(),
+      nome: z.string(),
+      categoria: z.string(),
+      identificadores: z.array(z.object({ tipo: z.string(), valor: z.string() })),
     })
   ),
 });
@@ -98,7 +241,12 @@ const queue = z.object({
 export type DailyReview = z.infer<typeof review>;
 export type DailySnapshot = z.infer<typeof portfolio>;
 export type DailyAdjustment = z.infer<typeof adjustment>;
-export type DailySubmission = { ajustes: DailyAdjustment[]; motivo: string; versao: string };
+export type DailyStatement = z.infer<typeof statement>;
+export type DailyQueueClass = z.infer<typeof queue>['classes'][number];
+export type DailyXmlReading = z.infer<typeof xmlReading>;
+export type DailyHistoricalResult = z.infer<typeof historicalResult>['resultados'][number];
+export type DailySubmission = { ajustes: DailyAdjustment[]; motivo?: string; versao: string };
+export type DailyValidation = Awaited<ReturnType<typeof validateDailyPortfolio>>;
 
 export async function loadDailyQueue() {
   return queue.parse(await apiFetch(`${base}/classes`));
@@ -111,22 +259,59 @@ export async function loadDailyReview(key: string) {
     .revisao;
 }
 
-export async function uploadDailyXml(classe: string, data: string, file: File) {
+const fileBody = (file: File) => {
   const body = new FormData();
   body.set('arquivo', file);
-  await apiFetch(`${base}/xml?${new URLSearchParams({ classe, data })}`, { method: 'POST', body });
+  return body;
+};
+
+/** Lê a data (e o resto) que o próprio XML traz, sem guardar nada. */
+export async function readDailyXml(classe: string, file: File) {
+  return xmlReading.parse(
+    await apiFetch(`${base}/xml/read?${new URLSearchParams({ classe })}`, {
+      method: 'POST',
+      body: fileBody(file),
+    })
+  );
+}
+
+/**
+ * Guarda o XML para revisão na data confirmada. Na carteira manual, `dataXml` diz qual carteira do
+ * arquivo vale quando ele traz mais de uma.
+ */
+export async function uploadDailyXml(
+  classe: string,
+  data: string,
+  file: File,
+  options: { manual?: boolean; dataXml?: string } = {}
+) {
+  const query = new URLSearchParams({ classe, data, modo: options.manual ? 'manual' : 'xml' });
+  if (options.dataXml) query.set('data_xml', options.dataXml);
+  return z
+    .object({ id: z.string(), data: z.iso.date() })
+    .parse(await apiFetch(`${base}/xml?${query}`, { method: 'POST', body: fileBody(file) }));
+}
+
+/** Lote histórico: um arquivo por chamada, publicado como o XML traz, sem carteira paralela. */
+export async function uploadHistoricalXml(classe: string, file: File) {
+  return historicalResult.parse(
+    await apiFetch(`${base}/historical?${new URLSearchParams({ classe })}`, {
+      method: 'POST',
+      body: fileBody(file),
+    })
+  );
 }
 
 export async function validateDailyPortfolio(id: string, input: DailySubmission) {
-  return z.object({ consolidado: portfolio }).parse(
+  return z.object({ consolidado: portfolio, demonstrativo: statement }).parse(
     await apiFetch(`${base}/reviews/${id}/preview`, {
       method: 'POST',
       body: JSON.stringify(input),
     })
-  ).consolidado;
+  );
 }
 
-/** Cancela o pedido de aprovação pendente e devolve a carteira para a revisão. */
+/** Cancela o pedido de aprovação pendente (fluxo antigo) e devolve a carteira para a revisão. */
 export async function returnDailyToReview(id: string, motivo: string) {
   return z.object({ voltou: z.boolean() }).parse(
     await apiFetch(`${base}/reviews/${id}/return`, {
@@ -146,11 +331,32 @@ export async function voidDailyReview(id: string, motivo: string) {
   );
 }
 
-export async function submitDailyPortfolio(id: string, input: DailySubmission) {
-  return z.object({ pedido_id: z.string() }).parse(
-    await apiFetch(`${base}/reviews/${id}/approval`, {
+/** Publica a carteira consolidada no histórico oficial; quem revisa é quem publica. */
+export async function publishDailyPortfolio(id: string, input: DailySubmission) {
+  return z.object({ carteira_id: z.string() }).parse(
+    await apiFetch(`${base}/reviews/${id}/publish`, {
       method: 'POST',
       body: JSON.stringify(input),
     })
-  ).pedido_id;
+  ).carteira_id;
+}
+
+/** Busca ativos do cadastro para incluir à mão na carteira manual. */
+export async function searchDailyInstruments(term: string): Promise<PickerOption[]> {
+  const query = new URLSearchParams({ busca: term, por_pagina: '20' });
+  const body = instrumentSearch.parse(
+    await apiFetch(`/registration/instruments?${query.toString()}`, {
+      fallbackError: 'Não foi possível buscar os ativos.',
+    })
+  );
+  return body.instrumentos.map((item) => ({
+    id: item.id,
+    label: item.nome,
+    detail:
+      item.identificadores
+        .filter((identifier) => identifier.tipo !== 'rotulo_fonte')
+        .map((identifier) => identifier.valor)
+        .slice(0, 2)
+        .join(' · ') || item.categoria,
+  }));
 }

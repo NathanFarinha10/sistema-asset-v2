@@ -1,5 +1,4 @@
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { StatusSeal, type DataStatus } from '@/shared/components/ui/StatusSeal';
 import { formatCurrency } from '@/shared/utils/format';
 
 import type { CurveStep, LiquidityCurve } from '../schemas/liquidity.schemas';
@@ -12,18 +11,14 @@ export interface CurveSectionProps {
   fundName: string;
   horizon: number;
   tickDays: number[];
-  seal: DataStatus;
 }
 
 /** A curva de desmonte, os degraus em tabela e o ilíquido: tudo lido do resultado gravado. */
-export function CurveSection({ curve, fundName, horizon, tickDays, seal }: CurveSectionProps) {
+export function CurveSection({ curve, fundName, horizon, tickDays }: CurveSectionProps) {
   const illiquid = curve.iliquido;
   return (
     <section aria-label="Curva de desmonte" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h4 className="text-heading-md text-ink-heading">Curva de desmonte</h4>
-        <StatusSeal status={seal} />
-      </div>
+      <h4 className="text-heading-md text-ink-heading">Curva de desmonte</h4>
 
       <DisbursementCurve
         points={curve.pontos}
@@ -81,11 +76,6 @@ export function CurveSection({ curve, fundName, horizon, tickDays, seal }: Curve
           <dd className="tnum text-body-md text-ink">{formatCurrency(curve.ativos)}</dd>
         </div>
       </dl>
-
-      <p className="text-caption text-ink-mute">
-        Os percentuais da curva são sobre os ativos, não sobre o PL. A coluna % do PL pode passar de
-        100% quando o arquivo traz mais ativos que o PL.
-      </p>
     </section>
   );
 }

@@ -70,7 +70,7 @@ describe('estado do dado dos fundos', () => {
   });
 
   it('só as sub-abas com conteúdo existem, e a padrão é a primeira', () => {
-    expect(fundSubTabs('risco')).toEqual(['indicadores', 'liquidez', 'enquadramento', 'cenarios']);
+    expect(fundSubTabs('risco')).toEqual(['indicadores', 'liquidez', 'enquadramento']);
     expect(fundSubTabs('resultados')).toEqual(['performance', 'demonstracoes']);
     expect(fundSubTabs('panorama')).toEqual([]);
     expect(fundSubTabs('analise')).toEqual(['composicao', 'vencimentos']);

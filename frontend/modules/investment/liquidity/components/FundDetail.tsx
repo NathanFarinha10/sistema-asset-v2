@@ -2,9 +2,7 @@
 
 import { Button } from '@/shared/components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal, type DataStatus } from '@/shared/components/ui/StatusSeal';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatDate } from '@/shared/utils/format';
 
 import { useLastReady } from '../hooks/useLastReady';
 import { getFund } from '../services/liquidity.service';
@@ -25,20 +23,18 @@ export interface FundDetailProps {
   version: number;
   horizon: number;
   tickDays: number[];
-  seal: DataStatus;
   /** Sem `onClose`, o botão de fechar não aparece (o detalhe é a própria página). */
   onClose?: () => void;
   onChanged: () => void;
 }
 
-/** O fundo aberto: curva de desmonte, cobertura, caixa do passivo, ativos, avisos e política. */
+/** O fundo aberto: curva de desmonte, cobertura, caixa do passivo, ativos, carteiras e política. */
 export function FundDetail({
   fundId,
   canWrite,
   version,
   horizon,
   tickDays,
-  seal,
   onClose,
   onChanged,
 }: FundDetailProps) {
@@ -61,15 +57,7 @@ export function FundDetail({
       className="flex flex-col gap-6 rounded-lg border border-hairline bg-canvas p-5"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-heading-md text-ink-heading">{fund.fundo}</h3>
-          <StatusSeal status={seal} />
-          {run ? (
-            <span className="tnum text-caption text-ink-mute">
-              carteira de {formatDate(run.data_da_carteira)}
-            </span>
-          ) : null}
-        </div>
+        <h3 className="text-heading-md text-ink-heading">{fund.fundo}</h3>
         {onClose ? (
           <Button size="sm" variant="ghost" onClick={onClose}>
             Fechar detalhe
@@ -90,12 +78,11 @@ export function FundDetail({
             fundName={fund.fundo}
             horizon={horizon}
             tickDays={tickDays}
-            seal={seal}
           />
           <CoverageSection coverage={result.cobertura} missing={fund.falta_no_cadastro} />
-          <CashSection cash={result.caixa} pressure={result.pressao} seal={seal} />
+          <CashSection cash={result.caixa} pressure={result.pressao} />
           <AssetsSection assets={result.curva.ativos_por_prazo} />
-          <NotesSection warnings={result.avisos} portfolios={result.carteiras} />
+          <NotesSection portfolios={result.carteiras} />
         </>
       ) : (
         <p className="text-body-md text-ink-mute">

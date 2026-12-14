@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { StatusSeal, type DataStatus } from '@/shared/components/ui/StatusSeal';
 import { formatCurrency, formatDate } from '@/shared/utils/format';
 
 import type {
@@ -17,7 +16,6 @@ import { ToneBadge } from './ToneBadge';
 export interface CashSectionProps {
   cash: CashProjection;
   pressure: Pressure;
-  seal: DataStatus;
 }
 
 function Item({ term, children }: { term: string; children: ReactNode }) {
@@ -35,13 +33,12 @@ function policyText(cash: CashProjection): string {
 }
 
 /** O caixa do passivo: a escada de resgates e entradas, o resumo por mês e a pressão. */
-export function CashSection({ cash, pressure, seal }: CashSectionProps) {
+export function CashSection({ cash, pressure }: CashSectionProps) {
   const chip = pressureChip(pressure.sob_pressao);
   return (
     <section aria-label="Caixa do passivo" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-heading-md text-ink-heading">Caixa do passivo</h4>
-        <StatusSeal status={seal} />
         {chip ? <ToneBadge tone={chip.tone}>{chip.label}</ToneBadge> : null}
       </div>
 
@@ -66,20 +63,13 @@ export function CashSection({ cash, pressure, seal }: CashSectionProps) {
         </Item>
       </dl>
 
-      <div className="flex flex-col gap-1">
-        {pressure.motivos.length > 0 ? (
-          <ul className="list-disc pl-5 text-body-md text-ink">
-            {pressure.motivos.map((reason) => (
-              <li key={reason.id}>{reason.texto}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-body-md text-ink-mute">Nenhum motivo de pressão.</p>
-        )}
-        <p className="text-caption text-ink-mute">
-          Critério {pressure.criterio ?? 'proposto, a confirmar'}.
-        </p>
-      </div>
+      {pressure.motivos.length > 0 ? (
+        <ul className="list-disc pl-5 text-body-md text-ink">
+          {pressure.motivos.map((reason) => (
+            <li key={reason.id}>{reason.texto}</li>
+          ))}
+        </ul>
+      ) : null}
 
       <DataTable<LadderEntry>
         caption="Escada de caixa: resgates e entradas previstos"

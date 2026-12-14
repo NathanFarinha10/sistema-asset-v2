@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { FundCompliancePanel } from '@/modules/investment/compliance';
 import { FundLiquidityPanel } from '@/modules/investment/liquidity';
 import { FundPerformancePanel } from '@/modules/investment/performance';
-import { FundRiskPanel, FundScenariosPanel } from '@/modules/investment/risk';
+import { FundRiskPanel } from '@/modules/investment/risk';
 import { FundStatementsPanel } from '@/modules/investment/statements';
 import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { EntityHeader } from '@/shared/components/ui/EntityHeader';
@@ -58,6 +58,8 @@ export interface FundPageProps {
   canWriteRisk?: boolean;
   /** Lançar e anular aporte e resgate do fundo (`gerir_passivo`). */
   canWriteCapital?: boolean;
+  /** Lançar e anular evento de cota, rendimento e amortização (`lancar_evento`). */
+  canLaunchEvent?: boolean;
   /** Dar a identificação ao código de provisão do fundo (editar_cadastro). */
   canEditProvisionAlias?: boolean;
   /** Cadastrar e encerrar o benchmark das classes do fundo (editar_cadastro). */
@@ -80,6 +82,7 @@ export function FundPage({
   canWriteCompliance = false,
   canWriteRisk = false,
   canWriteCapital = false,
+  canLaunchEvent = false,
   canEditProvisionAlias = false,
   canEditBenchmark = false,
   canManageStatements = false,
@@ -128,6 +131,22 @@ export function FundPage({
   const active = definition ? tabsForEntity(definition).find((item) => item.id === tab) : null;
   const subTabIds = fundSubTabs(tab);
   const activeSub = subTab && isFundSubTab(tab, subTab) ? subTab : defaultFundSubTab(tab);
+
+  const subTabsNode =
+    subTabIds.length > 0 ? (
+      <SubTabs
+        label={`Sub-abas de ${active?.label ?? ''}`}
+        activeId={activeSub ?? ''}
+        items={subTabIds.map((subId) => ({
+          id: subId,
+          label: FUND_SUB_TAB_LABELS[subId] ?? subId,
+          href: `${entityHref({ entityType: 'fundo', id: fund.id, tab })}/${subId}${suffix}`,
+        }))}
+      />
+    ) : null;
+  // Risco › Indicadores e Liquidez levam o botão de avaliar na mesma linha das sub-abas.
+  const subTabsInPanel =
+    tab === 'risco' && (activeSub === 'indicadores' || activeSub === 'liquidez');
 
   const position = chosen?.ultima_carteira ?? null;
   const multi = bar.length > 1;
@@ -183,17 +202,7 @@ export function FundPage({
       ) : null}
       <FiguresBand figures={figures} />
       <Tabs items={tabs} activeId={tab} label={`Abas de ${fund.nome}`} />
-      {subTabIds.length > 0 ? (
-        <SubTabs
-          label={`Sub-abas de ${active?.label ?? ''}`}
-          activeId={activeSub ?? ''}
-          items={subTabIds.map((subId) => ({
-            id: subId,
-            label: FUND_SUB_TAB_LABELS[subId] ?? subId,
-            href: `${entityHref({ entityType: 'fundo', id: fund.id, tab })}/${subId}${suffix}`,
-          }))}
-        />
-      ) : null}
+      {subTabsNode && !subTabsInPanel ? subTabsNode : null}
       {tab === 'panorama' ? (
         <FundPanorama fund={fund} classId={classId} query={contextQuery} />
       ) : null}
@@ -204,21 +213,25 @@ export function FundPage({
           query={contextQuery}
           sub={activeSub ?? 'posicao'}
           canWriteCapital={canWriteCapital}
+          canLaunchEvent={canLaunchEvent}
           canEditAlias={canEditProvisionAlias}
         />
       ) : null}
       {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}
       {tab === 'risco' && activeSub === 'indicadores' ? (
-        <FundRiskPanel fundId={fund.id} asOf={context.referenceDate} canWrite={canWriteRisk} />
-      ) : null}
-      {tab === 'risco' && activeSub === 'cenarios' ? (
-        <FundScenariosPanel canWrite={canWriteRisk} />
+        <FundRiskPanel
+          fundId={fund.id}
+          asOf={context.referenceDate}
+          canWrite={canWriteRisk}
+          subTabs={subTabsNode}
+        />
       ) : null}
       {tab === 'risco' && activeSub === 'liquidez' ? (
         <FundLiquidityPanel
           fundId={fund.id}
           asOf={context.referenceDate}
           canWrite={canWriteLiquidity}
+          subTabs={subTabsNode}
         />
       ) : null}
       {tab === 'risco' && activeSub === 'enquadramento' ? (

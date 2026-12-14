@@ -46,6 +46,34 @@ export interface QueueItem {
   status: RedemptionStatus;
 }
 
+/** O lançamento de captação (Carteira › Movimentações) que ainda vai liquidar. */
+export interface PendingFlow {
+  id: string;
+  /** `resgate` ou `aporte`. */
+  kind: string;
+  label: string | null;
+  offering: string | null;
+  /** A data de liquidação. */
+  date: string;
+  amount: number;
+}
+
+/**
+ * A fila da análise de liquidez nasce da captação lançada: resgate tira caixa, aporte põe. O que
+ * está lançado e não anulado ainda vai liquidar, então vale como `previsto`.
+ */
+export function queueItemOfFlow(flow: PendingFlow): QueueItem {
+  const redemption = flow.kind === 'resgate';
+  return {
+    id: flow.id,
+    kind: redemption ? 'resgate' : 'entrada',
+    clientName: flow.label ?? (redemption ? 'Resgate' : (flow.offering ?? 'Aporte')),
+    settlementDate: flow.date,
+    amount: flow.amount,
+    status: 'previsto',
+  };
+}
+
 export interface LadderRow {
   id: string;
   date: string;

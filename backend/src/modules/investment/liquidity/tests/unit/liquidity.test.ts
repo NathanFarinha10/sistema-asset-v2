@@ -106,6 +106,45 @@ describe('a curva de desmonte', () => {
     expect(c.conversions[0]).toMatchObject({ rule: 'giro', day: 3 });
   });
 
+  it('só uma parte do giro conta: com 20% do giro, a posição leva cinco vezes mais dias', () => {
+    const c = liquidationCurve({
+      positions: [pos({ kind: 'cota', marketValue: 300_000, dailyVolume: 300_000 })],
+      netAssets: 100,
+      asOf: AS_OF,
+      participationPct: 20,
+    });
+    expect(liquidWithin(c, 1)).toBe(60_000);
+    expect(liquidWithin(c, 4)).toBe(240_000);
+    expect(c.conversions[0]).toMatchObject({ rule: 'giro', day: 5 });
+  });
+
+  it('ação com giro conhecido é vendida aos poucos, a partir da liquidação em D+2', () => {
+    const c = curve([pos({ kind: 'acao', marketValue: 300_000, dailyVolume: 100_000 })]);
+    expect(liquidWithin(c, 1)).toBe(0);
+    expect(liquidWithin(c, 2)).toBe(100_000);
+    expect(liquidWithin(c, 4)).toBe(300_000);
+    expect(c.conversions[0]).toMatchObject({ rule: 'giro', day: 4 });
+  });
+
+  it('ação com giro que não cobre a posição no horizonte deixa o resto ilíquido', () => {
+    const c = liquidationCurve({
+      positions: [pos({ kind: 'acao', marketValue: 1_000_000, dailyVolume: 1_000 })],
+      netAssets: 100,
+      asOf: AS_OF,
+      horizonDays: 10,
+    });
+    // dias 2 a 10: nove dias de R$ 1.000 vendidos
+    expect(liquidWithin(c, 10)).toBe(9_000);
+    expect(c.illiquid.value).toBe(991_000);
+  });
+
+  it('ação sem giro continua inteira em D+2', () => {
+    const c = curve([pos({ kind: 'acao', marketValue: 40 })]);
+    expect(liquidWithin(c, 1)).toBe(0);
+    expect(liquidWithin(c, 2)).toBe(40);
+    expect(c.conversions[0].rule).toBe('d2');
+  });
+
   it('cota sem giro usa o prazo de resgate; resgate em D0 é caixa de hoje (zeragem)', () => {
     const c = curve([
       pos({ key: 'a', kind: 'cota', marketValue: 10, redemptionDays: 0 }),

@@ -190,39 +190,14 @@ const overview = z.object({
   degraus: z.array(z.number()).default([]),
   stress_pct: z.number().nullish(),
   regras: z.array(option).default([]),
-  tipos_de_resgate: z.array(option).default([]),
-  situacoes_de_resgate: z.array(option).default([]),
+  /** Quanto do giro diário a Liquidez considera por padrão ao vender (%). */
+  participacao_padrao_pct: z.number().default(20),
   metricas: z.array(metric).default([]),
   fundos: z.array(fundRow).default([]),
 });
 export type LiquidityOverview = z.infer<typeof overview>;
 
 export const overviewResponseSchema = z.object({ liquidez: overview });
-
-const redemption = z.object({
-  id: z.string(),
-  fundo_id: z.string(),
-  classe_id: z.string().nullish(),
-  /** O cotista do cadastro a quem o resgate se refere, quando foi apontado. */
-  papel_id: z.string().nullish(),
-  tipo: z.string(),
-  cliente: z.string(),
-  codigo_pco: z.string().nullish(),
-  data_do_pedido: z.string().nullish(),
-  data_de_cotizacao: z.string().nullish(),
-  data_de_liquidacao: z.string(),
-  cotas: z.number().nullish(),
-  resgate_total: z.boolean().default(false),
-  valor: z.number(),
-  situacao: z.string(),
-  observacao: z.string().nullish(),
-  criado_em: z.string().nullish(),
-  fechado_em: z.string().nullish(),
-  nota_do_fechamento: z.string().nullish(),
-  criado_por: z.string().nullish(),
-  fechado_por: z.string().nullish(),
-});
-export type Redemption = z.infer<typeof redemption>;
 
 const policy = z.object({
   id: z.string(),
@@ -240,26 +215,11 @@ export type Policy = z.infer<typeof policy>;
 const fundDetail = z.object({
   ...fundBase,
   ultima_execucao: lastRun.nullish(),
-  resgates: z.array(redemption).default([]),
-  proximos_30_dias: z.array(z.string()).default([]),
   politicas: z.array(policy).default([]),
 });
 export type FundDetailData = z.infer<typeof fundDetail>;
 
 export const fundDetailResponseSchema = z.object({ fundo: fundDetail });
-
-export const suggestedDatesSchema = z.object({
-  datas: z
-    .object({
-      data_de_cotizacao: z.string(),
-      data_de_liquidacao: z.string(),
-    })
-    .nullish(),
-  contagem_de_dias: z.string().nullish(),
-  falta_no_cadastro: z.array(z.string()).default([]),
-  valor_estimado: z.number().nullish(),
-});
-export type SuggestedDates = z.infer<typeof suggestedDatesSchema>;
 
 const profile = z.object({
   id: z.string(),
@@ -276,12 +236,20 @@ const profile = z.object({
 });
 export type Profile = z.infer<typeof profile>;
 
+/** De onde vem o giro ou o prazo: o cadastro (ficha do instrumento ou fundo) ou o ajuste manual. */
+const profileOrigin = z.enum(['cadastro', 'manual']).nullish();
+
 const shareHolding = z.object({
   instrumento_id: z.string(),
   instrumento: z.string(),
+  natureza: z.enum(['cota', 'acao']).default('cota'),
   valor_nas_carteiras: z.number().nullish(),
   fundos: z.array(z.string()).default([]),
   tem_perfil: z.boolean().default(false),
+  giro_diario: z.number().nullish(),
+  origem_do_giro: profileOrigin,
+  prazo_de_resgate: z.number().nullish(),
+  origem_do_prazo: profileOrigin,
 });
 export type ShareHolding = z.infer<typeof shareHolding>;
 
@@ -292,23 +260,6 @@ export const profilesResponseSchema = z.object({
 export type ProfilesCatalog = z.infer<typeof profilesResponseSchema>;
 
 export const createdResponseSchema = z.object({ id: z.string() });
-
-/** Só o que o modal de resgate precisa dos cotistas de uma classe: o papel e o nome. */
-const classHolder = z.object({ papel_id: z.string().nullish(), nome: z.string() });
-
-export const classHoldersResponseSchema = z.object({
-  classe: z.object({
-    ve_nomes: z.boolean().default(false),
-    cotistas: z.array(classHolder).default([]),
-    papeis_sem_posicao: z.array(classHolder).default([]),
-  }),
-});
-
-export interface ClassHolders {
-  /** Sem permissão de ver nomes, não há cotista a apontar. */
-  seesNames: boolean;
-  holders: { id: string; name: string }[];
-}
 
 export const runResultSchema = z.object({
   data: z.string().nullish(),
@@ -322,27 +273,6 @@ export type RunResult = z.infer<typeof runResultSchema>;
 /** Formulários: a pessoa digita, o Zod valida antes de a chamada sair. */
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe uma data válida.');
-
-export const REDEMPTION_KINDS = ['resgate', 'entrada'] as const;
-
-export const redemptionBodySchema = z.object({
-  fundo_id: z.string().min(1, 'Escolha o fundo.'),
-  classe_id: z.string().nullable(),
-  papel_id: z.string().min(1).optional(),
-  tipo: z.enum(REDEMPTION_KINDS, { error: 'Escolha o tipo.' }),
-  cliente: z.string().trim().min(1, 'Informe o cliente.'),
-  codigo_pco: z.string().trim().nullable(),
-  data_do_pedido: isoDate.nullable(),
-  data_de_cotizacao: isoDate.nullable(),
-  data_de_liquidacao: isoDate,
-  cotas: z.number({ error: 'As cotas precisam ser um número.' }).positive().nullable(),
-  resgate_total: z.boolean(),
-  valor: z
-    .number({ error: 'Informe o valor.' })
-    .positive({ error: 'O valor precisa ser maior que zero.' }),
-  observacao: z.string().trim().nullable(),
-});
-export type RedemptionBody = z.infer<typeof redemptionBodySchema>;
 
 export const policyBodySchema = z.object({
   fundo_id: z.string().min(1, 'Escolha o fundo.'),
@@ -379,7 +309,3 @@ export const profileBodySchema = z
 export type ProfileBody = z.infer<typeof profileBodySchema>;
 
 export const endProfileFormSchema = z.object({ ate: isoDate });
-
-export const cancelFormSchema = z.object({
-  motivo: z.string().trim().min(1, 'Informe o motivo do cancelamento.'),
-});

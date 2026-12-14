@@ -9,19 +9,6 @@ import {
 
 export const ROUTE = '/operacao/backoffice/passivo';
 
-export type Tab = 'classes' | 'fila';
-export const TABS: Tab[] = ['classes', 'fila'];
-
-export const TAB_LABELS: Record<Tab, string> = {
-  classes: 'Classes e cotistas',
-  fila: 'Fila de resgates',
-};
-
-/** Lê a aba da URL; valor desconhecido cai em "classes". */
-export function parseTab(raw: string | null): Tab {
-  return TABS.find((tab) => tab === raw) ?? 'classes';
-}
-
 /** Percentual que a API já manda em % (0,0106 = 0,01%), com 2 casas. */
 export function formatPct(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return EMPTY_VALUE;

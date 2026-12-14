@@ -34,6 +34,7 @@ export default async function Page({
         canWriteCompliance={canDo(role, 'gerir_enquadramento')}
         canWriteRisk={canDo(role, 'gerir_risco')}
         canWriteCapital={canDo(role, 'gerir_passivo')}
+        canLaunchEvent={canDo(role, 'lancar_evento')}
         canEditProvisionAlias={canDo(role, 'editar_cadastro')}
         canEditBenchmark={canDo(role, 'editar_cadastro')}
         canManageStatements={canDo(role, 'gerir_demonstracoes')}

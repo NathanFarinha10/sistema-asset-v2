@@ -14,6 +14,7 @@ import {
 } from './controllers/riskController';
 import {
   endScenarioBodySchema,
+  fundQuerySchema,
   idParamsSchema,
   runBodySchema,
   scenarioBodySchema,
@@ -35,7 +36,12 @@ const canWrite = [authenticate, requireCapability('gerir_risco')] as const;
 
 riskRouter.get('/overview', authenticate, getOverview);
 riskRouter.post('/runs', ...canWrite, validateRequest({ body: runBodySchema }), postRun);
-riskRouter.get('/funds/:id', authenticate, validateRequest({ params: idParamsSchema }), getFund);
+riskRouter.get(
+  '/funds/:id',
+  authenticate,
+  validateRequest({ params: idParamsSchema, query: fundQuerySchema }),
+  getFund,
+);
 riskRouter.get('/scenarios', authenticate, listScenarios);
 riskRouter.post(
   '/scenarios',

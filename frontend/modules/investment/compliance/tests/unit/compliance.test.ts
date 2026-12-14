@@ -14,7 +14,6 @@ import {
   ruleStatusLabel,
   ruleTone,
   runSummary,
-  sealFor,
   sortBreaches,
   sortRules,
   targetText,
@@ -124,10 +123,6 @@ describe('rótulos e leitura tolerante', () => {
   it('rotula a base, com o fundo inteiro quando não há classe', () => {
     expect(baseLabel('Fundo A', 'Sênior')).toBe('Fundo A › Sênior');
     expect(baseLabel('Fundo A', null)).toBe('Fundo A');
-  });
-  it('traduz o selo do catálogo', () => {
-    expect(sealFor('gerencial')).toBe('managerial');
-    expect(sealFor('outro')).toBeNull();
   });
   it('lê a composição do rompimento com as chaves em inglês', () => {
     const details = readBreachDetails({

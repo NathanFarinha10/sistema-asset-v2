@@ -270,15 +270,6 @@
               "acoes": ["Nova operação", "Registrar etapa"]
             },
             {
-              "id": "ideias",
-              "label": "Ideias",
-              "rota": "/operacao/trading/ideias",
-              "dentroDe": "esteira",
-              "pergunta": "O que a gestão quer fazer?",
-              "conteudo": "Teses ainda sem operação, com instrumento, fundo-alvo e dono",
-              "acoes": ["Nova ideia", "Abrir operação"]
-            },
-            {
               "id": "simulador",
               "label": "Simulador",
               "rota": "/operacao/trading/simulador",
@@ -290,11 +281,11 @@
             {
               "id": "boletas",
               "dentroDe": "esteira",
-              "label": "Boletas e Rateio",
+              "label": "Boletas",
               "rota": "/operacao/trading/boletas",
-              "pergunta": "O que foi executado hoje, e para qual fundo?",
-              "conteudo": "Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação",
-              "acoes": ["Nova boleta", "Ratear", "Importar nota de corretagem"]
+              "pergunta": "O que foi executado, e para qual fundo?",
+              "conteudo": "As boletas do livro de todos os fundos, com a liquidação e a operação da esteira que cada uma executou; compra ou venda sem operação aparece como quebra",
+              "acoes": ["Lançar boleta"]
             },
             {
               "id": "comite",
@@ -580,12 +571,12 @@
     },
     {
       "id": "nova-boleta",
-      "label": "Boleta e Rateio",
+      "label": "Boleta",
       "passos": [
-        "Ordem-mãe",
-        "Execuções",
-        "Regra de rateio",
-        "Conferência por fundo"
+        "Fundo e classe",
+        "Ativo ou cotas",
+        "Datas e valores",
+        "Documento"
       ]
     },
     {

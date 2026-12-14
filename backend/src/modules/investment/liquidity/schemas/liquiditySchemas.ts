@@ -1,16 +1,6 @@
 import { z } from 'zod';
 
-import { REDEMPTION_KINDS, REDEMPTION_STATUSES } from '../utils/policy';
-
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
-const optionalDay = isoDay.nullish().transform((v) => v ?? null);
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullish()
-    .transform((v) => v || null);
 
 export const idParamsSchema = z.object({ id: z.uuid('Informe um id válido') });
 
@@ -18,61 +8,14 @@ export const runBodySchema = z.object({
   data: isoDay.optional(),
   /** Só este fundo; sem ele, todos os fundos. */
   fundo_id: z.uuid('Informe um id válido').optional(),
+  /** Quanto do giro diário o fundo captura ao vender (1 a 100); sem ele, o padrão da Liquidez. */
+  participacao_pct: z
+    .number({ message: 'Informe o percentual do giro como número' })
+    .min(1, 'O percentual do giro vai de 1 a 100')
+    .max(100, 'O percentual do giro vai de 1 a 100')
+    .optional(),
 });
 export type RunBody = z.output<typeof runBodySchema>;
-
-export const suggestQuerySchema = z.object({
-  pedido: isoDay,
-  cotas: z.coerce.number().positive().optional(),
-});
-export type SuggestQuery = z.output<typeof suggestQuerySchema>;
-
-export const listRedemptionsQuerySchema = z.object({
-  fundo_id: z.uuid().optional(),
-  situacao: z.enum(REDEMPTION_STATUSES, { message: 'Situação inválida' }).optional(),
-});
-export type ListRedemptionsQuery = z.output<typeof listRedemptionsQuerySchema>;
-
-export const redemptionBodySchema = z.object({
-  fundo_id: z.uuid('Escolha o fundo'),
-  classe_id: z
-    .uuid()
-    .nullish()
-    .transform((v) => v ?? null),
-  tipo: z.enum(REDEMPTION_KINDS, { message: 'Escolha resgate ou entrada' }),
-  // O papel de cotista de quem resgata, quando se sabe (pacote cotistas).
-  papel_id: z
-    .uuid()
-    .nullish()
-    .transform((v) => v ?? null),
-  cliente: z.string().trim().min(2, 'Informe o cliente (distribuidor e conta)').max(300),
-  codigo_pco: optionalText(80),
-  data_do_pedido: optionalDay,
-  data_de_cotizacao: optionalDay,
-  data_de_liquidacao: isoDay,
-  cotas: z
-    .number()
-    .positive('As cotas têm de ser positivas')
-    .nullish()
-    .transform((v) => v ?? null),
-  resgate_total: z
-    .boolean()
-    .optional()
-    .transform((v) => v === true),
-  valor: z
-    .number({ message: 'Informe o valor em R$' })
-    .positive('O valor tem de ser positivo; o sinal vem do tipo'),
-  observacao: optionalText(500),
-});
-export type RedemptionBody = z.output<typeof redemptionBodySchema>;
-
-export const settleBodySchema = z.object({ nota: optionalText(500) });
-export type SettleBody = z.output<typeof settleBodySchema>;
-
-export const cancelBodySchema = z.object({
-  motivo: z.string().trim().min(5, 'Diga por que o resgate foi cancelado').max(500),
-});
-export type CancelBody = z.output<typeof cancelBodySchema>;
 
 export const policyBodySchema = z.object({
   fundo_id: z.uuid('Escolha o fundo'),

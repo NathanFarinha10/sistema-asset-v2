@@ -194,8 +194,8 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
             label="Item da ata do comitê"
             hint={
               operation.alcada.exige_comite
-                ? 'Acima da alçada: a aprovação precisa do item da ata que nomeia esta operação.'
-                : 'Opcional dentro da alçada. Sem o comitê, quem solicitou não aprova.'
+                ? 'Solicitada com o comitê: a aprovação precisa do item da ata que nomeia esta operação.'
+                : 'Solicitada sem o comitê. Quem solicitou não aprova; um item da ata é opcional.'
             }
           >
             <Select value={itemId} onChange={(event) => setItemId(event.target.value)}>

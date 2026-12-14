@@ -41,7 +41,8 @@ interface Draft {
   asset: Asset | null;
   assetLabel: string;
   segment: SegmentId;
-  privateCredit: boolean;
+  /** Nulo = segue a sugestão da alçada; a pessoa pode marcar ou desmarcar. */
+  committee: boolean | null;
   issuer: string;
   indexer: string;
   amount: string;
@@ -58,7 +59,7 @@ const EMPTY: Draft = {
   asset: null,
   assetLabel: '',
   segment: 'credito_privado',
-  privateCredit: true,
+  committee: null,
   issuer: '',
   indexer: '',
   amount: '',
@@ -96,11 +97,14 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
     onClose();
   };
 
+  const p = preview?.status === 'ready' ? preview.data : null;
+  const committee = draft.committee ?? p?.exige_comite ?? false;
+
   const form = {
     classe_id: draft.classId,
     lado: draft.side,
     segmento: draft.segment,
-    credito_privado: draft.side === 'compra' && draft.privateCredit,
+    levar_ao_comite: committee,
     instrumento_id: draft.asset?.id ?? null,
     ativo: draft.assetLabel.trim() || draft.asset?.label || '',
     emissor: draft.issuer.trim() || null,
@@ -129,8 +133,6 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
       });
     }
   };
-
-  const p = preview?.status === 'ready' ? preview.data : null;
 
   return (
     <SidePanel
@@ -183,7 +185,6 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
                 asset,
                 assetLabel: asset.label,
                 segment: suggestion.segment ?? draft.segment,
-                privateCredit: suggestion.privateCredit,
               });
             }}
           />
@@ -217,22 +218,22 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
             </Select>
           </Field>
         </div>
-        {draft.side === 'compra' ? (
-          <label className="flex items-start gap-2 text-body-md text-ink">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={draft.privateCredit}
-              onChange={(event) => set({ privateCredit: event.target.checked })}
-            />
-            <span>
-              Crédito privado
-              <span className="block text-caption text-ink-mute">
-                Compra de crédito privado passa pela análise. Num FIDC, marque à mão.
-              </span>
+        <label className="flex items-start gap-2 text-body-md text-ink">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={committee}
+            onChange={(event) => set({ committee: event.target.checked })}
+          />
+          <span>
+            Levar a aprovação ao comitê
+            <span className="block text-caption text-ink-mute">
+              {p?.exige_comite === true
+                ? 'Acima da alçada do fundo: o comitê vem marcado, mas a decisão é de quem solicita.'
+                : 'Opcional, qualquer que seja o ativo ou o valor. Com o comitê, a aprovação exige o item da ata.'}
             </span>
-          </label>
-        ) : null}
+          </span>
+        </label>
         <div className="grid grid-cols-3 gap-3">
           <Field label="Valor (R$)">
             <TextInput
@@ -338,7 +339,7 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
                   p.exige_comite === null
                     ? 'Informe o valor'
                     : p.exige_comite
-                      ? 'Vai ao comitê (acima da alçada)'
+                      ? 'Acima da alçada: sugere o comitê'
                       : 'Dentro da alçada do gestor',
                 ],
               ]}

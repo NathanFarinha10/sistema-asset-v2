@@ -598,6 +598,23 @@ const FUND_PROVIDERS: ProfileField[] = [
   { key: 'administrador', label: 'Administrador', type: 'text' },
 ];
 
+/**
+ * O giro diário médio: o que a Liquidez lê para vender a posição aos poucos (cota negociada em
+ * bolsa e ação). Preenche-se uma vez no instrumento e vale para todos os fundos que o detêm.
+ */
+const DAILY_VOLUME_GROUP: ProfileGroup = {
+  id: 'liquidez',
+  label: 'Liquidez',
+  fields: [
+    {
+      key: 'giro_diario_medio',
+      label: 'Giro diário médio (R$)',
+      type: 'money',
+      hint: 'Volume médio negociado por dia, em reais. A Liquidez conta só uma parte dele ao vender.',
+    },
+  ],
+};
+
 const REAL_ESTATE_FUND_QUOTA_GROUPS: ProfileGroup[] = [
   {
     id: 'fundo',
@@ -639,6 +656,7 @@ const REAL_ESTATE_FUND_QUOTA_GROUPS: ProfileGroup[] = [
     ],
   },
   { id: 'prestadores', label: 'Prestadores', fields: FUND_PROVIDERS },
+  DAILY_VOLUME_GROUP,
 ];
 
 const CREDIT_FUND_QUOTA_GROUPS: ProfileGroup[] = [
@@ -694,6 +712,7 @@ const CREDIT_FUND_QUOTA_GROUPS: ProfileGroup[] = [
     fields: [...FUND_PROVIDERS, { key: 'custodiante', label: 'Custodiante', type: 'text' }],
   },
   { id: 'rating', label: 'Rating', fields: ratingFields() },
+  DAILY_VOLUME_GROUP,
 ];
 
 const FUND_QUOTA_GROUPS: ProfileGroup[] = [
@@ -801,6 +820,7 @@ const FUND_QUOTA_GROUPS: ProfileGroup[] = [
       },
     ],
   },
+  DAILY_VOLUME_GROUP,
 ];
 
 const STOCK_GROUPS: ProfileGroup[] = [
@@ -858,6 +878,7 @@ const STOCK_GROUPS: ProfileGroup[] = [
       { key: 'atividade', label: 'Atividade', type: 'longtext' },
     ],
   },
+  DAILY_VOLUME_GROUP,
 ];
 
 const OPTION_GROUPS: ProfileGroup[] = [
@@ -1084,7 +1105,14 @@ const ESSENTIAL: Record<string, string[]> = {
     'rating_nota',
   ],
   titulo_publico: ['tipo_titulo', 'data_vencimento', 'indexador', 'cupom', 'periodicidade_cupom'],
-  cota_fii: ['cnpj_fundo', 'segmento', 'tipo_gestao', 'gestor', 'administrador'],
+  cota_fii: [
+    'cnpj_fundo',
+    'segmento',
+    'tipo_gestao',
+    'gestor',
+    'administrador',
+    'giro_diario_medio',
+  ],
   cota_fidc: [
     'cnpj_fundo',
     'classe',
@@ -1098,6 +1126,7 @@ const ESSENTIAL: Record<string, string[]> = {
     'gestor',
     'administrador',
     'rating_nota',
+    'giro_diario_medio',
   ],
   cota_fundo: [
     'cnpj_fundo',
@@ -1113,8 +1142,9 @@ const ESSENTIAL: Record<string, string[]> = {
     'taxa_administracao',
     'taxa_performance',
     'benchmark_performance',
+    'giro_diario_medio',
   ],
-  acao: ['especie', 'segmento_listagem', 'bolsa', 'moeda', 'setor'],
+  acao: ['especie', 'segmento_listagem', 'bolsa', 'moeda', 'setor', 'giro_diario_medio'],
   opcao: ['tipo_opcao', 'estilo', 'ativo_objeto', 'preco_exercicio', 'data_vencimento'],
   derivativo: [
     'tipo_derivativo',

@@ -68,10 +68,7 @@ export function PipelineBoard() {
                     <span>
                       {row.lado_nome} {row.ativo}
                     </span>
-                    <span className="text-caption text-ink-mute">
-                      {row.fundo_nome}
-                      {row.credito_privado ? ' · crédito privado' : ''}
-                    </span>
+                    <span className="text-caption text-ink-mute">{row.fundo_nome}</span>
                   </span>
                 ),
               },

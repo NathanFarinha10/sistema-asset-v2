@@ -11,6 +11,7 @@ import {
   listVoters,
   patchMinute,
 } from './controllers/committeeController';
+import { getBoletaBoard } from './controllers/boletaBoardController';
 import {
   createOperation,
   getOperation,
@@ -51,6 +52,7 @@ import {
   postScenario,
   putScenario,
 } from './controllers/simulatorController';
+import { boardQuerySchema } from './schemas/boletaBoardSchemas';
 import {
   contextQuerySchema,
   createScenarioBodySchema,
@@ -106,6 +108,13 @@ tradingRouter.post(
   requireCapability('simular_operacao'),
   validateRequest({ params: scenarioIdParamsSchema }),
   postArchiveScenario,
+);
+
+tradingRouter.get(
+  '/boletas',
+  authenticate,
+  validateRequest({ query: boardQuerySchema }),
+  getBoletaBoard,
 );
 
 tradingRouter.get('/classes', authenticate, listClasses);

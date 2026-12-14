@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
@@ -25,10 +24,8 @@ import {
   classLabel,
   coverageNotice,
   detailKey,
-  eventsHref,
   gapText,
   parseDetailKey,
-  plural,
 } from '../utils/performance';
 
 import { ComparisonCell, WindowReturn } from './Cells';
@@ -159,7 +156,6 @@ export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: Cla
         <Figure
           label="Dias positivos × negativos"
           value={`${formatNumber(series.dias_positivos)} × ${formatNumber(series.dias_negativos)}`}
-          caption={plural(series.dias_uteis, 'dia útil', 'dias úteis')}
         />
         <Figure
           label="Benchmark no trecho"
@@ -168,7 +164,7 @@ export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: Cla
       </div>
       {notice ? <PartialDataBanner>{notice}</PartialDataBanner> : null}
 
-      <Section title="Retorno acumulado" hint="Classe contra benchmark, no mesmo eixo.">
+      <Section title="Retorno acumulado">
         {detail.pontos.length === 0 ? (
           <EmptyState title="Sem série de cotas">
             Esta classe ainda não tem carteiras importadas.
@@ -280,19 +276,6 @@ export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: Cla
             ]}
           />
         </Section>
-      ) : null}
-
-      {avisos.candidatos_a_evento > 0 ? (
-        <PartialDataBanner>
-          A série sugere {plural(avisos.candidatos_a_evento, 'dia', 'dias')} que podem ser evento
-          não registrado: sem o evento, o pagamento aparece como perda.{' '}
-          <Link
-            href={eventsHref(classId)}
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            Abrir Eventos de cota
-          </Link>
-        </PartialDataBanner>
       ) : null}
     </div>
   );

@@ -1,16 +1,12 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import {
-  createdResponseSchema,
   fundDetailResponseSchema,
   overviewResponseSchema,
   runResultSchema,
-  scenariosResponseSchema,
   type FundDetailData,
   type RiskOverview,
   type RunResult,
-  type Scenario,
-  type ScenarioBody,
 } from '../schemas/risk.schemas';
 
 const BASE = '/investment/risk';
@@ -42,29 +38,11 @@ export async function runAssessment(
   return runResultSchema.parse(body);
 }
 
-export async function getFund(id: string): Promise<FundDetailData> {
-  const body = await apiFetch<unknown>(`${BASE}/funds/${encodeURIComponent(id)}`, {
+/** O fundo com a última avaliação ou, com `asOf`, a gravada para essa data. */
+export async function getFund(id: string, asOf: string | null = null): Promise<FundDetailData> {
+  const query = asOf ? `?data=${encodeURIComponent(asOf)}` : '';
+  const body = await apiFetch<unknown>(`${BASE}/funds/${encodeURIComponent(id)}${query}`, {
     fallbackError: 'Não foi possível carregar o fundo.',
   });
   return fundDetailResponseSchema.parse(body).fundo;
-}
-
-export async function getScenarios(): Promise<Scenario[]> {
-  const body = await apiFetch<unknown>(`${BASE}/scenarios`, {
-    fallbackError: 'Não foi possível carregar os cenários.',
-  });
-  return scenariosResponseSchema.parse(body).cenarios;
-}
-
-export async function createScenario(input: ScenarioBody): Promise<string> {
-  const body = await post('/scenarios', input, 'O cenário não foi salvo.');
-  return createdResponseSchema.parse(body).id;
-}
-
-export async function endScenario(id: string, until: string): Promise<void> {
-  await post(
-    `/scenarios/${encodeURIComponent(id)}/end`,
-    { ate: until },
-    'O cenário não foi encerrado.'
-  );
 }

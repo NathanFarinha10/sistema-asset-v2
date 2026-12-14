@@ -27,7 +27,7 @@ const barItems = (buckets: Bucket[]) =>
 
 export function ByTypeCard({ buckets }: { buckets: Bucket[] }) {
   return (
-    <Card title="Por tipo de ativo" description="% do PL da classe, pela categoria do cadastro">
+    <Card title="Por tipo de ativo">
       <BarList label="Composição por tipo de ativo" items={barItems(buckets)} />
     </Card>
   );
@@ -36,7 +36,7 @@ export function ByTypeCard({ buckets }: { buckets: Bucket[] }) {
 export function ConcentrationCard({ analysis }: { analysis: Ready }) {
   const c = analysis.indicadores.concentracao;
   return (
-    <Card title="Concentração por ativo" description="% do PL da classe, sem consolidar o emissor">
+    <Card title="Concentração por ativo">
       <div className="flex flex-col gap-4">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[
@@ -89,10 +89,7 @@ export function ConcentrationCard({ analysis }: { analysis: Ready }) {
 export function LiquidityCard({ analysis }: { analysis: Ready }) {
   const l = analysis.indicadores.liquidez;
   return (
-    <Card
-      title="Liquidez imediata"
-      description="Caixa, títulos públicos e o que se vende em bolsa, contra o que há a pagar"
-    >
+    <Card title="Liquidez imediata">
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         {[
           ['Caixa', formatCurrency(l.caixa)],
@@ -118,10 +115,7 @@ function FundsCard({ analysis }: { analysis: Ready }) {
   const showManager = f.posicoes.some((p) => p.gestor);
   const showSegment = f.posicoes.some((p) => p.segmento);
   return (
-    <Card
-      title="Fundos investidos"
-      description={`${formatNumber(f.quantidade)} fundos · ${pct(f.pct_pl)} do PL · ${pct(f.listados_pct_fundos)} em cotas listadas (${formatCurrency(f.listados_valor)}) e ${formatCurrency(f.nao_listados_valor)} em cotas não listadas`}
-    >
+    <Card title="Fundos investidos">
       <div className="flex flex-col gap-6">
         <DataTable
           caption="Fundos investidos"
@@ -183,23 +177,15 @@ function FundsCard({ analysis }: { analysis: Ready }) {
             },
           ]}
         />
-        {f.sem_gestor > 0 ? (
-          <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
-            {f.sem_gestor === f.quantidade
-              ? 'Nenhum fundo investido tem gestor na ficha do cadastro'
-              : `${formatNumber(f.sem_gestor)} de ${formatNumber(f.quantidade)} fundos investidos sem gestor na ficha do cadastro`}
-            : o agrupamento por gestor e por segmento só aparece com a ficha preenchida.
-          </p>
-        ) : null}
         {f.por_gestor.length > 0 || f.por_segmento.length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-2">
             {f.por_gestor.length > 0 ? (
-              <Card title="Por gestor" description="% do PL da classe">
+              <Card title="Por gestor">
                 <BarList label="Fundos por gestor" items={barItems(f.por_gestor)} />
               </Card>
             ) : null}
             {f.por_segmento.length > 0 ? (
-              <Card title="Por segmento" description="% do PL da classe">
+              <Card title="Por segmento">
                 <BarList label="Fundos por segmento" items={barItems(f.por_segmento)} />
               </Card>
             ) : null}
@@ -218,10 +204,7 @@ function CreditCards({ analysis }: { analysis: Ready }) {
   const rated = credit.por_rating.some((b) => b.chave !== 'Sem rating');
   return (
     <>
-      <Card
-        title="Maiores devedores"
-        description="% do PL da classe, pelo devedor da ficha de cada ativo no cadastro"
-      >
+      <Card title="Maiores devedores">
         <div className="flex flex-col gap-4">
           {d.maiores.length > 0 ? (
             <DataTable
@@ -314,7 +297,7 @@ function CreditCards({ analysis }: { analysis: Ready }) {
         </Card>
       ) : null}
       {rated ? (
-        <Card title="Por rating" description="% do PL da classe, pela nota da ficha no cadastro">
+        <Card title="Por rating">
           <BarList label="Crédito por rating" items={barItems(credit.por_rating)} />
         </Card>
       ) : null}

@@ -279,6 +279,10 @@ export async function lastRuns() {
   return new Map(rows.map((r) => [r.fundId, r]));
 }
 
-export async function lastRunOf(fundId: string) {
-  return prisma.riskRun.findFirst({ where: { fundId }, orderBy: { runAt: 'desc' } });
+/** A última execução do fundo; com `date`, a mais recente das gravadas para essa data. */
+export async function lastRunOf(fundId: string, date: string | null = null) {
+  return prisma.riskRun.findFirst({
+    where: { fundId, ...(date ? { date: day(date) } : {}) },
+    orderBy: { runAt: 'desc' },
+  });
 }

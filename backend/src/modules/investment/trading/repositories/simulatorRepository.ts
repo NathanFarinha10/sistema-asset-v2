@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
+import { liquidityProfilesAt } from '@shared/database/liquidityProfiles';
 import { prisma } from '@shared/database/prisma';
 import type { LiquidityProfile } from '@shared/domain/liquidity/liquidity';
 
@@ -8,13 +9,11 @@ import type { SimInstrument } from '../utils/simulator';
 /**
  * As entradas do pré-trade 1.1.0 e os cenários do Simulador. As entradas (regras, perfis de
  * liquidez, fila de resgates, cotistas, cenários de stress) são lidas pelas tabelas dos módulos
- * de Controle e do Passivo, sem importar esses módulos. Escreve só os cenários do Simulador.
+ * de Controle, do Passivo e da captação, sem importar esses módulos. Escreve só os cenários do Simulador.
  */
 
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
 const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
-const num = (value: { toString(): string } | null | undefined): number | null =>
-  value === null || value === undefined ? null : Number(value.toString());
 const toJson = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value ?? [])) as Prisma.InputJsonValue;
 const current = { knownTo: null, validTo: null } as const;
@@ -130,25 +129,19 @@ export async function rulesOf(fundId: string, date: string) {
 /* ------------------------------ liquidez e passivo ------------------------------ */
 
 export async function liquidityProfiles(date: string): Promise<Map<string, LiquidityProfile>> {
-  const rows = await prisma.instrumentLiquidityProfile.findMany({
-    where: validAt(date),
-    orderBy: { validFrom: 'asc' },
-  });
-  return new Map(
-    rows.map((r) => [
-      r.instrumentId,
-      { dailyVolume: num(r.dailyVolume), redemptionDays: r.redemptionDays },
-    ]),
-  );
+  return liquidityProfilesAt(date);
 }
 
-/** Os resgates previstos da fila do fundo. */
-export async function queuedRedemptions(fundId: string) {
-  const rows = await prisma.fundRedemption.findMany({
-    where: { fundId, status: 'previsto', kind: 'resgate' },
-    select: { settlementDate: true, amount: true },
+/**
+ * Os resgates da fila do fundo: a captação lançada em Carteira › Movimentações que liquida da data
+ * em diante (as anuladas ficam de fora).
+ */
+export async function queuedRedemptions(fundId: string, from: string) {
+  const rows = await prisma.fundCapitalFlow.findMany({
+    where: { fundId, kind: 'resgate', annulledAt: null, flowDate: { gte: day(from) } },
+    select: { flowDate: true, amount: true },
   });
-  return rows.map((r) => ({ settlementDate: iso(r.settlementDate), amount: Number(r.amount) }));
+  return rows.map((r) => ({ settlementDate: iso(r.flowDate), amount: Number(r.amount) }));
 }
 
 /** As cotas de cada pessoa em cada classe do fundo até a data (movimentações do Passivo). */

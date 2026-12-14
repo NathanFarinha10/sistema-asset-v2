@@ -12,7 +12,11 @@ import {
   type LiquidityProfile,
   type RedemptionCoverage,
 } from '@shared/domain/liquidity/liquidity';
-import { STEPS, STRESS_REDEMPTION_PCT } from '@shared/domain/liquidity/policy';
+import {
+  DEFAULT_PARTICIPATION_PCT,
+  STEPS,
+  STRESS_REDEMPTION_PCT,
+} from '@shared/domain/liquidity/policy';
 import { buildPositions, type PortfolioLine } from '@shared/domain/portfolioPositions';
 import {
   BLOCK_CATEGORIES,
@@ -373,6 +377,7 @@ function evaluateState(
     positions: liquidityPositions,
     netAssets: fundNetAssets,
     asOf: input.asOf,
+    participationPct: DEFAULT_PARTICIPATION_PCT,
   });
   const coverage = redemptionCoverage({
     condominium: input.liquidity.condominium,

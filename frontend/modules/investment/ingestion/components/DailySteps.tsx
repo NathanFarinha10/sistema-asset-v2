@@ -2,8 +2,13 @@ import { Check } from 'lucide-react';
 
 import { cn } from '@/shared/utils/cn';
 
-const labels = ['XML', 'Comparação', 'Validação', 'Aprovação', 'Publicação'];
+const labels = ['Arquivo', 'Data', 'Comparação', 'Validação', 'Publicação'];
 
+/**
+ * As etapas da carteira. Quem revisa também publica (sem aprovação de outra pessoa), então a
+ * última etapa é a própria publicação. `current` é o índice da etapa em andamento; passar o
+ * tamanho da lista marca tudo como concluído.
+ */
 export function DailySteps({ current }: { current: number }) {
   return (
     <ol

@@ -42,7 +42,6 @@ const summaryShape = {
   lado_nome: z.string(),
   segmento: z.string(),
   segmento_nome: z.string(),
-  credito_privado: z.boolean(),
   instrumento_id: z.string().nullable(),
   ativo: z.string(),
   emissor: z.string().nullable(),
@@ -221,7 +220,7 @@ export const newOperationFormSchema = z.object({
     'imoveis',
     'caixa',
   ]),
-  credito_privado: z.boolean(),
+  levar_ao_comite: z.boolean(),
   instrumento_id: z.string().nullable(),
   ativo: z.string().trim().min(1, 'Diga o ativo').max(200),
   emissor: z.string().trim().max(200).nullable(),
@@ -373,3 +372,48 @@ export interface MinutePatch {
     observacao: string | null;
   }[];
 }
+
+/* ------------------------------------ boletas ------------------------------------ */
+
+const boletaSchema = z.object({
+  id: z.string(),
+  tipo: z.enum(['compra', 'venda', 'aplicacao', 'resgate']),
+  tipo_nome: z.string(),
+  data_operacao: z.string(),
+  data_liquidacao: z.string(),
+  liquidacao: z.enum(['liquidada', 'a_liquidar']),
+  liquidacao_nome: z.string(),
+  fundo_id: z.string(),
+  fundo_nome: z.string(),
+  classe_nome: z.string().nullable(),
+  instrumento_nome: z.string().nullable(),
+  descricao: z.string(),
+  quantidade: z.number().nullable(),
+  valor: z.number().nullable(),
+  documento: z.object({ tipo_nome: z.string(), numero: z.string().nullable() }).nullable(),
+  vinculo: z.enum(['ligada', 'sem_operacao', 'fora_da_esteira', 'estornada']),
+  vinculo_nome: z.string(),
+  operacao: z
+    .object({
+      id: z.string(),
+      lado_nome: z.string(),
+      ativo: z.string(),
+      situacao_nome: z.string(),
+    })
+    .nullable(),
+});
+
+export const boletaBoardSchema = z.object({
+  periodo: z.object({ de: z.string(), ate: z.string() }),
+  hoje: z.string(),
+  limitado: z.boolean(),
+  resumo: z.object({
+    boletas: z.number(),
+    sem_operacao: z.number(),
+    a_liquidar: z.number(),
+    estornadas: z.number(),
+  }),
+  boletas: z.array(boletaSchema),
+});
+export type BoletaBoard = z.infer<typeof boletaBoardSchema>;
+export type BoardBoleta = BoletaBoard['boletas'][number];

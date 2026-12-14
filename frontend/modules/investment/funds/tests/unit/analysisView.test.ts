@@ -189,16 +189,7 @@ describe('indicadores que abrem a Análise', () => {
     ]);
   });
 
-  it('a liquidez diz quando não há a pagar para cobrir', () => {
-    const base = analysis({ chave: 'liquidez' });
-    const semPassivo = {
-      ...base,
-      indicadores: {
-        ...base.indicadores,
-        liquidez: { ...base.indicadores.liquidez, a_pagar: 0, cobertura: null },
-      },
-    };
-    expect(analysisFigures(semPassivo)[0].context).toContain('sem a pagar');
+  it('a cobertura é em vezes e some quando não há a pagar', () => {
     expect(coverageLabel(null)).toBe('—');
     expect(coverageLabel(7.5)).toBe('7,50x');
   });

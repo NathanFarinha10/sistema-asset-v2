@@ -41,12 +41,10 @@ const record = (
 };
 
 describe('etapas exigidas', () => {
-  it('compra de crédito privado passa pela análise; venda e compra de FII não', () => {
-    expect(requiredStages('compra', true)).toContain('analise');
-    expect(requiredStages('compra', false)).not.toContain('analise');
-    expect(requiredStages('venda', true)).not.toContain('analise');
-    expect(requiredStages('venda', false)).toEqual([
+  it('toda operação passa pelas seis etapas, inclusive a análise (decisão de 12/12/2026)', () => {
+    expect(requiredStages()).toEqual([
       'solicitacao',
+      'analise',
       'pretrade',
       'aprovacao',
       'ordem',
@@ -69,23 +67,23 @@ describe('etapas exigidas', () => {
 });
 
 describe('situação da operação', () => {
-  const op = { side: 'compra' as const, privateCredit: true };
-
   it('a etapa atual é a primeira exigida ainda não feita', () => {
-    expect(operationSituation(op, [record('solicitacao')]).currentStage).toBe('analise');
+    expect(operationSituation([record('solicitacao')]).currentStage).toBe('analise');
   });
 
   it('resultado negativo não conta como feita', () => {
-    const s = operationSituation({ ...op, privateCredit: false }, [
+    const s = operationSituation([
       record('solicitacao'),
+      record('analise'),
       record('pretrade', 'negativo'),
     ]);
     expect(s.currentStage).toBe('pretrade');
   });
 
   it('vale o registro mais recente da etapa', () => {
-    const s = operationSituation({ ...op, privateCredit: false }, [
+    const s = operationSituation([
       record('solicitacao'),
+      record('analise'),
       record('pretrade', 'negativo', { recordedAt: '2026-11-01T10:00:00Z' }),
       record('pretrade', 'positivo', { recordedAt: '2026-11-02T10:00:00Z' }),
     ]);
@@ -93,16 +91,18 @@ describe('situação da operação', () => {
   });
 
   it('ressalva de uma etapa fica registrada na operação', () => {
-    const s = operationSituation({ ...op, privateCredit: false }, [
+    const s = operationSituation([
       record('solicitacao'),
+      record('analise'),
       record('pretrade', 'ressalvas', { note: 'emissor acima de 20%' }),
     ]);
     expect(s.caveats).toEqual(['Pré-trade: enquadrada com alertas — emissor acima de 20%']);
   });
 
   it('pelo comitê, a data da aprovação é a da reunião', () => {
-    const s = operationSituation({ ...op, privateCredit: false }, [
+    const s = operationSituation([
       record('solicitacao'),
+      record('analise'),
       record('pretrade'),
       record('aprovacao', 'positivo', {
         recordedAt: '2026-11-20T10:00:00Z',
@@ -115,9 +115,9 @@ describe('situação da operação', () => {
 });
 
 describe('segregação de funções (bloqueio)', () => {
-  const op = { side: 'venda' as const, privateCredit: false };
-  const situation = operationSituation(op, [
+  const situation = operationSituation([
     record('solicitacao', 'positivo', { recordedBy: 'ana' }),
+    record('analise', 'positivo', { recordedBy: 'zé' }),
     record('pretrade', 'positivo', { recordedBy: 'rita' }),
     record('aprovacao', 'positivo', { recordedBy: 'gil' }),
     record('ordem', 'positivo', { recordedBy: 'tom' }),
@@ -144,22 +144,17 @@ describe('segregação de funções (bloqueio)', () => {
 });
 
 describe('ordem da esteira', () => {
-  const op = { side: 'venda' as const, privateCredit: false };
-
-  it('não se aprova sem o pré-trade', () => {
-    const s = operationSituation(op, [record('solicitacao')]);
-    expect(stageProblem(s, 'em_andamento', 'aprovacao')).toMatch(/Pré-trade/);
-    expect(stageProblem(s, 'em_andamento', 'pretrade')).toBeNull();
-  });
-
-  it('etapa que a operação não exige é recusada', () => {
-    const s = operationSituation(op, [record('solicitacao')]);
-    expect(stageProblem(s, 'em_andamento', 'analise')).toMatch(/não passa/);
+  it('não se pula a análise nem o pré-trade', () => {
+    const s = operationSituation([record('solicitacao')]);
+    expect(stageProblem(s, 'em_andamento', 'pretrade')).toMatch(/Análise/);
+    expect(stageProblem(s, 'em_andamento', 'aprovacao')).toMatch(/Análise/);
+    expect(stageProblem(s, 'em_andamento', 'analise')).toBeNull();
   });
 
   it('refazer o pré-trade depois da aprovação não pode', () => {
-    const s = operationSituation(op, [
+    const s = operationSituation([
       record('solicitacao'),
+      record('analise'),
       record('pretrade'),
       record('aprovacao'),
     ]);
@@ -167,8 +162,8 @@ describe('ordem da esteira', () => {
   });
 
   it('operação encerrada não recebe etapa', () => {
-    const s = operationSituation(op, [record('solicitacao')]);
-    expect(stageProblem(s, 'reprovada', 'pretrade')).toBeTruthy();
+    const s = operationSituation([record('solicitacao')]);
+    expect(stageProblem(s, 'reprovada', 'analise')).toBeTruthy();
   });
 
   it('status depois de cada desfecho', () => {
@@ -188,10 +183,10 @@ describe('ordem da esteira', () => {
 
 describe('esteira na fila de atividades', () => {
   it('a próxima fila segue as etapas exigidas', () => {
-    expect(nextStage('compra', true, 'solicitacao')).toBe('analise');
-    expect(nextStage('compra', false, 'solicitacao')).toBe('pretrade');
-    expect(nextStage('venda', false, 'aprovacao')).toBe('ordem');
-    expect(nextStage('venda', false, 'conferencia')).toBeNull();
+    expect(nextStage('solicitacao')).toBe('analise');
+    expect(nextStage('analise')).toBe('pretrade');
+    expect(nextStage('aprovacao')).toBe('ordem');
+    expect(nextStage('conferencia')).toBeNull();
   });
 
   it('cada etapa vai para a fila da sua área, com prazo em dias úteis', () => {
@@ -230,12 +225,12 @@ describe('esteira na fila de atividades', () => {
   });
 
   it('etapa feita conclui a atividade dela e abre a da próxima', () => {
-    expect(taskOutcome('venda', false, 'pretrade', 'ressalvas', 'em_andamento')).toEqual({
+    expect(taskOutcome('pretrade', 'ressalvas', 'em_andamento')).toEqual({
       closeOwn: true,
       cancelOpen: false,
       open: 'aprovacao',
     });
-    expect(taskOutcome('compra', true, 'analise', 'positivo', 'em_andamento')).toEqual({
+    expect(taskOutcome('analise', 'positivo', 'em_andamento')).toEqual({
       closeOwn: true,
       cancelOpen: false,
       open: 'pretrade',
@@ -243,7 +238,7 @@ describe('esteira na fila de atividades', () => {
   });
 
   it('pré-trade desenquadrado deixa a atividade aberta para refazer', () => {
-    expect(taskOutcome('venda', false, 'pretrade', 'negativo', 'em_andamento')).toEqual({
+    expect(taskOutcome('pretrade', 'negativo', 'em_andamento')).toEqual({
       closeOwn: false,
       cancelOpen: false,
       open: null,
@@ -251,7 +246,7 @@ describe('esteira na fila de atividades', () => {
   });
 
   it('reprovada ou cancelada: conclui a da etapa e tira o resto da fila', () => {
-    expect(taskOutcome('compra', true, 'aprovacao', 'negativo', 'reprovada')).toEqual({
+    expect(taskOutcome('aprovacao', 'negativo', 'reprovada')).toEqual({
       closeOwn: true,
       cancelOpen: true,
       open: null,
@@ -259,7 +254,7 @@ describe('esteira na fila de atividades', () => {
   });
 
   it('conferência fecha a esteira: nada novo na fila', () => {
-    expect(taskOutcome('venda', false, 'conferencia', 'positivo', 'concluida')).toEqual({
+    expect(taskOutcome('conferencia', 'positivo', 'concluida')).toEqual({
       closeOwn: true,
       cancelOpen: false,
       open: null,

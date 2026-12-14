@@ -68,8 +68,9 @@ function AnalysisFrame({
   if (data.analise.linhas === 0) {
     return (
       <EmptyState title="Carteira sem ativos">
-        A carteira de {formatDate(data.carteira.data)} da classe {data.classe.nome} não traz linhas
-        de ativo: no fundo de várias classes, outra classe carrega a carteira.
+        {data.carteira.fonte === 'memoria_de_calculo'
+          ? `A carteira de ${formatDate(data.carteira.data)} da classe ${data.classe.nome} vem da memória de cálculo e traz só o PL e as cotas, sem ativos. Os ativos do fundo estão na última carteira do XML: escolha a data dela ou envie o XML mais recente.`
+          : `A carteira de ${formatDate(data.carteira.data)} da classe ${data.classe.nome} não traz linhas de ativo: no fundo de várias classes, outra classe carrega a carteira.`}
       </EmptyState>
     );
   }
@@ -105,7 +106,7 @@ export function FundComposition(props: { fundId: string; classId: string | null;
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <ByTypeCard buckets={a.indicadores.por_tipo} />
-              <Card title="Por segmento" description="% do PL da classe">
+              <Card title="Por segmento">
                 <BarList
                   label="Composição por segmento"
                   items={c.por_segmento.map((b) => ({
@@ -118,7 +119,7 @@ export function FundComposition(props: { fundId: string; classId: string | null;
               </Card>
             </div>
             {c.por_indexador.length > 0 ? (
-              <Card title="Por indexador" description="% do PL da classe">
+              <Card title="Por indexador">
                 <BarList
                   label="Composição por indexador"
                   items={c.por_indexador.map((b) => ({
@@ -131,7 +132,7 @@ export function FundComposition(props: { fundId: string; classId: string | null;
               </Card>
             ) : null}
             {c.emissores.maiores.length > 0 ? (
-              <Card title="Maiores emissores" description="% do PL da classe">
+              <Card title="Maiores emissores">
                 <DataTable
                   caption="Maiores emissores"
                   rows={c.emissores.maiores}
@@ -249,7 +250,6 @@ export function FundMaturities(props: { fundId: string; classId: string | null; 
     <AnalysisFrame {...props}>
       {(a) => {
         const v = a.vencimentos;
-        const withMaturity = v.faixas.some((f) => f.quantidade > 0);
         return (
           <>
             <FiguresBand
@@ -258,29 +258,18 @@ export function FundMaturities(props: { fundId: string; classId: string | null; 
                   label: 'Prazo médio',
                   value:
                     v.prazo_medio_dias === null ? '—' : `${formatNumber(v.prazo_medio_dias)} dias`,
-                  context: 'Ponderado pelo valor, só dos não vencidos',
                 },
                 {
                   label: 'Taxa média',
                   value: v.taxas.manchete ?? '—',
-                  context: v.taxas.manchete
-                    ? 'A família de maior valor na renda fixa'
-                    : 'A carteira não traz taxa utilizável',
                 },
                 { label: 'Vencido', value: formatCurrency(v.vencido) },
                 {
                   label: 'Provisões a receber e a pagar',
                   value: `${formatCurrency(v.a_receber)} / ${formatCurrency(v.a_pagar)}`,
-                  context: 'Datadas, a partir da data da carteira',
                 },
               ]}
             />
-            {!withMaturity ? (
-              <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
-                A carteira não traz vencimento ({formatCurrency(v.sem_vencimento)} sem data): cotas,
-                ações e a memória de cálculo não têm vencimento no arquivo.
-              </p>
-            ) : null}
             {v.taxas.fora_da_media.length > 0 ? (
               <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
                 Fora da taxa média por não ser taxa plausível:{' '}
@@ -291,7 +280,7 @@ export function FundMaturities(props: { fundId: string; classId: string | null; 
               </p>
             ) : null}
             <div className="grid gap-4 lg:grid-cols-2">
-              <Card title="Cronograma de vencimentos" description="% do que tem vencimento">
+              <Card title="Cronograma de vencimentos">
                 <BarList
                   label="Vencimentos por faixa"
                   items={v.faixas.map((f) => ({
@@ -302,7 +291,7 @@ export function FundMaturities(props: { fundId: string; classId: string | null; 
                   }))}
                 />
               </Card>
-              <Card title="Taxa média por indexador" description="% da renda fixa com taxa">
+              <Card title="Taxa média por indexador">
                 {v.taxas.familias.length === 0 ? (
                   <p className="text-body-md text-ink-mute">Nenhum ativo com taxa utilizável.</p>
                 ) : (
@@ -361,7 +350,7 @@ export function FundMaturities(props: { fundId: string; classId: string | null; 
               </Card>
             ) : null}
             {v.fluxo.length > 0 ? (
-              <Card title="Provisões datadas" description="O fluxo de caixa que a carteira declara">
+              <Card title="Provisões datadas">
                 <DataTable
                   caption="Provisões datadas"
                   rows={v.fluxo}

@@ -11,7 +11,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `assets`         | Ativos detidos pelos fundos                           | Operação › Ativos                |
 | `underlyings`    | Lastros: CCI, CCB, imóvel, unidade                    | Operação › Lastros               |
 | `portfolios`     | Teses e books                                         | Operação › Portfólios            |
-| `trading`        | Ideias, esteira, boletas e rateio, simulador, comitê  | Operação › Trading               |
+| `trading`        | Esteira, boletas, simulador, comitê                   | Operação › Trading               |
 | `control`        | Risco, enquadramento, liquidez, performance (motores) | Operação › Controle              |
 | `ingestion`      | Pipeline de arquivos com bruto imutável (ADR 0007)    | Backoffice › Ingestão            |
 | `reconciliation` | IBOR × ABOR e quebras                                 | Backoffice › Reconciliação       |
@@ -54,6 +54,12 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - faz as cinco conferências;
   - casa fundo, classe e linhas com o cadastro;
   - grava a carteira do administrador (ABOR), bitemporal por classe e dia.
+
+  A **Nova Carteira** (`/daily/*`, adendo de 13/12/2026 do ADR 0007) lê a data do XML (`xml/read`),
+  guarda a revisão (`xml`, com `modo=manual` para a carteira manual), publica direto pelo
+  analista (`reviews/:id/publish`, sem aprovação de terceiro; só a anulação da publicada passa por
+  aprovação) e aceita o lote histórico (`historical`, um XML por chamada, vale o XML). O motor
+  `utils/consolidationStatement.ts` monta o demonstrativo (balanço, ponte do PL, posições).
 
   Para carregar XMLs no banco local:
 
@@ -137,8 +143,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     ```
 
   Ainda não feito: liquidez D+30, ilíquidos e resgate no pré-trade (pacote de risco), regras do
-  regulamento (pacote de enquadramento), o controle "boleta sem operação", o PDF da ata,
-  Ideias, Boletas e rateio e Simulador.
+  regulamento (pacote de enquadramento), o PDF da ata e o rateio entre fundos (ordem-mãe, nota de corretagem: fora do escopo até haver regra a migrar).
 
 - **Dashboard Geral, fase A** (pacote `docs/migracao/pacotes/dashboard-geral.md`). Cada número
   mora no módulo que o calcula e está no catálogo de métricas (`shared/domain/metrics.ts`):
@@ -188,7 +193,11 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     inteira da classe;
   - os 87 eventos do sistema anterior entram por `npm run events:load-legacy`, marcados como
     "sem segundo olho";
-  - fase B, ainda não feita: eventos de ativos e o lançamento do evento no livro.
+  - o evento aprovado depois do corte de uma classe com livro aberto também lança no livro
+    (`utils/quotaLedger.ts`, versão `1.0.0`, fonte `evento_de_cota`): rendimento e amortização
+    saem do caixa, grupamento muda as cotas, e a anulação estorna o lançamento. Antes do corte
+    o saldo inicial já tem o pagamento; classe sem livro só ajusta a cota;
+  - os eventos de ativos (fase B) vivem no mesmo módulo, em `assetEventService`.
 
 - `performance`: Operação › Controle › Performance (`/investment/performance`; pacote
   `docs/migracao/pacotes/performance.md`). O motor é `utils/performance.ts`, versão `1.0.0`:

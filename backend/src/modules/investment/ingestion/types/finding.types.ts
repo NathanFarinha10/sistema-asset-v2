@@ -29,6 +29,7 @@ export const FINDING_CODES = {
   classe_nao_casada: 'Classe do header sem casamento',
   linha_sem_par: 'Linha sem instrumento no cadastro',
   linha_em_conflito: 'Linha reivindicada por dois instrumentos',
+  carteira_manual: 'Carteira montada à mão a partir de um XML',
 } as const;
 export type FindingCode = keyof typeof FINDING_CODES;
 

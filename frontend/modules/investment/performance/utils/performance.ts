@@ -15,16 +15,9 @@ import {
 
 import type { ChartPoint } from './performanceChart';
 
-export const EVENTS_ROUTE = '/operacao/backoffice/eventos';
-
 /** "Fundo › Classe". */
 export function classLabel(fund: string | null, className: string | null): string {
   return [fund, className].filter((part): part is string => Boolean(part)).join(' › ');
-}
-
-/** Link para os eventos de cota da classe. */
-export function eventsHref(classId: string): string {
-  return `${EVENTS_ROUTE}?classe=${encodeURIComponent(classId)}`;
 }
 
 /* ------------------------------------------------------------------ URL */

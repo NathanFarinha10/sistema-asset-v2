@@ -13,6 +13,7 @@ export function consolidateDailyPortfolio(
   draft: PositionDraft,
   adjustments: DailySubmission['ajustes'],
   additions: ReadonlyMap<string, LineDraft>,
+  extras: ReadonlyMap<string, LineDraft> = new Map(),
 ): PositionDraft {
   if (adjustments.length === 0) return draft;
   const lines = new Map(draft.lines.map((line) => [line.order, line]));
@@ -23,7 +24,7 @@ export function consolidateDailyPortfolio(
     const key =
       adjustment.tipo === 'saldo'
         ? adjustment.campo
-        : adjustment.tipo === 'incluir'
+        : adjustment.tipo === 'incluir' || adjustment.tipo === 'novo'
           ? adjustment.instrumento
           : String(adjustment.ordem);
     if (adjusted.has(key)) {
@@ -46,6 +47,30 @@ export function consolidateDailyPortfolio(
         );
       }
       lines.set(nextOrder, { ...line, order: nextOrder });
+      nextOrder += 1;
+      continue;
+    }
+    if (adjustment.tipo === 'novo') {
+      const line = extras.get(adjustment.instrumento);
+      if (!line) {
+        throw new AppError('Ativo do cadastro não encontrado para incluir.', 422, {
+          code: 'ATIVO_INDISPONIVEL',
+        });
+      }
+      if (draft.lines.some((item) => item.instrumentId === adjustment.instrumento)) {
+        throw new AppError('O ativo já está na carteira: altere a posição dele.', 422, {
+          code: 'ATIVO_JA_NA_CARTEIRA',
+        });
+      }
+      lines.set(nextOrder, {
+        ...line,
+        order: nextOrder,
+        quantity: Math.abs(adjustment.quantidade),
+        unitPrice: adjustment.preco,
+        marketValue: adjustment.valor,
+        operation: adjustment.quantidade < 0 ? 'V' : 'C',
+        notional: Math.abs(adjustment.valor),
+      });
       nextOrder += 1;
       continue;
     }

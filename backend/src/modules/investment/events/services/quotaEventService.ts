@@ -16,11 +16,14 @@ import {
   type QuotaEventKind,
 } from '@shared/domain/quotaEvents';
 
+import { planQuotaLedgerEntry, type QuotaLedgerEntry } from '../utils/quotaLedger';
+
 /**
  * Operação › Backoffice › Eventos, fase A: eventos de cota (decisões do usuário de 12/11/2026).
  * Lançar e anular pedem a aprovação de outra pessoa; a série só sugere candidatos; os eventos do
- * sistema anterior entram como registrados, marcados como "sem segundo olho". O lançamento do
- * evento no livro de transações é a fase B.
+ * sistema anterior entram como registrados, marcados como "sem segundo olho". Na classe com livro
+ * aberto, o evento aprovado depois do corte também lança no livro de transações (pagamento sai do
+ * caixa; grupamento muda as cotas), e a anulação estorna esse lançamento.
  */
 
 export const QUOTA_EVENT_REQUEST = 'evento_de_cota';
@@ -60,6 +63,35 @@ const describe = (e: EventDraft) =>
   e.kind === 'grupamento'
     ? `fator ${plain(e.factor, 6)}`
     : `${brl(e.amount)}${e.perQuota !== null ? ` (${plain(e.perQuota)} por cota)` : ''}`;
+
+/**
+ * O lançamento de cada evento no livro da classe (nulo para o evento que não entra nele). Os
+ * grupamentos do mesmo pedido se acumulam em ordem de data, porque o seguinte agrupa o que o
+ * anterior deixou.
+ */
+async function ledgerEntriesFor(
+  classId: string,
+  cutoffDate: string | null,
+  events: EventDraft[],
+  status: number,
+): Promise<(QuotaLedgerEntry | null)[]> {
+  const entries: (QuotaLedgerEntry | null)[] = events.map(() => null);
+  const order = events
+    .map((_, i) => i)
+    .sort((a, b) => events[a].date.localeCompare(events[b].date));
+  let shift = 0;
+  for (const index of order) {
+    const event = events[index];
+    const needsQuotas =
+      event.kind === 'grupamento' && cutoffDate !== null && event.date > cutoffDate;
+    const book = needsQuotas ? await repository.bookQuotasAt(classId, event.date) : null;
+    const plan = planQuotaLedgerEntry(event, cutoffDate, book === null ? null : book + shift);
+    if (!plan.ok) throw new AppError(plan.message, status, { code: plan.code });
+    entries[index] = plan.entry;
+    if (event.kind === 'grupamento') shift += plan.entry?.legs[0]?.quantity ?? 0;
+  }
+  return entries;
+}
 
 export const quotaEventService = {
   /** As classes com os eventos, o retorno bruto e o ajustado, e os candidatos da série. */
@@ -181,6 +213,8 @@ export const quotaEventService = {
       if (!check.ok) throw new AppError(check.message, 400, { code: check.code });
       events.push(check.event);
     }
+    const entries = await ledgerEntriesFor(classId, label.cutoffDate, events, 400);
+    const posted = entries.filter((entry) => entry !== null).length;
     const dates = events.map((e) => e.date).sort();
     const total = events.reduce((sum, e) => sum + (e.amount ?? 0), 0);
     const before = adjustQuota(series, stored.map(asQuotaEvent));
@@ -218,13 +252,24 @@ export const quotaEventService = {
           ...(events.length > 12
             ? [{ rotulo: '…', valor: `e mais ${events.length - 12} evento(s)` }]
             : []),
+          {
+            rotulo: 'No livro de transações',
+            valor:
+              label.cutoffDate === null
+                ? 'A classe não tem livro aberto: só a cota ajustada muda'
+                : posted === 0
+                  ? `Nenhum: os eventos são do corte (${br(label.cutoffDate)}) ou anteriores`
+                  : `${posted} de ${events.length} evento(s) lançam no livro da classe`,
+          },
           { rotulo: 'Retorno da série hoje', valor: pct(periodReturn(before.series)) },
           { rotulo: 'Retorno com estes eventos', valor: pct(periodReturn(after.series)) },
         ],
       },
       after: {
         efeito:
-          'Os eventos passam a valer na cota ajustada da classe: o valor pago deixa de aparecer como perda no retorno. A cota do arquivo não muda. O lançamento no livro de transações ainda não é feito por aqui.',
+          posted > 0
+            ? 'Os eventos passam a valer na cota ajustada da classe: o valor pago deixa de aparecer como perda no retorno. A cota do arquivo não muda. Os que são depois do corte também entram no livro de transações da classe: o pagamento sai do caixa (e o grupamento muda as cotas), e a cota gerencial passa a refleti-los.'
+            : 'Os eventos passam a valer na cota ajustada da classe: o valor pago deixa de aparecer como perda no retorno. A cota do arquivo não muda. Nada é lançado no livro de transações.',
       },
       reason,
       requestedBy: by,
@@ -264,7 +309,7 @@ export const quotaEventService = {
       },
       after: {
         efeito:
-          'O evento deixa de valer na cota ajustada e fica no histórico como anulado, com o motivo.',
+          'O evento deixa de valer na cota ajustada e fica no histórico como anulado, com o motivo. Se ele tinha lançamento no livro de transações, o lançamento recebe um estorno.',
       },
       reason,
       requestedBy: by,
@@ -298,7 +343,9 @@ export const quotaEventExecutor: ApprovalExecutor = {
       const check = checkDraft(event, series, stored, today);
       if (!check.ok) throw new AppError(check.message, 409, { code: check.code });
     }
-    const created = await repository.createEvents(
+    const label = await labelOf(payload.class_id);
+    const entries = await ledgerEntriesFor(payload.class_id, label.cutoffDate, payload.events, 409);
+    const created = await repository.createEventsWithEntries(
       payload.events.map((event) => ({
         fundId: payload.fund_id,
         classId: payload.class_id,
@@ -314,8 +361,14 @@ export const quotaEventExecutor: ApprovalExecutor = {
         approvedBy: request.approvedBy,
         approvalId: null,
       })),
+      entries,
+      request.approvedBy,
     );
-    return { classe_id: payload.class_id, eventos: created.length };
+    return {
+      classe_id: payload.class_id,
+      eventos: created.length,
+      lancamentos_no_livro: created.filter((row) => row.entry).length,
+    };
   },
 };
 
@@ -334,7 +387,12 @@ export const quotaEventAnnulmentExecutor: ApprovalExecutor = {
     if (event.annulledAt) {
       throw new AppError('O evento já foi anulado.', 409, { code: 'EVENTO_ANULADO' });
     }
-    await repository.annulEvent(event.id, request.approvedBy, request.reason, new Date());
-    return { evento_id: event.id };
+    const result = await repository.annulEventWithReversals({
+      id: event.id,
+      by: request.approvedBy,
+      reason: request.reason,
+      now: new Date(),
+    });
+    return { evento_id: event.id, estornos: result.reversed };
   },
 };

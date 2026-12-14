@@ -81,9 +81,10 @@ describe('o mapa', () => {
   // 40: Gestão ficou com Usuários e Acessos, Auditoria e Organização (8/12/2026): saíram
   //     Metodologias, Catálogo de Métricas, Relatórios e Configurações.
   // 37: Enquadramento, Liquidez e Performance ficam só dentro de cada fundo (11/12/2026).
-  // 36 páginas e 7 tipos: saiu Ativos › Emissores, com o tipo Emissor (11/12/2026).
-  it('tem 36 páginas e 7 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(36);
+  // 35 páginas e 7 tipos: saiu Ativos › Emissores, com o tipo Emissor (11/12/2026), e saiu
+  // Trading › Ideias (12/12/2026).
+  it('tem 35 páginas e 7 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(35);
     expect(ENTITIES).toHaveLength(7);
   });
 
@@ -204,11 +205,12 @@ describe('faixa da seção', () => {
     const views = (path: string) => pageViews(findPageByPath(path)!.page).map((p) => p.label);
     expect(views('/operacao/trading/boletas')).toEqual([
       'Esteira',
-      'Ideias',
       'Simulador',
-      'Boletas e Rateio',
+      'Boletas',
       'Comitê',
     ]);
+    // A subaba Ideias saiu (12/12/2026).
+    expect(findPageByPath('/operacao/trading/ideias')).toBeNull();
   });
 
   it('Imóveis reúne Dashboard, Estoque e Propostas como visões (23/11 e 10/12/2026)', () => {
@@ -247,12 +249,11 @@ describe('faixa da seção', () => {
   });
 
   it('a visão acende a mãe na faixa e mostra a troca de visão', () => {
-    const ideias = findPageByPath('/operacao/trading/ideias')!.page;
-    expect(bandPageId(ideias)).toBe('esteira');
-    expect(pageViews(ideias).map((page) => page.label)).toContain('Ideias');
+    const simulador = findPageByPath('/operacao/trading/simulador')!.page;
+    expect(bandPageId(simulador)).toBe('esteira');
+    expect(pageViews(simulador).map((page) => page.label)).toContain('Simulador');
     expect(pageViews(findPageByPath('/operacao/trading/esteira')!.page).map((p) => p.id)).toEqual([
       'esteira',
-      'ideias',
       'simulador',
       'boletas',
       'comite',

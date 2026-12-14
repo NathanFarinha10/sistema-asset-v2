@@ -562,3 +562,78 @@ export async function bookingEntries(ids: string[]) {
     },
   });
 }
+
+/* ------------------------------------ quadro de boletas ------------------------------------ */
+
+const BOARD_LIMIT = 500;
+
+/**
+ * As boletas do livro (a operação, sem a liquidação nem o estorno) de todos os fundos num
+ * período, com a operação da esteira que cada uma executou. Lê o livro pela própria consulta.
+ */
+export async function listBoletas(filter: {
+  from: string;
+  to: string;
+  fundId?: string;
+  kinds: string[];
+}) {
+  const rows = await prisma.ledgerEntry.findMany({
+    where: {
+      source: 'boleta',
+      kind: { in: filter.kinds },
+      tradeDate: { gte: day(filter.from), lte: day(filter.to) },
+      ...(filter.fundId ? { fundId: filter.fundId } : {}),
+    },
+    orderBy: [{ tradeDate: 'desc' }, { recordedAt: 'desc' }],
+    take: BOARD_LIMIT + 1,
+    select: {
+      id: true,
+      kind: true,
+      tradeDate: true,
+      settlementDate: true,
+      description: true,
+      sourceRef: true,
+      recordedAt: true,
+      fundId: true,
+      classId: true,
+      fund: {
+        select: { cnpj: true, versions: { where: current, take: 1, select: { name: true } } },
+      },
+      fundClass: {
+        select: {
+          versions: {
+            where: { knownTo: null },
+            orderBy: { validFrom: 'desc' },
+            take: 1,
+            select: { name: true },
+          },
+        },
+      },
+      reversedBy: { select: { id: true } },
+      tradeBooking: {
+        select: { operation: { select: { id: true, side: true, assetLabel: true, status: true } } },
+      },
+      legs: {
+        orderBy: { legOrder: 'asc' },
+        select: {
+          account: true,
+          quantity: true,
+          amount: true,
+          instrument: {
+            select: {
+              id: true,
+              versions: {
+                where: { knownTo: null },
+                orderBy: { validFrom: 'desc' },
+                take: 1,
+                select: { name: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  return { rows: rows.slice(0, BOARD_LIMIT), truncated: rows.length > BOARD_LIMIT };
+}
+export type BoletaRow = Awaited<ReturnType<typeof listBoletas>>['rows'][number];

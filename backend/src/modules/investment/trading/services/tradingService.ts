@@ -113,7 +113,8 @@ export interface NewOperationInput {
   instrumentId: string | null;
   side: Side;
   segment: Segment;
-  privateCredit: boolean;
+  /** Quem solicita escolhe levar ao comitê; sem escolha, vale a sugestão da alçada. */
+  requestCommittee: boolean | null;
   assetLabel: string;
   issuerLabel: string | null;
   indexer: string | null;
@@ -151,7 +152,11 @@ export const tradingService = {
     return { info, today, base, limit, committee };
   },
 
-  async create(input: NewOperationInput, actorId: string | null, now: Date) {
+  async create(
+    { requestCommittee, ...input }: NewOperationInput,
+    actorId: string | null,
+    now: Date,
+  ) {
     const info = await repository.classInfo(input.classId);
     if (!info) throw new AppError('Classe não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
     if (input.instrumentId && !(await repository.instrumentInfo(input.instrumentId))) {
@@ -160,20 +165,23 @@ export const tradingService = {
     const today = dayInSaoPaulo(now);
     const base = await repository.latestBasePosition(input.classId, today);
     const limit = await limitAt(info.fundId, today);
-    const committee = requiresCommittee(input.amount, base?.netAssets ?? null, limit.pct);
-    const first = nextStage(input.side, input.privateCredit, 'solicitacao') as QueuedStage;
+    const suggestion = requiresCommittee(input.amount, base?.netAssets ?? null, limit.pct);
+    const toCommittee = requestCommittee ?? suggestion.required;
+    const first = nextStage('solicitacao') as QueuedStage;
 
     const id = await repository.createOperation(
       {
         ...input,
+        // Coluna legada: a análise passou a valer para toda operação, sem depender dela.
+        privateCredit: false,
         fundId: info.fundId,
         basePositionId: base?.id ?? null,
         baseDate: base?.date ?? null,
         baseNetAssets: base?.netAssets ?? null,
         approvalLimitPct: limit.pct,
         approvalLimitId: limit.id,
-        pctOfNetAssets: committee.pct,
-        requiresCommittee: committee.required,
+        pctOfNetAssets: suggestion.pct,
+        requiresCommittee: toCommittee,
         requestedBy: actorId,
       },
       (operationId) =>
@@ -184,7 +192,7 @@ export const tradingService = {
             assetLabel: input.assetLabel,
             amount: input.amount,
             fundId: info.fundId,
-            requiresCommittee: committee.required,
+            requiresCommittee: toCommittee,
           },
           info.fundName,
           first,
@@ -206,10 +214,7 @@ export const tradingService = {
       row,
       fundName: funds.get(row.fundId) ?? row.fundId,
       requestedByName: row.requestedBy ? (users.get(row.requestedBy) ?? null) : null,
-      situation: operationSituation(
-        { side: row.side as Side, privateCredit: row.privateCredit },
-        toStageRecords(row.events),
-      ),
+      situation: operationSituation(toStageRecords(row.events)),
       task: tasks.find((t) => t.subjectId === row.id) ?? null,
     }));
   },
@@ -218,10 +223,7 @@ export const tradingService = {
     const row = await repository.findOperation(id);
     if (!row) throw notFound();
     const info = await repository.classInfo(row.classId);
-    const situation = operationSituation(
-      { side: row.side as Side, privateCredit: row.privateCredit },
-      toStageRecords(row.events),
-    );
+    const situation = operationSituation(toStageRecords(row.events));
     const userIds = row.events.flatMap((e) => [
       e.recordedBy ?? '',
       ...e.bookings.map((b) => b.linkedBy ?? ''),
@@ -294,10 +296,7 @@ export const tradingService = {
     if (!row) throw notFound();
     const side = row.side as Side;
     const status = row.status as OperationStatus;
-    const situation = operationSituation(
-      { side, privateCredit: row.privateCredit },
-      toStageRecords(row.events),
-    );
+    const situation = operationSituation(toStageRecords(row.events));
     const problem = stageProblem(situation, status, stage);
     if (problem) throw new AppError(problem, 409, { code: 'ETAPA_FORA_DE_ORDEM' });
 
@@ -405,7 +404,7 @@ export const tradingService = {
     event.result = result;
     event.note = note;
     const newStatus = statusAfter(stage, result, status);
-    const outcome = taskOutcome(side, row.privateCredit, stage, result, newStatus);
+    const outcome = taskOutcome(stage, result, newStatus);
     const fundName = (await repository.classInfo(row.classId))?.fundName ?? row.fundId;
     const open = outcome.open
       ? workItem(

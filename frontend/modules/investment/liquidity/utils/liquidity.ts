@@ -1,33 +1,28 @@
-import type { DataStatus } from '@/shared/components/ui/StatusSeal';
 import { EMPTY_VALUE, formatNumber } from '@/shared/utils/format';
 
 import {
-  cancelFormSchema,
   endProfileFormSchema,
   policyBodySchema,
   profileBodySchema,
-  redemptionBodySchema,
   type AssetByTerm,
   type Coverage,
   type CurveStep,
   type PolicyBody,
   type ProfileBody,
-  type Redemption,
-  type RedemptionBody,
 } from '../schemas/liquidity.schemas';
 
 /** A página do cadastro onde os prazos e o condomínio do fundo se preenchem. */
 export const REGISTRATION_FUNDS_ROUTE = '/cadastro/fundos';
 
-/** A fila de resgates programados mora no Passivo (Operação › Backoffice). */
-export const REDEMPTION_QUEUE_ROUTE = '/operacao/backoffice/passivo?aba=fila';
-
 /** A página do Passivo, onde os cotistas se lançam. */
 export const LIABILITIES_ROUTE = '/operacao/backoffice/passivo';
 
-/** O link para a fila de resgates de um fundo, no Passivo. */
-export function redemptionQueueHref(fundId: string): string {
-  return `${REDEMPTION_QUEUE_ROUTE}&fundo=${encodeURIComponent(fundId)}`;
+/**
+ * O link para as movimentações do fundo (Fundo › Carteira › Movimentações): a captação a
+ * liquidar lançada ali é a fila de resgates e de entradas da análise de liquidez.
+ */
+export function movementsHref(fundId: string): string {
+  return `/operacao/fundos/${encodeURIComponent(fundId)}/carteira/movimentacoes`;
 }
 
 const DEFINED_BY_LABELS: Record<string, string> = {
@@ -41,19 +36,6 @@ export function definedByLabel(definedBy: string | null | undefined): string | n
   if (!definedBy) return null;
   const label = DEFINED_BY_LABELS[definedBy];
   return label ? `o exigido é ${label}` : null;
-}
-
-const SEAL_BY_NAME: Record<string, DataStatus> = {
-  oficial: 'official',
-  gerencial: 'managerial',
-  estimado: 'estimated',
-  manual: 'manual',
-  quebra: 'break',
-};
-
-/** Selo do catálogo de métricas (texto da API) para o selo da tela; desconhecido vira nulo. */
-export function sealFor(name: string): DataStatus | null {
-  return SEAL_BY_NAME[name.trim().toLowerCase()] ?? null;
 }
 
 /** Percentual que a API já manda em % (20 = 20%), com 1 casa: "20,0%". */
@@ -181,68 +163,7 @@ export function ladderKindLabel(kind: string): string {
   return LADDER_KIND_LABELS[kind] ?? kind;
 }
 
-/** Resgates */
-
-export type SituationFilter = 'previsto' | 'liquidado' | 'cancelado' | 'todos';
-export const SITUATION_FILTERS: SituationFilter[] = ['previsto', 'liquidado', 'cancelado', 'todos'];
-
-export const SITUATION_FILTER_LABELS: Record<SituationFilter, string> = {
-  previsto: 'Previstos',
-  liquidado: 'Liquidados',
-  cancelado: 'Cancelados',
-  todos: 'Todos',
-};
-
-/** Lê o filtro da URL; valor desconhecido cai em "previstos". */
-export function parseSituationFilter(raw: string | null): SituationFilter {
-  return SITUATION_FILTERS.find((filter) => filter === raw) ?? 'previsto';
-}
-
-const SITUATION_LABELS: Record<string, string> = {
-  previsto: 'Previsto',
-  liquidado: 'Liquidado',
-  cancelado: 'Cancelado',
-};
-
-export function situationLabel(situation: string): string {
-  return SITUATION_LABELS[situation] ?? situation;
-}
-
-const KIND_LABELS: Record<string, string> = {
-  resgate: 'Resgate',
-  entrada: 'Entrada (plano de ação)',
-};
-
-export function kindLabel(kind: string): string {
-  return KIND_LABELS[kind] ?? kind;
-}
-
-export function filterRedemptions(rows: Redemption[], filter: SituationFilter): Redemption[] {
-  return filter === 'todos' ? rows : rows.filter((row) => row.situacao === filter);
-}
-
-/** Quem liquida primeiro vem primeiro; empate por cliente. */
-export function sortRedemptions(rows: Redemption[]): Redemption[] {
-  return [...rows].sort(
-    (a, b) =>
-      a.data_de_liquidacao.localeCompare(b.data_de_liquidacao) ||
-      a.cliente.localeCompare(b.cliente, 'pt-BR')
-  );
-}
-
-/** Previsto cuja liquidação já passou: atraso, em terracota. */
-export function isOverdueRedemption(row: Redemption, today: string): boolean {
-  return row.situacao === 'previsto' && row.data_de_liquidacao < today;
-}
-
 /** Números e datas */
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Data ISO válida ou nulo: a data digitada é entrada externa. */
-export function parseIsoDate(raw: string | null): string | null {
-  return raw !== null && ISO_DATE.test(raw) ? raw : null;
-}
 
 /** Número digitado em pt-BR ("1.234,56") ou com ponto ("20.5"); vazio ou inválido vira nulo. */
 export function parseDecimal(raw: string): number | null {
@@ -270,62 +191,10 @@ function firstMessage(error: { issues: { message: string }[] }): Failure {
   return { ok: false, message: error.issues[0]?.message ?? 'Confira os campos.' };
 }
 
-/** Formulário de resgate */
-
-export interface RedemptionForm {
-  classId: string;
-  /** O papel de cotista do cadastro; vazio = não apontado. */
-  holderId: string;
-  kind: string;
-  client: string;
-  pco: string;
-  order: string;
-  quotation: string;
-  settlement: string;
-  shares: string;
-  total: boolean;
-  value: string;
-  note: string;
-}
-
-export function initialRedemptionForm(): RedemptionForm {
-  return {
-    classId: '',
-    holderId: '',
-    kind: 'resgate',
-    client: '',
-    pco: '',
-    order: '',
-    quotation: '',
-    settlement: '',
-    shares: '',
-    total: false,
-    value: '',
-    note: '',
-  };
-}
-
-/** Valida o formulário e monta o corpo de `POST /redemptions`. */
-export function buildRedemptionBody(
-  fundId: string,
-  form: RedemptionForm
-): { ok: true; body: RedemptionBody } | Failure {
-  const parsed = redemptionBodySchema.safeParse({
-    fundo_id: fundId,
-    classe_id: form.classId || null,
-    ...(form.classId && form.holderId ? { papel_id: form.holderId } : {}),
-    tipo: form.kind,
-    cliente: form.client,
-    codigo_pco: form.pco.trim() || null,
-    data_do_pedido: form.order || null,
-    data_de_cotizacao: form.quotation || null,
-    data_de_liquidacao: form.settlement,
-    cotas: numberOrNaN(form.shares),
-    resgate_total: form.total,
-    valor: numberOrNaN(form.value),
-    observacao: form.note.trim() || null,
-  });
-  return parsed.success ? { ok: true, body: parsed.data } : firstMessage(parsed.error);
+/** A parte do giro diário que a liquidez conta ao vender: de 1 a 100%; fora disso, nulo. */
+export function parseSharePct(raw: string): number | null {
+  const value = parseDecimal(raw);
+  return value !== null && value >= 1 && value <= 100 ? value : null;
 }
 
 /** Política de caixa */
@@ -387,11 +256,6 @@ export function buildProfileBody(
 export function buildEndDate(raw: string): { ok: true; date: string } | Failure {
   const parsed = endProfileFormSchema.safeParse({ ate: raw });
   return parsed.success ? { ok: true, date: parsed.data.ate } : firstMessage(parsed.error);
-}
-
-export function buildCancelReason(raw: string): { ok: true; reason: string } | Failure {
-  const parsed = cancelFormSchema.safeParse({ motivo: raw });
-  return parsed.success ? { ok: true, reason: parsed.data.motivo } : firstMessage(parsed.error);
 }
 
 /** A política vigente é a sem fim; as demais são histórico, da mais nova para a mais antiga. */

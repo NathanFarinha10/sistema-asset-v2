@@ -1,21 +1,21 @@
 import type { Prisma } from '@prisma/client';
 
+import { liquidityProfilesAt } from '@shared/database/liquidityProfiles';
 import { prisma } from '@shared/database/prisma';
 import { closeWorkItems, openWorkItem, type WorkItemDraft } from '@shared/database/workQueue';
+import type { ResolvedProfile } from '@shared/domain/liquidity/profiles';
 
-import type { InstrumentInfo, LiquidityLine, LiquidityProfile } from '../utils/liquidity';
+import type { InstrumentInfo, LiquidityLine } from '../utils/liquidity';
 import { QUEUE_ORIGIN } from '../utils/policy';
 
 /**
- * A Liquidez lê o cadastro (fundos, classes, instrumentos) e a carteira do administrador pelas
- * tabelas, sem importar os módulos deles. Escreve só as suas: perfis de liquidez, execuções,
- * resgates programados e política de caixa. Nada se apaga.
+ * A Liquidez lê o cadastro (fundos, classes, instrumentos), a carteira do administrador e a
+ * captação lançada pelas tabelas, sem importar os módulos deles. Escreve só as suas: perfis de
+ * liquidez, execuções e política de caixa. Nada se apaga.
  */
 
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
 const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
-const num = (value: { toString(): string } | null | undefined): number | null =>
-  value === null || value === undefined ? null : Number(value.toString());
 const toJson = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value ?? {})) as Prisma.InputJsonValue;
 
@@ -173,21 +173,12 @@ export async function latestPortfolio(
 
 /* ------------------------------ perfis de liquidez ------------------------------ */
 
-/** Os perfis que valem no dia, por instrumento. */
-export async function profilesAt(date: string): Promise<Map<string, LiquidityProfile>> {
-  const rows = await prisma.instrumentLiquidityProfile.findMany({
-    where: {
-      validFrom: { lte: day(date) },
-      OR: [{ validTo: null }, { validTo: { gte: day(date) } }],
-    },
-    orderBy: { validFrom: 'asc' },
-  });
-  return new Map(
-    rows.map((r) => [
-      r.instrumentId,
-      { dailyVolume: num(r.dailyVolume), redemptionDays: r.redemptionDays },
-    ]),
-  );
+/**
+ * Os perfis que valem no dia, por instrumento: o que o cadastro diz (ficha do instrumento e fundo
+ * investido) e, por cima, o ajuste informado à mão.
+ */
+export function profilesAt(date: string): Promise<Map<string, ResolvedProfile>> {
+  return liquidityProfilesAt(date);
 }
 
 export async function listProfiles() {
@@ -299,25 +290,28 @@ export async function setPolicy(data: {
   });
 }
 
-/* ------------------------------ resgates programados ------------------------------ */
+/* ------------------------------ fila de resgates ------------------------------ */
 
-export async function listRedemptions(filter: { fundId?: string; status?: string }) {
-  return prisma.fundRedemption.findMany({
-    where: {
-      ...(filter.fundId ? { fundId: filter.fundId } : {}),
-      ...(filter.status ? { status: filter.status } : {}),
+/**
+ * A captação lançada em Carteira › Movimentações que ainda vai liquidar (data de liquidação de
+ * `from` em diante, sem as anuladas): é a fila de resgates e de entradas da análise de liquidez.
+ * Lida da tabela, sem importar o módulo de captação.
+ */
+export async function pendingCapitalFlows(from: string) {
+  return prisma.fundCapitalFlow.findMany({
+    where: { annulledAt: null, flowDate: { gte: day(from) } },
+    select: {
+      id: true,
+      fundId: true,
+      kind: true,
+      label: true,
+      offering: true,
+      flowDate: true,
+      amount: true,
     },
-    orderBy: [{ settlementDate: 'asc' }, { createdAt: 'asc' }],
-    take: 1000,
+    orderBy: [{ flowDate: 'asc' }, { createdAt: 'asc' }],
+    take: 2000,
   });
-}
-
-export async function findRedemption(id: string) {
-  return prisma.fundRedemption.findUnique({ where: { id } });
-}
-
-export async function classOfFund(classId: string, fundId: string) {
-  return (await prisma.fundClass.count({ where: { id: classId, fundId } })) > 0;
 }
 
 /**
@@ -343,66 +337,6 @@ export async function shareholderHoldings(fundId: string, upTo: string) {
     map.set(key, current);
   }
   return [...map.values()];
-}
-
-/** O papel de cotista (pessoa × classe), para ligar o resgate a quem resgata. */
-export async function shareholderRole(id: string) {
-  return prisma.personRole.findUnique({
-    where: { id },
-    select: { role: true, fundId: true, classId: true, validTo: true },
-  });
-}
-
-export async function createRedemption(data: {
-  fundId: string;
-  classId: string | null;
-  personRoleId: string | null;
-  kind: string;
-  clientName: string;
-  pcoCode: string | null;
-  requestDate: string | null;
-  quotationDate: string | null;
-  settlementDate: string;
-  quotaCount: number | null;
-  isTotal: boolean;
-  amount: number;
-  note: string | null;
-  by: string | null;
-}) {
-  const created = await prisma.fundRedemption.create({
-    data: {
-      fundId: data.fundId,
-      classId: data.classId,
-      personRoleId: data.personRoleId,
-      kind: data.kind,
-      clientName: data.clientName,
-      pcoCode: data.pcoCode,
-      requestDate: data.requestDate ? day(data.requestDate) : null,
-      quotationDate: data.quotationDate ? day(data.quotationDate) : null,
-      settlementDate: day(data.settlementDate),
-      quotaCount: data.quotaCount,
-      isTotal: data.isTotal,
-      amount: data.amount,
-      note: data.note,
-      createdBy: data.by,
-    },
-    select: { id: true },
-  });
-  return created.id;
-}
-
-/** Liquida ou cancela: a linha não muda de valor, só de situação, com quem e por quê. */
-export async function closeRedemption(
-  id: string,
-  status: 'liquidado' | 'cancelado',
-  note: string | null,
-  by: string | null,
-  now: Date,
-) {
-  await prisma.fundRedemption.update({
-    where: { id },
-    data: { status, closedBy: by, closedAt: now, closeNote: note },
-  });
 }
 
 /* ------------------------------ execuções ------------------------------ */

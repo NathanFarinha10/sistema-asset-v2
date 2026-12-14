@@ -308,15 +308,6 @@ export const NAVIGATION_DATA: NavigationData = {
               detailRoute: '/operacao/trading/operacoes/:id',
             },
             {
-              id: 'ideias',
-              label: 'Ideias',
-              route: '/operacao/trading/ideias',
-              question: 'O que a gestão quer fazer?',
-              content: 'Teses ainda sem operação, com instrumento, fundo-alvo e dono',
-              actions: ['Nova ideia', 'Abrir operação'],
-              parent: 'esteira',
-            },
-            {
               id: 'simulador',
               label: 'Simulador',
               route: '/operacao/trading/simulador',
@@ -327,11 +318,12 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'boletas',
-              label: 'Boletas e Rateio',
+              label: 'Boletas',
               route: '/operacao/trading/boletas',
-              question: 'O que foi executado hoje, e para qual fundo?',
-              content: 'Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação',
-              actions: ['Nova boleta', 'Ratear', 'Importar nota de corretagem'],
+              question: 'O que foi executado, e para qual fundo?',
+              content:
+                'As boletas do livro de todos os fundos, com a liquidação e a operação da esteira que cada uma executou; compra ou venda sem operação aparece como quebra',
+              actions: ['Lançar boleta'],
               parent: 'esteira',
             },
             {
@@ -605,8 +597,8 @@ export const NAVIGATION_DATA: NavigationData = {
     },
     {
       id: 'nova-boleta',
-      label: 'Boleta e Rateio',
-      steps: ['Ordem-mãe', 'Execuções', 'Regra de rateio', 'Conferência por fundo'],
+      label: 'Boleta',
+      steps: ['Fundo e classe', 'Ativo ou cotas', 'Datas e valores', 'Documento'],
     },
     {
       id: 'lancar-evento',

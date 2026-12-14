@@ -2,6 +2,7 @@ import type { PickerOption } from '@/shared/components/ui/SearchPicker';
 import { apiFetch } from '@/shared/lib/api';
 
 import {
+  boletaBoardSchema,
   classOptionsSchema,
   idResponseSchema,
   instrumentSearchSchema,
@@ -153,4 +154,11 @@ export async function setLimit(form: {
   motivo: string;
 }) {
   await post('/approval-limits', form, 'Não foi possível gravar a alçada.');
+}
+
+export async function listBoletas(query: string) {
+  const body = await apiFetch<unknown>(`${BASE}/boletas${query ? `?${query}` : ''}`, {
+    fallbackError: 'Não foi possível carregar as boletas.',
+  });
+  return boletaBoardSchema.parse(body);
 }

@@ -6,6 +6,12 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AA
 
 export const idParamsSchema = z.object({ id: z.uuid('Informe um id válido') });
 
+export const fundQuerySchema = z.object({
+  /** A data da avaliação a mostrar; sem ela, a última gravada. */
+  data: isoDay.optional(),
+});
+export type FundQuery = z.output<typeof fundQuerySchema>;
+
 export const runBodySchema = z.object({
   data: isoDay.optional(),
   /** Só este fundo; sem ele, todos os fundos. */

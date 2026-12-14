@@ -6,9 +6,6 @@ import { formatPct, signedPct } from '../utils/risk';
 
 export interface MarketSectionProps {
   market: MarketClass[];
-  windowDays: number;
-  maxGapDays: number;
-  minObservations: number;
 }
 
 function windowText(item: MarketClass): string | null {
@@ -17,21 +14,12 @@ function windowText(item: MarketClass): string | null {
 }
 
 /** Risco de mercado por classe, lido da execução gravada: VaR, CVaR, volatilidade e queda. */
-export function MarketSection({
-  market,
-  windowDays,
-  maxGapDays,
-  minObservations,
-}: MarketSectionProps) {
+export function MarketSection({ market }: MarketSectionProps) {
   const calculated = market.filter((item) => item.calculado);
   const notCalculated = market.filter((item) => !item.calculado);
   return (
     <section aria-label="Mercado por classe" className="flex flex-col gap-3">
       <h4 className="text-heading-md text-ink-heading">Mercado por classe</h4>
-      <p className="max-w-3xl text-body-md text-ink-secondary">
-        Janela de {windowDays} dias úteis da cota ajustada por eventos; retorno que atravessa lacuna
-        de mais de {maxGapDays} dias úteis fica de fora; mínimo de {minObservations} retornos.
-      </p>
       <DataTable<MarketClass>
         caption="Volatilidade, VaR, CVaR, pior dia e queda máxima por classe do fundo"
         rows={calculated}

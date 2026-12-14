@@ -377,11 +377,12 @@ export const riskService = {
     };
   },
 
-  async fund(fundId: string, now = new Date()) {
+  /** O fundo com a última execução ou, com `date`, a gravada para essa data (histórico). */
+  async fund(fundId: string, date: string | null = null, now = new Date()) {
     const fund = (await repository.funds(now)).find((f) => f.fundId === fundId);
     if (!fund) throw notFound('Fundo', 'FUNDO_NAO_ENCONTRADO');
     const [run, liquidity] = await Promise.all([
-      repository.lastRunOf(fundId),
+      repository.lastRunOf(fundId, date),
       repository.lastLiquidityRuns(),
     ]);
     return { fund, run, liquidity: liquidity.get(fundId) ?? null };

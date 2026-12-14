@@ -8,14 +8,13 @@ import { DataTable } from '@/shared/components/ui/DataTable';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal, type DataStatus } from '@/shared/components/ui/StatusSeal';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatDate } from '@/shared/utils/format';
 
 import { useLastReady } from '../hooks/useLastReady';
 import type { Breach } from '../schemas/compliance.schemas';
 import { getOverview, listBreaches, runAssessment } from '../services/compliance.service';
-import { formatLimit, formatPct, runSummary, sealFor, sortBreaches } from '../utils/compliance';
+import { formatLimit, formatPct, runSummary, sortBreaches } from '../utils/compliance';
 
 import { BaseDetail } from './BaseDetail';
 import { BreachPanel } from './BreachPanel';
@@ -39,13 +38,11 @@ const SHOW_OPTIONS: { id: Show; label: string }[] = [
 function BreachesTable({
   fundId,
   version,
-  seal,
   onOpen,
   selectedId,
 }: {
   fundId: string;
   version: number;
-  seal: DataStatus;
   onOpen: (id: string) => void;
   selectedId: string;
 }) {
@@ -104,12 +101,7 @@ function BreachesTable({
               key: 'valor',
               header: 'Valor',
               numeric: true,
-              render: (row) => (
-                <span className="inline-flex items-center gap-2">
-                  {formatPct(row.valor)}
-                  <StatusSeal status={seal} compact />
-                </span>
-              ),
+              render: (row) => formatPct(row.valor),
             },
             {
               key: 'desde',
@@ -199,8 +191,6 @@ export function FundCompliancePanel({ fundId, asOf, canWrite }: FundCompliancePa
   if (!overview) return <LoadingSkeleton variant="table" rows={6} />;
 
   const evaluated = overview.linhas.filter((row) => row.fundo_id === fundId && row.ultima_execucao);
-  const metric = overview.metricas.find((item) => item.id === 'regras_fora_do_limite');
-  const seal = (metric ? sealFor(metric.selo) : null) ?? 'managerial';
 
   return (
     <div className="flex flex-col gap-6">
@@ -231,12 +221,11 @@ export function FundCompliancePanel({ fundId, asOf, canWrite }: FundCompliancePa
         ) : (
           <>
             {evaluated.map((row) => (
-              <BaseDetail key={row.base_id} row={row} seal={seal} />
+              <BaseDetail key={row.base_id} row={row} showTitle={evaluated.length > 1} />
             ))}
             <BreachesTable
               fundId={fundId}
               version={version}
-              seal={seal}
               selectedId={breachId}
               onOpen={setBreachId}
             />
@@ -267,7 +256,6 @@ export function FundCompliancePanel({ fundId, asOf, canWrite }: FundCompliancePa
           key={breachId}
           id={breachId}
           canWrite={canWrite}
-          seal={seal}
           onClose={() => setBreachId('')}
           onChanged={reload}
         />

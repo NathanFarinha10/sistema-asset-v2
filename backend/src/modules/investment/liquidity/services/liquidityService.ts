@@ -2,7 +2,7 @@ import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/liquidityRepository';
-import { addDays, estimateFromQuotas, projectCash, upcoming } from '../utils/cashProjection';
+import { addDays, projectCash, queueItemOfFlow, type QueueItem } from '../utils/cashProjection';
 import {
   largestHolder,
   liquidationCurve,
@@ -13,15 +13,15 @@ import {
 } from '../utils/liquidity';
 import {
   CONVERSION_RULE_LABELS,
+  DEFAULT_PARTICIPATION_PCT,
   DUE_BUSINESS_DAYS,
   LIQUIDITY_KIND_LABELS,
   LIQUIDITY_METHOD_VERSION,
   PRESSURE_REASON_LABELS,
   QUEUE_ORIGIN,
   STRESS_REDEMPTION_PCT,
-  type RedemptionKind,
 } from '../utils/policy';
-import { redemptionHorizon, suggestDates, type DayCount } from '../utils/terms';
+import { redemptionHorizon, type DayCount } from '../utils/terms';
 
 /**
  * Operação › Controle › Liquidez (pacote controle; decisões do usuário de 13/11/2026). Uma
@@ -42,9 +42,23 @@ const notFound = (what: string, code: string) =>
 /** Acima disto, os ativos lidos passam do PL da base: aviso (o arquivo traz o fundo inteiro). */
 const OVERSIZE_PCT = 105;
 
+/** Categorias do cadastro que a liquidez trata como ilíquidas: não há giro a informar. */
+const ILLIQUID_CATEGORIES = new Set(['participacao', 'imovel']);
+
 type FundRow = repository.FundRow;
 type Policy = Awaited<ReturnType<typeof repository.listPolicies>>[number];
-type Redemption = Awaited<ReturnType<typeof repository.listRedemptions>>[number];
+type CapitalFlow = Awaited<ReturnType<typeof repository.pendingCapitalFlows>>[number];
+
+/** A captação de Movimentações vira a fila da análise: resgate sai do caixa, aporte entra. */
+const queueOf = (flow: CapitalFlow): QueueItem =>
+  queueItemOfFlow({
+    id: flow.id,
+    kind: flow.kind,
+    label: flow.label,
+    offering: flow.offering,
+    date: iso(flow.flowDate),
+    amount: Number(flow.amount),
+  });
 
 const dayCountOf = (value: string | null): DayCount | null =>
   value === 'uteis' || value === 'corridos' ? value : null;
@@ -59,34 +73,16 @@ function missingTerms(fund: FundRow): string[] {
   return missing;
 }
 
-const redemptionOut = (r: Redemption) => ({
-  id: r.id,
-  fundo_id: r.fundId,
-  classe_id: r.classId,
-  papel_id: r.personRoleId,
-  tipo: r.kind,
-  cliente: r.clientName,
-  codigo_pco: r.pcoCode,
-  data_do_pedido: r.requestDate ? iso(r.requestDate) : null,
-  data_de_cotizacao: r.quotationDate ? iso(r.quotationDate) : null,
-  data_de_liquidacao: iso(r.settlementDate),
-  cotas: num(r.quotaCount),
-  resgate_total: r.isTotal,
-  valor: Number(r.amount),
-  situacao: r.status,
-  observacao: r.note,
-  criado_em: r.createdAt.toISOString(),
-  fechado_em: r.closedAt?.toISOString() ?? null,
-  nota_do_fechamento: r.closeNote,
-});
-
 async function evaluate(input: {
   fund: FundRow;
   date: string;
   today: string;
   profiles: Map<string, LiquidityProfile>;
   policy: Policy | undefined;
-  redemptions: Redemption[];
+  /** A fila de resgates e entradas a liquidar, de Carteira › Movimentações. */
+  queue: QueueItem[];
+  /** Quanto do giro diário se captura ao vender (1 a 100). */
+  participationPct: number;
 }) {
   const { fund, date, today, profiles, policy } = input;
   const loaded = await Promise.all(
@@ -103,7 +99,12 @@ async function evaluate(input: {
   const intraFund = all.length - lines.length;
   const instruments = await repository.instrumentInfos(lines.map((l) => l.instrumentId));
   const positions = toPositions(lines, instruments, profiles);
-  const curve = liquidationCurve({ positions, netAssets, asOf: baseDate });
+  const curve = liquidationCurve({
+    positions,
+    netAssets,
+    asOf: baseDate,
+    participationPct: input.participationPct,
+  });
 
   const dayCount = dayCountOf(fund.termsDayCount);
   const horizonDays = redemptionHorizon({
@@ -112,14 +113,7 @@ async function evaluate(input: {
     settlementDays: fund.redemptionSettlementDays,
     dayCount,
   });
-  const items = input.redemptions.map((r) => ({
-    id: r.id,
-    kind: r.kind as RedemptionKind,
-    clientName: r.clientName,
-    settlementDate: iso(r.settlementDate),
-    amount: Number(r.amount),
-    status: r.status as 'previsto' | 'liquidado' | 'cancelado',
-  }));
+  const items = input.queue;
   const queuedAmount =
     horizonDays === null
       ? 0
@@ -192,7 +186,7 @@ async function evaluate(input: {
   if (curve.assumedCount > 0) {
     warnings.push({
       tipo: 'cota_no_prazo_padrao',
-      texto: `${curve.assumedCount} cota(s) sem giro nem prazo de resgate no cadastro entraram em 30 dias. Informe o perfil de liquidez delas na aba Perfis.`,
+      texto: `${curve.assumedCount} cota(s) sem giro nem prazo de resgate no cadastro entraram em 30 dias. Preencha o giro ou os prazos no cadastro do instrumento.`,
     });
   }
   const unknown = curve.conversions.filter((c) => c.kind === 'desconhecido');
@@ -222,6 +216,7 @@ async function evaluate(input: {
     prazo_liquidacao: fund.redemptionSettlementDays,
     contagem_de_dias: fund.termsDayCount,
     stress_pct: STRESS_REDEMPTION_PCT,
+    participacao_pct: input.participationPct,
     politica: policy
       ? {
           id: policy.id,
@@ -353,7 +348,7 @@ export const liquidityService = {
     const [funds, runs, queue] = await Promise.all([
       repository.funds(now),
       repository.lastRuns(),
-      repository.listRedemptions({ status: 'previsto' }),
+      repository.pendingCapitalFlows(dayInSaoPaulo(now)),
     ]);
     return funds.map((fund) => ({
       fund,
@@ -367,16 +362,16 @@ export const liquidityService = {
   async runAll(
     date: string | null,
     by: string | null,
-    options: { fundIds?: string[]; trigger?: string } = {},
+    options: { fundIds?: string[]; trigger?: string; participationPct?: number } = {},
     now = new Date(),
   ) {
     const today = dayInSaoPaulo(now);
     const reference = date ?? today;
-    const [all, profiles, policies, redemptions] = await Promise.all([
+    const [all, profiles, policies, flows] = await Promise.all([
       repository.funds(now),
       repository.profilesAt(reference),
       repository.currentPolicies(),
-      repository.listRedemptions({}),
+      repository.pendingCapitalFlows(today),
     ]);
     // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
     const funds = options.fundIds ? all.filter((f) => options.fundIds?.includes(f.fundId)) : all;
@@ -389,7 +384,8 @@ export const liquidityService = {
         today,
         profiles,
         policy: policies.get(fund.fundId),
-        redemptions: redemptions.filter((r) => r.fundId === fund.fundId),
+        queue: flows.filter((f) => f.fundId === fund.fundId).map(queueOf),
+        participationPct: options.participationPct ?? DEFAULT_PARTICIPATION_PCT,
       });
       if (!evaluated) {
         withoutPortfolio += 1;
@@ -439,37 +435,15 @@ export const liquidityService = {
   async fund(fundId: string, now = new Date()) {
     const fund = (await repository.funds(now)).find((f) => f.fundId === fundId);
     if (!fund) throw notFound('Fundo', 'FUNDO_NAO_ENCONTRADO');
-    const [run, redemptions, policies] = await Promise.all([
+    const [run, policies] = await Promise.all([
       repository.lastRunOf(fundId),
-      repository.listRedemptions({ fundId }),
       repository.listPolicies(fundId),
     ]);
-    const people = await repository.userNames([
-      ...policies.map((p) => p.createdBy),
-      ...redemptions.flatMap((r) => [r.createdBy, r.closedBy]),
-    ]);
-    const today = dayInSaoPaulo(now);
+    const people = await repository.userNames(policies.map((p) => p.createdBy));
     return {
       fund,
       run,
       missing: missingTerms(fund),
-      redemptions: redemptions.map((r) => ({
-        ...redemptionOut(r),
-        criado_por: r.createdBy ? (people.get(r.createdBy) ?? null) : null,
-        fechado_por: r.closedBy ? (people.get(r.closedBy) ?? null) : null,
-      })),
-      upcoming: upcoming(
-        redemptions.map((r) => ({
-          id: r.id,
-          kind: r.kind as RedemptionKind,
-          clientName: r.clientName,
-          settlementDate: iso(r.settlementDate),
-          amount: Number(r.amount),
-          status: r.status as 'previsto' | 'liquidado' | 'cancelado',
-        })),
-        today,
-        30,
-      ).map((r) => r.id),
       policies: policies.map((p) => ({
         id: p.id,
         caixa_minimo_pct: Number(p.minCashPct),
@@ -482,99 +456,6 @@ export const liquidityService = {
         por: p.createdBy ? (people.get(p.createdBy) ?? null) : null,
       })),
     };
-  },
-
-  /** As datas sugeridas pelo regulamento para um pedido, e o valor de um resgate total. */
-  async suggest(fundId: string, requestDate: string, quotas: number | null, now = new Date()) {
-    const fund = (await repository.funds(now)).find((f) => f.fundId === fundId);
-    if (!fund) throw notFound('Fundo', 'FUNDO_NAO_ENCONTRADO');
-    const dates = suggestDates({
-      requestDate,
-      quotaDays: fund.redemptionQuotaDays,
-      settlementDays: fund.redemptionSettlementDays,
-      dayCount: dayCountOf(fund.termsDayCount),
-    });
-    const run = await repository.lastRunOf(fundId);
-    const portfolios = ((run?.result as { carteiras?: { cota: number }[] } | null)?.carteiras ??
-      []) as { cota: number }[];
-    const quotaValue = portfolios.length === 1 ? portfolios[0].cota : null;
-    return {
-      dates,
-      missing: missingTerms(fund),
-      dayCount: dayCountOf(fund.termsDayCount),
-      estimate: estimateFromQuotas(quotas, quotaValue),
-    };
-  },
-
-  async createRedemption(
-    input: {
-      fundId: string;
-      classId: string | null;
-      personRoleId: string | null;
-      kind: RedemptionKind;
-      clientName: string;
-      pcoCode: string | null;
-      requestDate: string | null;
-      quotationDate: string | null;
-      settlementDate: string;
-      quotaCount: number | null;
-      isTotal: boolean;
-      amount: number;
-      note: string | null;
-    },
-    by: string | null,
-  ) {
-    if (!(await repository.fundExists(input.fundId))) {
-      throw notFound('Fundo', 'FUNDO_NAO_ENCONTRADO');
-    }
-    if (input.classId && !(await repository.classOfFund(input.classId, input.fundId))) {
-      throw new AppError('A classe não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
-    }
-    if (input.personRoleId) {
-      const role = await repository.shareholderRole(input.personRoleId);
-      if (!role || role.role !== 'cotista' || role.fundId !== input.fundId) {
-        throw new AppError('O cotista escolhido não é cotista deste fundo.', 400, {
-          code: 'COTISTA_DE_OUTRO_FUNDO',
-        });
-      }
-      if (input.classId && role.classId && role.classId !== input.classId) {
-        throw new AppError('O cotista escolhido é de outra classe.', 400, {
-          code: 'COTISTA_DE_OUTRA_CLASSE',
-        });
-      }
-    }
-    if (input.quotationDate && input.quotationDate > input.settlementDate) {
-      throw new AppError('A liquidação não pode ser antes da cotização.', 400, {
-        code: 'DATAS_INVALIDAS',
-      });
-    }
-    if (input.requestDate && input.quotationDate && input.requestDate > input.quotationDate) {
-      throw new AppError('A cotização não pode ser antes do pedido.', 400, {
-        code: 'DATAS_INVALIDAS',
-      });
-    }
-    return repository.createRedemption({ ...input, by });
-  },
-
-  async closeRedemption(
-    id: string,
-    status: 'liquidado' | 'cancelado',
-    note: string | null,
-    by: string | null,
-  ) {
-    const row = await repository.findRedemption(id);
-    if (!row) throw notFound('Resgate', 'RESGATE_NAO_ENCONTRADO');
-    if (row.status !== 'previsto') {
-      throw new AppError('Só o resgate previsto pode ser liquidado ou cancelado.', 409, {
-        code: 'RESGATE_FECHADO',
-      });
-    }
-    if (status === 'cancelado' && !note) {
-      throw new AppError('Diga por que o resgate foi cancelado.', 400, {
-        code: 'MOTIVO_OBRIGATORIO',
-      });
-    }
-    await repository.closeRedemption(id, status, note, by, new Date());
   },
 
   async setPolicy(
@@ -596,8 +477,8 @@ export const liquidityService = {
   },
 
   /**
-   * Os perfis de liquidez e as cotas que podem recebê-los: as cotas das carteiras mais recentes
-   * de cada fundo, com o perfil que vale (ou nenhum).
+   * Os perfis de liquidez informados à mão e as posições de cota e ação das carteiras mais
+   * recentes de cada fundo, com o perfil que vale (do cadastro ou do ajuste) ou nenhum.
    */
   async profiles(now = new Date()) {
     const today = dayInSaoPaulo(now);
@@ -606,14 +487,19 @@ export const liquidityService = {
       repository.funds(now),
       repository.profilesAt(today),
     ]);
-    const held = new Map<string, { value: number; funds: Set<string> }>();
+    const held = new Map<string, { value: number; funds: Set<string>; nature: 'cota' | 'acao' }>();
     for (const fund of funds) {
       for (const c of fund.classes) {
         const p = await repository.latestPortfolio(c.classId, today);
         for (const line of p?.lines ?? []) {
           if (!line.instrumentId || line.exposure === 'participacao_intra_fundo') continue;
-          if (line.block !== 'cotas') continue;
-          const entry = held.get(line.instrumentId) ?? { value: 0, funds: new Set<string>() };
+          // Cota de fundo e ação: as posições que se vendem pelo giro ou pelo prazo de resgate.
+          if (line.block !== 'cotas' && line.block !== 'acoes') continue;
+          const entry = held.get(line.instrumentId) ?? {
+            value: 0,
+            funds: new Set<string>(),
+            nature: line.block === 'acoes' ? 'acao' : 'cota',
+          };
           entry.value += line.marketValue;
           entry.funds.add(fund.fundName);
           held.set(line.instrumentId, entry);
@@ -640,13 +526,23 @@ export const liquidityService = {
         encerrado_por: r.endedBy ? (people.get(r.endedBy) ?? null) : null,
       })),
       candidates: [...held.entries()]
-        .map(([id, h]) => ({
-          instrumento_id: id,
-          instrumento: names.get(id)?.name ?? id,
-          valor_nas_carteiras: round(h.value),
-          fundos: [...h.funds].sort(),
-          tem_perfil: current.has(id),
-        }))
+        // Participação e imóvel são ilíquidos pelo cadastro: não têm giro nem prazo a informar.
+        .filter(([id]) => !ILLIQUID_CATEGORIES.has(names.get(id)?.category ?? ''))
+        .map(([id, h]) => {
+          const profile = current.get(id);
+          return {
+            instrumento_id: id,
+            instrumento: names.get(id)?.name ?? id,
+            natureza: h.nature,
+            valor_nas_carteiras: round(h.value),
+            fundos: [...h.funds].sort(),
+            tem_perfil: profile !== undefined,
+            giro_diario: profile?.dailyVolume ?? null,
+            origem_do_giro: profile?.dailyVolumeOrigin ?? null,
+            prazo_de_resgate: profile?.redemptionDays ?? null,
+            origem_do_prazo: profile?.redemptionOrigin ?? null,
+          };
+        })
         .sort((a, b) => b.valor_nas_carteiras - a.valor_nas_carteiras),
     };
   },

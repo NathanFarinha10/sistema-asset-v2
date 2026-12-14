@@ -1,32 +1,9 @@
-import type { DataStatus } from '@/shared/components/ui/StatusSeal';
 import { EMPTY_VALUE, formatCurrency, formatNumber } from '@/shared/utils/format';
 
-import {
-  endScenarioFormSchema,
-  scenarioBodySchema,
-  shockSchema,
-  type LiquiditySnapshot,
-  type Option,
-  type Scenario,
-  type ScenarioBody,
-  type ScenarioShock,
-} from '../schemas/risk.schemas';
+import type { LiquiditySnapshot } from '../schemas/risk.schemas';
 
 /** A página irmã onde o fundo aparece com a curva de liquidez; só um endereço, nunca um import. */
 export const LIQUIDITY_ROUTE = '/operacao/controle/liquidez';
-
-const SEAL_BY_NAME: Record<string, DataStatus> = {
-  oficial: 'official',
-  gerencial: 'managerial',
-  estimado: 'estimated',
-  manual: 'manual',
-  quebra: 'break',
-};
-
-/** Selo do catálogo de métricas (texto da API) para o selo da tela; desconhecido vira nulo. */
-export function sealFor(name: string): DataStatus | null {
-  return SEAL_BY_NAME[name.trim().toLowerCase()] ?? null;
-}
 
 /** Números */
 
@@ -112,104 +89,4 @@ const SOURCE_LABELS: Record<string, string> = {
 /** A fonte da carteira lida, como a pessoa a lê. */
 export function portfolioSourceLabel(source: string): string {
   return SOURCE_LABELS[source] ?? source;
-}
-
-/** Cenários */
-
-export function isCurrent(scenario: Scenario): boolean {
-  return scenario.vigencia_ate === null || scenario.vigencia_ate === undefined;
-}
-
-/** Vigentes primeiro; dentro de cada grupo, o mais novo primeiro. */
-export function sortScenarios(rows: Scenario[]): Scenario[] {
-  return [...rows].sort(
-    (a, b) =>
-      Number(isCurrent(b)) - Number(isCurrent(a)) ||
-      b.vigencia_desde.localeCompare(a.vigencia_desde) ||
-      a.nome.localeCompare(b.nome, 'pt-BR')
-  );
-}
-
-/** Lista curta dos choques: "Ação −30%, Cota de FII −20%…". */
-export function shocksSummary(shocks: ScenarioShock[], limit = 4): string {
-  const shown = shocks.slice(0, limit).map((shock) => {
-    const digits = Number.isInteger(shock.choque_pct) ? 0 : 1;
-    return `${shock.categoria_nome ?? shock.categoria} ${signedPct(shock.choque_pct, digits)}`;
-  });
-  const text = shown.join(', ');
-  return shocks.length > limit ? `${text}…` : text;
-}
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Data ISO válida ou nulo: a data digitada é entrada externa. */
-export function parseIsoDate(raw: string | null): string | null {
-  return raw !== null && ISO_DATE.test(raw) ? raw : null;
-}
-
-/** Número digitado em pt-BR ("-30,5") ou com ponto ("-30.5"); vazio ou inválido vira nulo. */
-export function parseDecimal(raw: string): number | null {
-  const text = raw.trim().replace('−', '-');
-  if (text === '') return null;
-  const normalized = text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
-}
-
-/** Mensagem do choque fora da faixa (−100% a 1.000%) ou nulo quando vale. */
-export function validateShock(value: number): string | null {
-  const parsed = shockSchema.safeParse(value);
-  if (parsed.success) return null;
-  return parsed.error.issues[0]?.message ?? 'Choque inválido.';
-}
-
-type Failure = { ok: false; message: string };
-
-export interface ScenarioForm {
-  name: string;
-  description: string;
-  owner: string;
-  since: string;
-  /** O choque digitado por categoria, em %; vazio é "sem choque". */
-  shocks: Record<string, string>;
-}
-
-export function initialScenarioForm(today: string): ScenarioForm {
-  return { name: '', description: '', owner: '', since: today, shocks: {} };
-}
-
-/** Valida o formulário e monta o corpo de `POST /scenarios` só com as categorias preenchidas. */
-export function buildScenarioBody(
-  form: ScenarioForm,
-  categories: Option[]
-): { ok: true; body: ScenarioBody } | Failure {
-  const shocks: Record<string, number> = {};
-  for (const category of categories) {
-    const raw = form.shocks[category.id] ?? '';
-    if (raw.trim() === '') continue;
-    const value = parseDecimal(raw);
-    if (value === null) {
-      return { ok: false, message: `O choque de ${category.nome} precisa ser um número.` };
-    }
-    const problem = validateShock(value);
-    if (problem) return { ok: false, message: `${category.nome}: ${problem}` };
-    shocks[category.id] = value;
-  }
-  const parsed = scenarioBodySchema.safeParse({
-    nome: form.name,
-    descricao: form.description,
-    choques: shocks,
-    dono: form.owner,
-    vigencia_desde: form.since,
-  });
-  return parsed.success
-    ? { ok: true, body: parsed.data }
-    : { ok: false, message: parsed.error.issues[0]?.message ?? 'Confira os campos.' };
-}
-
-export function buildEndDate(raw: string): { ok: true; date: string } | Failure {
-  const parsed = endScenarioFormSchema.safeParse({ ate: raw });
-  return parsed.success
-    ? { ok: true, date: parsed.data.ate }
-    : { ok: false, message: parsed.error.issues[0]?.message ?? 'Informe uma data válida.' };
 }

@@ -77,6 +77,17 @@ export interface PositionDraft {
    * a versão nova fecha só a anterior da mesma fonte, classe e dia. Ausente = XML lido agora.
    */
   provenance?: PositionProvenance;
+  /**
+   * Carteira montada à mão a partir de um XML qualquer, aplicada a outra data: o XML de origem e
+   * a data que ele trazia. Ausente = carteira do dia, lida do XML da própria data.
+   */
+  manual?: ManualOrigin;
+}
+
+export interface ManualOrigin {
+  /** A data da carteira que o XML trazia; a carteira vale para `positionDate`. */
+  sourceDate: string;
+  fileName: string;
 }
 
 export interface PositionProvenance {

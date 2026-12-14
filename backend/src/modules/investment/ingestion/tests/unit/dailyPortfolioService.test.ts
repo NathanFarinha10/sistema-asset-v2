@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   dailyPublicationExecutor,
   dailyReviewView,
-  requestPublication,
+  publishHistoricalXml,
+  publishReview,
+  readDailyXml,
   stageDailyXml,
 } from '../../services/dailyPortfolioService';
 
@@ -18,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(),
   findDaily: vi.fn(),
   previous: vi.fn(),
+  hasPublished: vi.fn(),
   metadata: vi.fn(),
   emit: vi.fn(),
 }));
@@ -33,6 +36,7 @@ vi.mock('../../repositories/dailyPortfolioRepository', () => ({
   findReview: mocks.find,
   findDailyReview: mocks.findDaily,
   findPreviousPortfolio: mocks.previous,
+  hasPublishedPosition: mocks.hasPublished,
   reviewMetadata: mocks.metadata,
 }));
 vi.mock('../../repositories/ingestionRepository', () => ({
@@ -54,6 +58,23 @@ vi.mock('../../repositories/registryReadRepository', () => ({
     houseClassIsins: new Set(),
   }),
 }));
+
+function xmlFile(name: string, dtposicao: string, cnpj = '41778415000178'): Express.Multer.File {
+  const buffer = Buffer.from(
+    fileXml(
+      fundXml({
+        cnpj,
+        isin: 'BR0E33CTF018',
+        dtposicao,
+        patliq: 100,
+        valorativos: 100,
+        quantidade: 100,
+        lines: [{ valor: 100, op: 'C' }],
+      }),
+    ),
+  );
+  return { buffer, originalname: name, size: buffer.length } as Express.Multer.File;
+}
 
 describe('publicação diária', () => {
   it('registra a recusa de um XML ilegível e mantém o arquivo vinculado à ocorrência', async () => {
@@ -77,25 +98,8 @@ describe('publicação diária', () => {
     );
   });
 
-  it('guarda o XML em revisão, congela o pedido e publica só quando o executor aplica a aprovação', async () => {
-    const buffer = Buffer.from(
-      fileXml(
-        fundXml({
-          cnpj: '41778415000178',
-          isin: 'BR0E33CTF018',
-          dtposicao: '20261118',
-          patliq: 100,
-          valorativos: 100,
-          quantidade: 100,
-          lines: [{ valor: 100, op: 'C' }],
-        }),
-      ),
-    );
-    const file = {
-      buffer,
-      originalname: 'carteira.xml',
-      size: buffer.length,
-    } as Express.Multer.File;
+  it('guarda o XML em revisão e o analista publica na hora, sem pedido de aprovação', async () => {
+    const file = xmlFile('carteira.xml', '20261118');
     mocks.findDaily.mockResolvedValueOnce(null);
     mocks.stage.mockImplementation(async ({ draft }) => {
       const row = {
@@ -115,7 +119,6 @@ describe('publicação diária', () => {
       file: { id: 'arquivo', originalName: 'carteira.xml' },
       request: null,
     });
-    mocks.queueApproval.mockResolvedValue('pedido');
     mocks.publish.mockResolvedValue('publicada');
 
     expect(
@@ -123,30 +126,49 @@ describe('publicação diária', () => {
         { classId: 'classe', date: '2026-11-18', file, userId: 'analista' },
         new Date('2026-11-19T15:00:00Z'),
       ),
-    ).toEqual({ id: 'revisao' });
+    ).toEqual({ id: 'revisao', data: '2026-11-18' });
     expect(mocks.publish).not.toHaveBeenCalled();
     const review = await dailyReviewView('classe', '2026-11-18', new Date('2026-11-19T15:00:00Z'));
     expect(review?.xml.pl).toBe(100);
     expect(review?.publicado_em).toBeNull();
+    expect(review?.origem).toEqual({ tipo: 'xml', data_xml: null });
+    expect(review?.demonstrativo.balanco.find((row) => row.id === 'pl')?.atual).toBe(100);
+    expect(review?.demonstrativo.ponte).toBeNull();
+
     await expect(
-      requestPublication(
+      publishReview(
         'revisao',
-        {
-          ajustes: [],
-          motivo: 'Valores conferidos',
-          versao: review!.versao,
-        },
+        { ajustes: [], versao: review!.versao },
         'analista',
+        new Date('2026-11-19T15:00:00Z'),
       ),
-    ).resolves.toEqual({ pedido_id: 'pedido' });
-    expect(mocks.publish).not.toHaveBeenCalled();
-    const request = mocks.queueApproval.mock.calls[0][0];
-    expect(request.payload.consolidado.pl).toBe(100);
+    ).resolves.toEqual({ carteira_id: 'publicada' });
+    expect(mocks.queueApproval).not.toHaveBeenCalled();
+    expect(mocks.publish).toHaveBeenCalledWith(
+      'revisao',
+      expect.anything(),
+      'analista',
+      expect.any(Date),
+      expect.objectContaining({
+        ajustes: [],
+        consolidado: expect.objectContaining({ pl: 100 }),
+        demonstrativo: expect.objectContaining({ versao: '1.0.0' }),
+      }),
+    );
+    expect(mocks.emit).toHaveBeenCalledWith(
+      'ingestao.execucao_concluida',
+      expect.objectContaining({ runId: 'leitura' }),
+    );
+  });
+
+  it('o executor do pedido antigo ainda publica, com o aprovador', async () => {
+    const review = await dailyReviewView('classe', '2026-11-18', new Date('2026-11-19T15:00:00Z'));
+    mocks.publish.mockClear();
     await expect(
       dailyPublicationExecutor.execute({
         subjectId: 'revisao',
-        payload: request.payload,
-        reason: request.reason,
+        payload: { ajustes: [], motivo: 'Valores conferidos', versao: review!.versao },
+        reason: 'Valores conferidos',
         requestedBy: 'analista',
         approvedBy: 'controller',
       }),
@@ -157,5 +179,135 @@ describe('publicação diária', () => {
       'controller',
       expect.any(Date),
     );
+  });
+
+  it('lê a data do próprio XML, sem guardar nada, e avisa se o dia já tem carteira', async () => {
+    const file = xmlFile('carteira.xml', '20261105');
+    mocks.findDaily.mockResolvedValueOnce({ publishedAt: new Date() });
+    const result = await readDailyXml(
+      { classId: 'classe', file },
+      new Date('2026-11-19T15:00:00Z'),
+    );
+    expect(result.carteiras).toHaveLength(1);
+    expect(result.carteiras[0]).toMatchObject({
+      data: '2026-11-05',
+      pl: 100,
+      pronta: true,
+      data_futura: false,
+      fecha: true,
+      situacao: 'publicada',
+    });
+    expect(mocks.stage).toHaveBeenCalledTimes(1);
+  });
+
+  it('recusa o XML de outra classe na leitura', async () => {
+    const file = xmlFile('outra.xml', '20261105', '99999999000199');
+    await expect(readDailyXml({ classId: 'classe', file })).rejects.toMatchObject({
+      code: 'XML_FORA_DO_CONTEXTO',
+    });
+  });
+
+  it('carteira manual: o XML de outra data vale para a data escolhida e fica marcado', async () => {
+    mocks.stage.mockClear();
+    mocks.findDaily.mockResolvedValueOnce(null);
+    mocks.stage.mockResolvedValueOnce({ id: 'manual' });
+    const file = xmlFile('modelo.xml', '20261001');
+    await expect(
+      stageDailyXml(
+        { classId: 'classe', date: '2026-11-10', file, userId: 'analista', mode: 'manual' },
+        new Date('2026-11-19T15:00:00Z'),
+      ),
+    ).resolves.toEqual({ id: 'manual', data: '2026-11-10' });
+    const { draft } = mocks.stage.mock.calls[0][0];
+    expect(draft.positionDate).toBe('2026-11-10');
+    expect(draft.block.header.dtposicao).toBe('2026-11-10');
+    expect(draft.manual).toEqual({ sourceDate: '2026-10-01', fileName: 'modelo.xml' });
+    expect(draft.findings.some((f: { code: string }) => f.code === 'carteira_manual')).toBe(true);
+  });
+
+  it('o modo normal recusa o XML de data diferente da confirmada', async () => {
+    const file = xmlFile('carteira.xml', '20261001');
+    await expect(
+      stageDailyXml(
+        { classId: 'classe', date: '2026-11-10', file, userId: 'analista' },
+        new Date('2026-11-19T15:00:00Z'),
+      ),
+    ).rejects.toMatchObject({ code: 'XML_PENDENTE' });
+  });
+
+  it('lote histórico: publica o que fecha, sem comparar, e deixa de fora o dia já publicado', async () => {
+    mocks.stage.mockReset();
+    mocks.publish.mockReset();
+    mocks.findDaily.mockReset();
+    mocks.stage.mockResolvedValue({ id: 'revisao-h', runId: 'leitura-h' });
+    mocks.publish.mockResolvedValue('posicao-h');
+    mocks.hasPublished.mockResolvedValue(true);
+    mocks.findDaily.mockResolvedValueOnce(null).mockResolvedValueOnce({ publishedAt: new Date() });
+    const now = new Date('2026-11-19T15:00:00Z');
+
+    const first = await publishHistoricalXml(
+      { classId: 'classe', file: xmlFile('a.xml', '20250102'), userId: 'analista' },
+      now,
+    );
+    expect(first.resultados).toEqual([
+      expect.objectContaining({
+        data: '2025-01-02',
+        situacao: 'publicada',
+        mensagem: expect.stringContaining('ficou como anterior'),
+      }),
+    ]);
+    expect(mocks.publish).toHaveBeenCalledWith(
+      'revisao-h',
+      expect.anything(),
+      'analista',
+      now,
+      expect.objectContaining({ historico: true, ajustes: [] }),
+    );
+
+    const second = await publishHistoricalXml(
+      { classId: 'classe', file: xmlFile('b.xml', '20250103'), userId: 'analista' },
+      now,
+    );
+    expect(second.resultados[0]).toMatchObject({ situacao: 'ignorada' });
+    expect(mocks.publish).toHaveBeenCalledTimes(1);
+
+    const future = await publishHistoricalXml(
+      { classId: 'classe', file: xmlFile('c.xml', '20301231'), userId: 'analista' },
+      now,
+    );
+    expect(future.resultados[0]).toMatchObject({ situacao: 'recusada' });
+    expect(mocks.publish).toHaveBeenCalledTimes(1);
+  });
+
+  it('lote histórico: a carteira que não fecha consigo mesma não é publicada', async () => {
+    mocks.publish.mockClear();
+    const broken = Buffer.from(
+      fileXml(
+        fundXml({
+          cnpj: '41778415000178',
+          isin: 'BR0E33CTF018',
+          dtposicao: '20250104',
+          patliq: 100,
+          valorativos: 100,
+          quantidade: 100,
+          lines: [{ valor: 40, op: 'C' }],
+        }),
+      ),
+    );
+    const file = {
+      buffer: broken,
+      originalname: 'd.xml',
+      size: broken.length,
+    } as Express.Multer.File;
+    const result = await publishHistoricalXml(
+      { classId: 'classe', file, userId: 'analista' },
+      new Date('2026-11-19T15:00:00Z'),
+    );
+    expect(result.resultados[0]).toMatchObject({
+      data: '2025-01-04',
+      situacao: 'recusada',
+      mensagem: expect.stringContaining('não fecha'),
+    });
+    expect(mocks.publish).not.toHaveBeenCalled();
   });
 });

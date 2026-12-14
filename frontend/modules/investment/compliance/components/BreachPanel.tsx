@@ -10,7 +10,6 @@ import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal, type DataStatus } from '@/shared/components/ui/StatusSeal';
 import { todayIso } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate } from '@/shared/utils/format';
@@ -33,24 +32,11 @@ const APPROVALS_ROUTE = '/atividades/aprovacoes';
 /** A chave leva o id e a versão: `<id>#<n>`. */
 const loadBreach = (key: string) => getBreach(key.split('#')[0]);
 
-function Figure({
-  title,
-  seal,
-  children,
-}: {
-  title: string;
-  seal?: DataStatus;
-  children: ReactNode;
-}) {
+function Figure({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1 rounded-md border border-hairline p-3">
       <span className="micro-cap text-ink-mute">{title}</span>
       <span className="tnum text-heading-md text-ink-heading">{children}</span>
-      {seal ? (
-        <span>
-          <StatusSeal status={seal} />
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -148,14 +134,13 @@ function ExceptionForm({ breachId, onSent }: ExceptionFormProps) {
 export interface BreachPanelProps {
   id: string;
   canWrite: boolean;
-  seal: DataStatus;
   onClose: () => void;
   /** O rompimento mudou: a lista e as contagens recarregam. */
   onChanged: () => void;
 }
 
 /** O rompimento aberto sobre a lista: números, composição, cláusula, exceção e histórico. */
-export function BreachPanel({ id, canWrite, seal, onClose, onChanged }: BreachPanelProps) {
+export function BreachPanel({ id, canWrite, onClose, onChanged }: BreachPanelProps) {
   const [version, setVersion] = useState(0);
   const [sent, setSent] = useState(false);
   const remote = useRemote(`${id}#${version}`, loadBreach);
@@ -184,9 +169,7 @@ export function BreachPanel({ id, canWrite, seal, onClose, onChanged }: BreachPa
           <>
             <PanelSection title="Valor × limite">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Figure title="Valor medido" seal={seal}>
-                  {formatPct(breach.valor)}
-                </Figure>
+                <Figure title="Valor medido">{formatPct(breach.valor)}</Figure>
                 <Figure title="Limite">{formatLimit(breach.direcao, breach.limite)}</Figure>
               </div>
               <p className="text-caption text-ink-mute">

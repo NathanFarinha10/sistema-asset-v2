@@ -35,11 +35,13 @@ export function FiguresBand({
     // A margem negativa esconde as bordas da última coluna e da última linha.
     <div
       className={cn(
-        'overflow-hidden rounded-lg border border-hairline bg-canvas shadow-level-1',
+        'flex flex-col overflow-hidden rounded-lg border border-hairline bg-canvas shadow-level-1',
         className
       )}
     >
-      <dl className="-mr-px -mb-px flex flex-wrap">
+      {/* `flex-1`: se a grade esticar a faixa, os cartões ocupam a altura toda e a borda de baixo
+          da última linha sai pelo corte, em vez de aparecer como uma linha solta. */}
+      <dl className="-mr-px -mb-px flex flex-1 flex-wrap content-stretch">
         {figures.map((figure) => (
           <div
             key={figure.label}

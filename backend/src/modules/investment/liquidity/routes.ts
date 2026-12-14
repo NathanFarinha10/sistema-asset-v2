@@ -7,28 +7,18 @@ import { authenticate, requireCapability, validateRequest } from '../../../api/m
 import {
   getFund,
   getOverview,
-  getSuggestion,
   listProfiles,
-  listRedemptions,
-  postCancel,
   postEndProfile,
   postPolicy,
   postProfile,
-  postRedemption,
   postRun,
-  postSettle,
 } from './controllers/liquidityController';
 import {
-  cancelBodySchema,
   endProfileBodySchema,
   idParamsSchema,
-  listRedemptionsQuerySchema,
   policyBodySchema,
   profileBodySchema,
-  redemptionBodySchema,
   runBodySchema,
-  settleBodySchema,
-  suggestQuerySchema,
 } from './schemas/liquiditySchemas';
 import { liquidityService } from './services/liquidityService';
 
@@ -38,9 +28,9 @@ evaluateOnPublishedPortfolios('liquidez', (fundIds, trigger) =>
 );
 
 /**
- * Operação › Controle › Liquidez (pacote controle). Todos leem; avaliar, lançar, liquidar e
- * cancelar resgate, gravar a política de caixa e o perfil de liquidez de um instrumento pedem
- * `gerir_liquidez`.
+ * Operação › Controle › Liquidez (pacote controle). Todos leem; avaliar, gravar a política de caixa e o
+ * perfil de liquidez de um instrumento pedem `gerir_liquidez`. A fila de resgates é a captação lançada
+ * em Carteira › Movimentações.
  */
 export const liquidityRouter = Router();
 
@@ -53,36 +43,6 @@ liquidityRouter.get(
   authenticate,
   validateRequest({ params: idParamsSchema }),
   getFund,
-);
-liquidityRouter.get(
-  '/funds/:id/suggested-dates',
-  authenticate,
-  validateRequest({ params: idParamsSchema, query: suggestQuerySchema }),
-  getSuggestion,
-);
-liquidityRouter.get(
-  '/redemptions',
-  authenticate,
-  validateRequest({ query: listRedemptionsQuerySchema }),
-  listRedemptions,
-);
-liquidityRouter.post(
-  '/redemptions',
-  ...canWrite,
-  validateRequest({ body: redemptionBodySchema }),
-  postRedemption,
-);
-liquidityRouter.post(
-  '/redemptions/:id/settle',
-  ...canWrite,
-  validateRequest({ params: idParamsSchema, body: settleBodySchema }),
-  postSettle,
-);
-liquidityRouter.post(
-  '/redemptions/:id/cancel',
-  ...canWrite,
-  validateRequest({ params: idParamsSchema, body: cancelBodySchema }),
-  postCancel,
 );
 liquidityRouter.post(
   '/policies',

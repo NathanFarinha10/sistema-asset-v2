@@ -218,7 +218,6 @@ export function OperationPage({
           <FactList
             items={[
               ['Segmento', op.segmento_nome],
-              ['Crédito privado', op.credito_privado ? 'Sim (passa pela análise)' : 'Não'],
               ['Ativo do cadastro', op.instrumento_nome ?? 'Não cadastrado'],
               ['Emissor', op.emissor ?? '—'],
               ['Indexador', op.indexador ?? '—'],

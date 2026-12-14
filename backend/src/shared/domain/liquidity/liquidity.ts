@@ -162,6 +162,32 @@ export function liquidationCurve(input: {
     value: p.marketValue,
   });
 
+  /**
+   * Vende a posição pelo giro diário: no máximo a parte do giro que o fundo consegue capturar por
+   * dia, a partir do dia `firstDay`. Falso quando não há giro (a regra de cada natureza decide).
+   */
+  const sellByVolume = (p: LiquidityPosition, firstDay: number): boolean => {
+    const capacity = (p.dailyVolume ?? 0) * part;
+    if (capacity <= 0) return false;
+    let remaining = p.marketValue;
+    let last = 0;
+    for (let d = firstDay; d <= horizon && remaining > 0.005; d += 1) {
+      const take = Math.min(capacity, remaining);
+      flow.set(d, (flow.get(d) ?? 0) + take);
+      remaining -= take;
+      last = d;
+    }
+    const left = remaining > 0.005 ? remaining : 0;
+    illiquidTotal += left;
+    conversions.push({
+      ...base(p),
+      rule: left > 0 ? 'iliquido' : 'giro',
+      day: left > 0 ? null : last,
+      illiquid: left,
+    });
+    return true;
+  };
+
   for (const p of input.positions) {
     if (p.marketValue <= 0) continue;
     switch (p.kind) {
@@ -174,7 +200,9 @@ export function liquidationCurve(input: {
         at(p, 'd1', 1);
         break;
       case 'acao':
-        at(p, 'd2', 2);
+        // Com giro conhecido, a posição grande se vende aos poucos (D+2 é a liquidação da
+        // primeira venda); sem giro, entra inteira em D+2.
+        if (!sellByVolume(p, 2)) at(p, 'd2', 2);
         break;
       case 'renda_fixa':
       case 'derivativo': {
@@ -183,25 +211,8 @@ export function liquidationCurve(input: {
         break;
       }
       case 'cota': {
-        const capacity = (p.dailyVolume ?? 0) * part;
-        if (capacity > 0) {
-          let remaining = p.marketValue;
-          let last = 0;
-          for (let d = 1; d <= horizon && remaining > 0.005; d += 1) {
-            const take = Math.min(capacity, remaining);
-            flow.set(d, (flow.get(d) ?? 0) + take);
-            remaining -= take;
-            last = d;
-          }
-          const left = remaining > 0.005 ? remaining : 0;
-          illiquidTotal += left;
-          conversions.push({
-            ...base(p),
-            rule: left > 0 ? 'iliquido' : 'giro',
-            day: left > 0 ? null : last,
-            illiquid: left,
-          });
-        } else if (p.redemptionDays !== null) {
+        if (sellByVolume(p, 1)) break;
+        if (p.redemptionDays !== null) {
           at(p, 'prazo_de_resgate', p.redemptionDays);
         } else {
           assumedCount += 1;

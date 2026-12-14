@@ -192,11 +192,18 @@ export async function stageDailyPortfolio(input: {
   });
 }
 
+/**
+ * Publica a carteira em revisão no histórico oficial da classe. `publication` é o retrato do que
+ * foi publicado (ajustes, consolidado, comparação e demonstrativo): fica guardado junto da revisão,
+ * porque a carteira publicada pelo próprio analista não passa por um pedido de aprovação que
+ * congele o que ele viu.
+ */
 export async function publishDailyPortfolio(
   id: string,
   draft: PositionDraft,
   approvedBy: string,
   now: Date,
+  publication?: Record<string, unknown>,
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -230,7 +237,19 @@ export async function publishDailyPortfolio(
       });
       await tx.dailyPortfolioReview.update({
         where: { id },
-        data: { publishedPositionId: position.id, publishedBy: approvedBy, publishedAt: now },
+        data: {
+          publishedPositionId: position.id,
+          publishedBy: approvedBy,
+          publishedAt: now,
+          ...(publication
+            ? {
+                input: toJson({
+                  ...(review.input as Record<string, unknown>),
+                  publicacao: publication,
+                }),
+              }
+            : {}),
+        },
       });
       return position.id;
     },

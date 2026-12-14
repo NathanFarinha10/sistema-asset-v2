@@ -41,7 +41,6 @@ const largestPosition = (analysis: Ready): Figure => {
   return {
     label: 'Maior posição',
     value: top ? pct(top.pct_pl) : '—',
-    context: top ? top.descricao : 'Sem posições',
   };
 };
 
@@ -50,10 +49,6 @@ const immediateLiquidity = (analysis: Ready): Figure => {
   return {
     label: 'Liquidez imediata',
     value: pct(l.imediata_pct_pl),
-    context:
-      l.cobertura === null
-        ? `${formatCurrency(l.imediata)} · sem a pagar`
-        : `${formatCurrency(l.imediata)} · cobre o a pagar ${coverageLabel(l.cobertura)}`,
   };
 };
 
@@ -102,7 +97,6 @@ export function analysisFigures(analysis: Ready): Figure[] {
             analysis.vencimentos.prazo_medio_dias === null
               ? '—'
               : `${formatNumber(analysis.vencimentos.prazo_medio_dias)} dias`,
-          context: 'Ponderado pelo valor, só dos não vencidos',
         },
       ];
     }
@@ -112,12 +106,10 @@ export function analysisFigures(analysis: Ready): Figure[] {
         {
           label: 'Fundos investidos',
           value: f ? pct(f.pct_pl) : '—',
-          context: f ? `${formatNumber(f.quantidade)} fundos · ${formatCurrency(f.valor)}` : '—',
         },
         {
           label: 'Cotas listadas',
           value: f ? pct(f.listados_pct_fundos) : '—',
-          context: f ? `${formatCurrency(f.listados_valor)} negociados em bolsa` : '—',
         },
         largestPosition(analysis),
         immediateLiquidity(analysis),

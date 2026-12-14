@@ -3,7 +3,7 @@
  * 13/11/2026: uma escada só, a curva por ativo; a fila de resgates entra; o fundo sem condomínio
  * ou sem prazos não é tratado como fechado, abre pendência).
  */
-export const LIQUIDITY_METHOD_VERSION = '1.0.0';
+export const LIQUIDITY_METHOD_VERSION = '1.1.0';
 
 /** Teto da curva, em dias corridos: o que não vira caixa até aqui é ilíquido. */
 export const HORIZON_DAYS = 360;
@@ -11,8 +11,15 @@ export const HORIZON_DAYS = 360;
 /** Prazo assumido para a cota sem giro nem prazo de resgate (regra 15 do pacote). */
 export const DEFAULT_FUND_DAYS = 30;
 
-/** Quanto do giro diário o fundo consegue capturar sem mexer no preço. */
+/** O motor sem limite de participação: todo o giro diário. */
 export const PARTICIPATION_PCT = 100;
+
+/**
+ * Quanto do giro diário a Liquidez considera que o fundo captura sem mexer no preço: é impossível
+ * negociar todo o giro. A pessoa troca o percentual ao avaliar (decisão do usuário de
+ * 12/12/2026).
+ */
+export const DEFAULT_PARTICIPATION_PCT = 20;
 
 /** O resgate simulado, em % do PL (regra 4: o exigido é o maior entre a fila e este stress). */
 export const STRESS_REDEMPTION_PCT = 20;

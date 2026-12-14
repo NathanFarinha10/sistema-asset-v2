@@ -102,6 +102,47 @@ export function voidPublishedReview(id: string, by: string, reason: string, now:
   });
 }
 
+/** Há carteira oficial (versão vigente) da classe nesse dia? */
+export async function hasPublishedPosition(classId: string, date: string): Promise<boolean> {
+  const count = await prisma.adminPosition.count({
+    where: { classId, positionDate: day(date), status: 'publicada', knownTo: null },
+  });
+  return count > 0;
+}
+
+/** Os ativos do cadastro como a carteira manual os precisa: nome, categoria, emissor e códigos. */
+export async function instrumentsByIds(ids: string[]) {
+  if (ids.length === 0) return [];
+  const [versions, identifiers] = await Promise.all([
+    prisma.instrumentVersion.findMany({
+      where: { instrumentId: { in: ids }, knownTo: null, validTo: null },
+      select: { instrumentId: true, name: true, category: true, issuerCnpj: true },
+    }),
+    prisma.instrumentIdentifier.findMany({
+      where: {
+        instrumentId: { in: ids },
+        knownTo: null,
+        kind: { in: ['isin', 'ticker', 'cetip'] },
+      },
+      select: { instrumentId: true, kind: true, value: true },
+    }),
+  ]);
+  return versions.map((version) => ({
+    id: version.instrumentId,
+    name: version.name,
+    category: version.category,
+    issuerCnpj: version.issuerCnpj,
+    isin:
+      identifiers.find((i) => i.instrumentId === version.instrumentId && i.kind === 'isin')
+        ?.value ?? null,
+    code:
+      identifiers.find(
+        (i) =>
+          i.instrumentId === version.instrumentId && (i.kind === 'ticker' || i.kind === 'cetip'),
+      )?.value ?? null,
+  }));
+}
+
 export function findReview(id: string) {
   return prisma.dailyPortfolioReview.findUnique({ where: { id } });
 }

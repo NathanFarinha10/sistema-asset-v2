@@ -67,3 +67,26 @@ No Sistema Asset, cada fonte entrava do seu jeito: o XML por uma action, a memó
   revalida a versão e publica no histórico em transação, com autoria e data. Se o XML
   ou as entradas da projeção mudaram, o pedido precisa ser revisto. A versão anterior
   permanece disponível pela data de conhecimento.
+
+## Adendo de 13/12/2026 — Nova Carteira: data do XML, lote histórico, carteira manual e publicação direta
+
+- **A data vem do XML.** O analista sobe o arquivo, o sistema lê a data e ele só a confirma. O
+  modo normal recusa o XML cuja data difere da confirmada.
+- **Publicação sem aprovação de terceiro.** Quem revisa publica (`POST /daily/reviews/:id/publish`).
+  A revalidação da versão e as verificações obrigatórias do consolidado continuam. O retrato do
+  que foi revisado (ajustes, consolidado, comparação e demonstrativo) fica guardado na própria
+  revisão (`input.publicacao`), no lugar do payload do pedido de aprovação. Os pedidos antigos
+  ainda pendentes continuam sendo executados pelo mesmo executor. **A anulação de carteira
+  publicada continua exigindo aprovação de outra pessoa.**
+- **Lote histórico** (`POST /daily/historical`, um arquivo por chamada): vale o XML do
+  administrador, sem carteira paralela nem ajustes. Não publica carteira que não fecha, de data
+  futura, com pendência de leitura ou de dia já publicado pela Nova Carteira; a versão que já
+  estava no histórico do dia fica como anterior. Não emite `ingestao.execucao_concluida`, para não
+  reavaliar os controles a cada arquivo antigo.
+- **Carteira manual** (`modo=manual`): o XML de qualquer data vale para a data escolhida, marcado
+  por um aviso `carteira_manual` e por `manual` no rascunho (arquivo e data de origem). Ajuste
+  novo `novo` inclui um ativo do cadastro com quantidade, preço e valor. Sem migration: a marca
+  mora no JSON do rascunho.
+- **Demonstrativo da consolidação**: motor puro `consolidationStatement` (ADR 0008), com a ponte
+  `PL1 − PL0 = q0·(c1 − c0) + (q1 − q0)·c1` (resultado do dia e captação líquida implícita). As
+  métricas estão no catálogo.

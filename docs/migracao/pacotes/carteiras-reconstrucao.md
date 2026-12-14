@@ -567,8 +567,11 @@ Aceitação com o dado real (banco local, série inteira de cada classe):
   guardada. O candidato não vem pré-marcado como amortização.
 - **O retorno é o da série inteira,** da primeira à última carteira da classe. Retorno por
   janela é do motor de performance, que ainda não existe.
-- **O evento não gera lançamento no livro** (fase B). Para o DAMA, os 13 rendimentos são
-  anteriores ao corte de 24/09/2026 e não afetam o livro.
+- **O evento gera lançamento no livro só na classe com livro aberto e depois do corte**
+  (12/12/2026). Rendimento e amortização tiram o valor pago do caixa; grupamento muda as
+  cotas; a anulação estorna. Para o DAMA, os 13 rendimentos são anteriores ao corte de
+  24/09/2026 e não afetam o livro. A data do lançamento é a do evento (o dia em que a cota
+  aparece reduzida): data com e data de pagamento seguem pendentes.
 - **Capacidade `lancar_evento`** (Administrador, Operações, Controller): matriz proposta, a
   confirmar.
 

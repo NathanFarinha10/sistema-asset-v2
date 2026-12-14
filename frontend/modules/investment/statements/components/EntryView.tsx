@@ -263,106 +263,101 @@ export function EntryView({
       />
 
       {statement ? (
-        <>
-          <DataTable<StatementLine>
-            caption={`${statement.rotulo} de ${monthLabel(period)}`}
-            rows={statement.linhas}
-            getRowKey={(row) => `${row.secao}|${row.rotulo}|${row.tipo}`}
-            maxHeight="none"
-            columns={[
-              { key: 'secao', header: 'Seção', width: '180px', render: (row) => row.secao },
-              {
-                key: 'rotulo',
-                header: 'Linha',
-                render: (row) => (
-                  <span
-                    className={cn(
-                      row.tipo === 'subtotal' || row.tipo === 'total' ? 'font-medium' : '',
-                      row.tipo === 'total' && 'text-ink-heading'
-                    )}
-                  >
-                    {row.tipo === 'line' ? signed(row) : null}
-                    {row.rotulo}
+        <DataTable<StatementLine>
+          caption={`${statement.rotulo} de ${monthLabel(period)}`}
+          rows={statement.linhas}
+          getRowKey={(row) => `${row.secao}|${row.rotulo}|${row.tipo}`}
+          maxHeight="none"
+          columns={[
+            { key: 'secao', header: 'Seção', width: '180px', render: (row) => row.secao },
+            {
+              key: 'rotulo',
+              header: 'Linha',
+              render: (row) => (
+                <span
+                  className={cn(
+                    row.tipo === 'subtotal' || row.tipo === 'total' ? 'font-medium' : '',
+                    row.tipo === 'total' && 'text-ink-heading'
+                  )}
+                >
+                  {row.tipo === 'line' ? signed(row) : null}
+                  {row.rotulo}
+                </span>
+              ),
+            },
+            {
+              key: 'sugerido',
+              header: 'Sugerido',
+              numeric: true,
+              width: '150px',
+              render: (row) =>
+                row.tipo === 'line' && row.valor_sugerido !== null
+                  ? formatAmount(row.valor_sugerido)
+                  : null,
+            },
+            {
+              key: 'digitado',
+              header: 'Valor',
+              numeric: true,
+              width: '170px',
+              render: (row) => {
+                if (row.tipo !== 'line' || !row.id) return null;
+                if (!editable) return formatAmount(row.valor_digitado);
+                const id = row.id;
+                return (
+                  <TextInput
+                    aria-label={`Valor de ${row.rotulo}`}
+                    className="tnum h-7 text-right"
+                    inputMode="decimal"
+                    value={drafts[id]?.value ?? toInputText(row.valor_digitado)}
+                    disabled={busy}
+                    onChange={(event) => setValue(id, event.target.value)}
+                  />
+                );
+              },
+            },
+            {
+              key: 'resultado',
+              header: 'Resultado',
+              numeric: true,
+              width: '160px',
+              render: (row) =>
+                row.tipo === 'header' ? null : (
+                  <span className={cn(row.tipo !== 'line' && 'font-medium')}>
+                    {formatAmount(row.valor)}
                   </span>
                 ),
+            },
+            {
+              key: 'selo',
+              header: 'Dado',
+              width: '110px',
+              render: (row) =>
+                row.selo ? (
+                  <StatusSeal status={row.selo === 'estimado' ? 'estimated' : 'manual'} />
+                ) : null,
+            },
+            {
+              key: 'nota',
+              header: 'Nota',
+              width: '220px',
+              render: (row) => {
+                if (row.tipo !== 'line' || !row.id) return null;
+                if (!editable) return row.nota;
+                const id = row.id;
+                return (
+                  <TextInput
+                    aria-label={`Nota de ${row.rotulo}`}
+                    className="h-7"
+                    value={drafts[id]?.note ?? row.nota ?? ''}
+                    disabled={busy}
+                    onChange={(event) => setNote(id, event.target.value)}
+                  />
+                );
               },
-              {
-                key: 'sugerido',
-                header: 'Sugerido',
-                numeric: true,
-                width: '150px',
-                render: (row) =>
-                  row.tipo === 'line' && row.valor_sugerido !== null
-                    ? formatAmount(row.valor_sugerido)
-                    : null,
-              },
-              {
-                key: 'digitado',
-                header: 'Valor',
-                numeric: true,
-                width: '170px',
-                render: (row) => {
-                  if (row.tipo !== 'line' || !row.id) return null;
-                  if (!editable) return formatAmount(row.valor_digitado);
-                  const id = row.id;
-                  return (
-                    <TextInput
-                      aria-label={`Valor de ${row.rotulo}`}
-                      className="tnum h-7 text-right"
-                      inputMode="decimal"
-                      value={drafts[id]?.value ?? toInputText(row.valor_digitado)}
-                      disabled={busy}
-                      onChange={(event) => setValue(id, event.target.value)}
-                    />
-                  );
-                },
-              },
-              {
-                key: 'resultado',
-                header: 'Resultado',
-                numeric: true,
-                width: '160px',
-                render: (row) =>
-                  row.tipo === 'header' ? null : (
-                    <span className={cn(row.tipo !== 'line' && 'font-medium')}>
-                      {formatAmount(row.valor)}
-                    </span>
-                  ),
-              },
-              {
-                key: 'selo',
-                header: 'Dado',
-                width: '110px',
-                render: (row) =>
-                  row.selo ? (
-                    <StatusSeal status={row.selo === 'estimado' ? 'estimated' : 'manual'} />
-                  ) : null,
-              },
-              {
-                key: 'nota',
-                header: 'Nota',
-                width: '220px',
-                render: (row) => {
-                  if (row.tipo !== 'line' || !row.id) return null;
-                  if (!editable) return row.nota;
-                  const id = row.id;
-                  return (
-                    <TextInput
-                      aria-label={`Nota de ${row.rotulo}`}
-                      className="h-7"
-                      value={drafts[id]?.note ?? row.nota ?? ''}
-                      disabled={busy}
-                      onChange={(event) => setNote(id, event.target.value)}
-                    />
-                  );
-                },
-              },
-            ]}
-          />
-          <p className="tnum text-body-md text-ink-secondary">
-            {statement.rotulo}: {formatAmount(statement.total)}
-          </p>
-        </>
+            },
+          ]}
+        />
       ) : null}
 
       {kind === 'bp' ? <BalanceNote balance={entry.balanco} /> : null}

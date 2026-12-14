@@ -108,12 +108,7 @@ export function RulesPane({ overview, fundId, canWrite, version, onChanged }: Ru
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="max-w-3xl text-body-md text-ink-secondary">
-          As regras-modelo (emissor até 20%, ativo até 20% e, no FIDC, ao menos 50% em crédito)
-          valem enquanto o fundo não tiver uma regra do mesmo tipo e alvo. A origem delas está a
-          confirmar, e os limites do regulamento do fundo ainda não foram cadastrados.
-        </p>
+      <div className="flex flex-wrap items-start justify-end gap-4">
         {canWrite ? (
           <Button variant="secondary" onClick={() => setCreating(true)}>
             Nova regra

@@ -5,6 +5,7 @@ import {
   estimateFromQuotas,
   monthLabel,
   projectCash,
+  queueItemOfFlow,
   upcoming,
   type QueueItem,
 } from '../../utils/cashProjection';
@@ -33,6 +34,37 @@ const project = (items: QueueItem[], over: Partial<Parameters<typeof projectCash
     today: TODAY,
     ...over,
   });
+
+describe('a fila nasce da captação lançada em Movimentações', () => {
+  const flow = { id: 'f1', label: null, offering: null, date: '2026-09-10', amount: 250_000 };
+
+  it('resgate lançado vira resgate previsto, com o nome padrão sem rótulo', () => {
+    expect(queueItemOfFlow({ ...flow, kind: 'resgate' })).toEqual({
+      id: 'f1',
+      kind: 'resgate',
+      clientName: 'Resgate',
+      settlementDate: '2026-09-10',
+      amount: 250_000,
+      status: 'previsto',
+    });
+  });
+
+  it('aporte vira entrada, nomeada pelo rótulo ou pela oferta', () => {
+    expect(queueItemOfFlow({ ...flow, kind: 'aporte', offering: '5ª emissão' }).clientName).toBe(
+      '5ª emissão',
+    );
+    expect(queueItemOfFlow({ ...flow, kind: 'aporte', label: 'Aporte X' })).toMatchObject({
+      kind: 'entrada',
+      clientName: 'Aporte X',
+    });
+  });
+
+  it('o resgate lançado tira caixa na projeção', () => {
+    const result = project([queueItemOfFlow({ ...flow, kind: 'resgate' })]);
+    expect(result.totalRedemptions).toBe(-250_000);
+    expect(result.finalBalance).toBe(2_217_298.9 - 250_000);
+  });
+});
 
 describe('datas e estimativas', () => {
   it('soma dias corridos sem escorregar de mês', () => {

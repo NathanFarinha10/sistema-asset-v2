@@ -10,7 +10,6 @@ import {
   initialMovementForm,
   isEmptyClass,
   parseDecimal,
-  parseTab,
   sortClasses,
   suggestedQuota,
 } from '../../utils/liabilities';
@@ -36,15 +35,6 @@ function summary(change: Partial<ClassSummary>): ClassSummary {
     ...change,
   };
 }
-
-describe('parseTab', () => {
-  it('lê a aba da URL e cai em classes', () => {
-    expect(parseTab('fila')).toBe('fila');
-    expect(parseTab('classes')).toBe('classes');
-    expect(parseTab('outra')).toBe('classes');
-    expect(parseTab(null)).toBe('classes');
-  });
-});
 
 describe('formatação', () => {
   it('mostra percentual pequeno com 2 casas', () => {

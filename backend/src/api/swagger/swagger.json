@@ -8244,10 +8244,14 @@
     },
     "/investment/ingestion/daily/classes": {
       "get": {
-        "summary": "Lista fundos, classes e datas pendentes da Gestão Diária",
+        "summary": "Lista fundos, classes, dias pendentes e carteiras recentes da Nova Carteira",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
-        "responses": { "200": { "description": "Classes e dias pendentes" } }
+        "responses": {
+          "200": {
+            "description": "Classes, dias sem carteira publicada (`pendentes`) e as carteiras recentes de cada classe (`recentes`: data e situação, em revisão ou publicada)"
+          }
+        }
       }
     },
     "/investment/ingestion/daily/review": {
@@ -8271,7 +8275,40 @@
         ],
         "responses": {
           "200": {
-            "description": "XML, carteira paralela, diferenças e pedido de aprovação, se disponíveis"
+            "description": "XML, origem (xml, manual ou histórico), carteira paralela, diferenças, ajustes e consolidado já publicados e o demonstrativo da consolidação (balanço, ponte do PL, contas, composição, posições e provisões)"
+          }
+        }
+      }
+    },
+    "/investment/ingestion/daily/xml/read": {
+      "post": {
+        "summary": "Lê o XML e devolve a data que ele traz, sem guardar nada",
+        "description": "A data da carteira não se escolhe: vem do XML. Devolve, para cada carteira da classe no arquivo, a data, o PL, a cota, as cotas, o número de linhas, se a leitura está pronta, se fecha consigo mesma e se o dia já tem carteira (publicada ou em revisão), para o analista confirmar antes de avançar. Recusa o XML ilegível ou sem carteira da classe.\n\n**Campos obrigatórios:** `classe` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classe",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": { "arquivo": { "type": "string", "format": "binary" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`arquivo` e `carteiras` (data, nome, pl, cota, cotas, linhas, pronta, data_futura, fecha, problemas, situacao)"
           }
         }
       }
@@ -8279,7 +8316,7 @@
     "/investment/ingestion/daily/xml": {
       "post": {
         "summary": "Guarda e lê o XML para revisão, antes da publicação",
-        "description": "**Campos obrigatórios:** `classe` e `data` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
+        "description": "`data` é a data confirmada pelo analista depois da leitura. Em `modo=xml` (padrão), o XML precisa trazer a carteira dessa data. Em `modo=manual`, o XML pode ser de qualquer data: as posições dele são carregadas como a carteira de `data`, marcada como manual (aviso com o arquivo e a data de origem), e o analista ajusta o que precisar; se o arquivo trouxer mais de uma carteira da classe, `data_xml` diz qual vale.\n\n**Campos obrigatórios:** `classe` e `data` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** `modo` (`xml` ou `manual`) e `data_xml` na consulta.",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8293,6 +8330,18 @@
             "in": "query",
             "name": "data",
             "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "modo",
+            "required": false,
+            "schema": { "type": "string", "enum": ["xml", "manual"], "default": "xml" }
+          },
+          {
+            "in": "query",
+            "name": "data_xml",
+            "required": false,
             "schema": { "type": "string", "format": "date" }
           }
         ],
@@ -8308,13 +8357,46 @@
             }
           }
         },
-        "responses": { "201": { "description": "Identificador da revisão do XML" } }
+        "responses": { "201": { "description": "Identificador da revisão e a data da carteira" } }
+      }
+    },
+    "/investment/ingestion/daily/historical": {
+      "post": {
+        "summary": "Lote histórico: publica a carteira do XML como ele a traz",
+        "description": "Um arquivo por chamada (a tela envia o lote um a um). Sem comparação com a carteira paralela e sem ajustes: vale o XML. Cada carteira do arquivo que é da classe é publicada na própria data; a que não fecha consigo mesma, a de data futura, a com dado pendente e a de um dia que já tem carteira publicada pela Nova Carteira ficam de fora, com o motivo. A versão que já estava no histórico oficial do dia fica como anterior (nada é apagado). Não dispara a reavaliação dos controles. Requer `enviar_arquivo` e `reconciliar`.\n\n**Campos obrigatórios:** `classe` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classe",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": { "arquivo": { "type": "string", "format": "binary" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`arquivo` e `resultados` (data, situação publicada, ignorada ou recusada, mensagem, pl e cota)"
+          }
+        }
       }
     },
     "/investment/ingestion/daily/reviews/{id}/preview": {
       "post": {
         "summary": "Valida a carteira consolidada",
-        "description": "**Campos obrigatórios:** `ajustes` (lista de ajustes justificados), `motivo` e `versao` da comparação.\n\n**Campos opcionais:** nenhum.",
+        "description": "Cada ajuste leva o seu motivo. Os tipos são `linha` (alterar posição), `retirar`, `incluir` (ativo da carteira paralela) e `novo` (ativo do cadastro, com quantidade, preço e valor; carteira manual), e `saldo`.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral).",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8325,13 +8407,17 @@
             "schema": { "type": "string", "format": "uuid" }
           }
         ],
-        "responses": { "200": { "description": "Consolidado e resultados das verificações" } }
+        "responses": {
+          "200": {
+            "description": "`consolidado` (números e verificações) e `demonstrativo` da carteira consolidada"
+          }
+        }
       }
     },
-    "/investment/ingestion/daily/reviews/{id}/approval": {
+    "/investment/ingestion/daily/reviews/{id}/publish": {
       "post": {
-        "summary": "Encaminha o consolidado para aprovação",
-        "description": "**Campos obrigatórios:** `ajustes` (lista de ajustes justificados), `motivo` e `versao` da comparação.\n\n**Campos opcionais:** nenhum.",
+        "summary": "Publica a carteira consolidada no histórico oficial",
+        "description": "Quem revisa publica, sem aprovação de outra pessoa (13/12/2026; a anulação da carteira publicada continua passando por aprovação). Confere de novo que a comparação não mudou e que o consolidado fecha; o retrato do que foi revisado (ajustes, consolidado, comparação e demonstrativo) fica guardado com a revisão. Requer `reconciliar`.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados, pode ser vazia) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral).",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8342,7 +8428,7 @@
             "schema": { "type": "string", "format": "uuid" }
           }
         ],
-        "responses": { "202": { "description": "Identificador do pedido de aprovação" } }
+        "responses": { "200": { "description": "`carteira_id`: a carteira publicada" } }
       }
     },
     "/investment/ingestion/daily/reviews/{id}/return": {
@@ -18942,10 +19028,85 @@
         }
       }
     },
+    "/investment/trading/boletas": {
+      "get": {
+        "summary": "Quadro de boletas",
+        "description": "As boletas do livro (compra, venda, aplicação e resgate) de todos os fundos num período, só leitura. Cada uma traz a liquidação (liquidada quando a data chegou) e a operação da esteira que a executou; compra ou venda sem operação é o controle \"boleta sem operação\". Sem `de` e `ate`, abre nos últimos 30 dias. O resumo conta o período inteiro, mesmo com o filtro `vinculo`. Passando de 500 boletas, `limitado` vem verdadeiro.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "description": "Primeiro dia (data da operação), AAAA-MM-DD",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "description": "Último dia (data da operação), AAAA-MM-DD; o padrão é hoje",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "vinculo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["ligada", "sem_operacao", "fora_da_esteira", "estornada"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O período, o resumo (`boletas`, `sem_operacao`, `a_liquidar`, `estornadas`) e as boletas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data ou filtro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/trading/preview": {
       "get": {
         "summary": "Prévia da alçada",
-        "description": "O que a solicitação vai congelar: a data-base (carteira mais recente da classe), o PL, a alçada do fundo e se a aprovação vai ao comitê.",
+        "description": "O que a solicitação vai congelar: a data-base (carteira mais recente da classe), o PL e a alçada do fundo, com a sugestão de levar ou não ao comitê (`exige_comite`). Quem solicita decide.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -19060,7 +19221,7 @@
       },
       "post": {
         "summary": "Abre uma operação",
-        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`.",
+        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da análise, que toda operação tem. Quem solicita escolhe se a aprovação vai ao comitê (`levar_ao_comite`); sem a escolha, vale a sugestão da alçada.\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `levar_ao_comite`, `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -19073,15 +19234,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "classe_id",
-                  "lado",
-                  "segmento",
-                  "credito_privado",
-                  "ativo",
-                  "valor",
-                  "tese"
-                ],
+                "required": ["classe_id", "lado", "segmento", "ativo", "valor", "tese"],
                 "properties": {
                   "classe_id": {
                     "type": "string",
@@ -19102,8 +19255,10 @@
                       "caixa"
                     ]
                   },
-                  "credito_privado": {
-                    "type": "boolean"
+                  "levar_ao_comite": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "description": "Leva a aprovação ao comitê (exige o item da ata); sem valor, vale a sugestão da alçada"
                   },
                   "instrumento_id": {
                     "type": "string",
@@ -19451,7 +19606,7 @@
     "/investment/trading/operations/{id}/approval": {
       "post": {
         "summary": "Registra a aprovação",
-        "description": "Acima da alçada, exige o item de uma ata fechada e aprovada do mesmo fundo, sentido e ativo, com valor máximo suficiente e ainda livre; a data da aprovação é a da reunião. Sem o comitê, quem solicitou não aprova.\n\n**Campos obrigatórios:** `resultado`, `parecer`.\n\n**Campos opcionais:** `item_ata_id`.",
+        "description": "Quando a operação foi solicitada com o comitê, exige o item de uma ata fechada e aprovada do mesmo fundo, sentido e ativo, com valor máximo suficiente e ainda livre; a data da aprovação é a da reunião. Sem o comitê, quem solicitou não aprova.\n\n**Campos obrigatórios:** `resultado`, `parecer`.\n\n**Campos opcionais:** `item_ata_id`.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -27817,7 +27972,7 @@
     "/investment/events/quota": {
       "post": {
         "summary": "Pede o lançamento de eventos de cota",
-        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Amortização e rendimento levam o valor total ou o valor por cota (o outro sai da quantidade de cotas da carteira do dia); grupamento leva o fator (20 para 20:1; 0,25 para desdobrar 1:4). Recusa data futura e dia que já tem evento do mesmo tipo. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `classe_id`, `tipo`, `eventos`, `motivo`.\n\n**Campos opcionais:** `nota`; em cada evento, `valor_total`, `valor_por_cota` ou `fator`.",
+        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Amortização e rendimento levam o valor total ou o valor por cota (o outro sai da quantidade de cotas da carteira do dia); grupamento leva o fator (20 para 20:1; 0,25 para desdobrar 1:4). Recusa data futura e dia que já tem evento do mesmo tipo. Na classe com livro aberto, o evento depois do corte vai também ao livro (pagamento sai do caixa, e exige o valor total; grupamento muda as cotas). Requer `lancar_evento`.\n\n**Campos obrigatórios:** `classe_id`, `tipo`, `eventos`, `motivo`.\n\n**Campos opcionais:** `nota`; em cada evento, `valor_total`, `valor_por_cota` ou `fator`.",
         "tags": ["Operação › Eventos"],
         "security": [
           {
@@ -27901,7 +28056,7 @@
     "/investment/events/quota/{id}/annul": {
       "post": {
         "summary": "Pede a anulação de um evento de cota",
-        "description": "Abre um pedido de aprovação. Aprovado, o evento deixa de valer na cota ajustada e fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "Abre um pedido de aprovação. Aprovado, o evento deixa de valer na cota ajustada, o lançamento dele no livro (se houver) recebe um estorno, e o evento fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Eventos"],
         "security": [
           {
@@ -28311,7 +28466,7 @@
     "/investment/compliance/runs": {
       "post": {
         "summary": "Avalia as bases numa data",
-        "description": "Para cada base (ou só as do fundo, se `fundo_id` vier), lê a carteira mais recente até a data, avalia as regras que valem (as cadastradas, mais os modelos que nenhuma cadastrada substitui) e grava a execução. A regra rompida abre um rompimento (ou atualiza o que já havia); a que voltou ao limite o resolve. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`, `fundo_id`.",
+        "description": "Para cada base (ou só as do fundo, se `fundo_id` vier), lê a carteira mais recente até a data, avalia as regras que valem (as cadastradas, mais os modelos que nenhuma cadastrada substitui) e grava a execução. A regra rompida abre um rompimento (ou atualiza o que já havia); a que voltou ao limite o resolve. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`, `fundo_id`, `participacao_pct` (quanto do giro diário o fundo captura ao vender, de 1 a 100; padrão 20, o que vale também para a avaliação disparada por carteira publicada).",
         "tags": ["Operação › Enquadramento"],
         "security": [
           {
@@ -28743,7 +28898,7 @@
     "/investment/liquidity/overview": {
       "get": {
         "summary": "Os fundos e a última avaliação de cada um",
-        "description": "Para cada fundo: os prazos do cadastro, o que falta nele, os resgates previstos e a última execução com a curva, os degraus, a cobertura, a projeção do caixa, a pressão e os avisos. Traz também os catálogos da tela.",
+        "description": "Para cada fundo: os prazos do cadastro, o que falta nele, os resgates previstos (da captação lançada em Carteira › Movimentações) e a última execução com a curva, os degraus, a cobertura, a projeção do caixa, a pressão e os avisos. Traz também os catálogos da tela.",
         "tags": ["Operação › Liquidez"],
         "security": [
           {
@@ -28797,6 +28952,12 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "Só este fundo; sem ele, todos os fundos"
+                  },
+                  "participacao_pct": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "Quanto do giro diário o fundo captura ao vender (1 a 100); padrão 20"
                   }
                 }
               }
@@ -28808,7 +28969,7 @@
     "/investment/liquidity/funds/{id}": {
       "get": {
         "summary": "Um fundo por inteiro",
-        "description": "A última execução gravada (com os parâmetros que valeram), a fila de resgates com quem lançou e fechou, os resgates que liquidam nos próximos 30 dias e o histórico da política de caixa.",
+        "description": "A última execução gravada (com os parâmetros que valeram), e o histórico da política de caixa. A fila de resgates e entradas a liquidar é a captação lançada em Carteira › Movimentações (`GET /investment/capital-flows/funds/{fundoId}`).",
         "tags": ["Operação › Liquidez"],
         "security": [
           {
@@ -28834,290 +28995,6 @@
             }
           }
         ]
-      }
-    },
-    "/investment/liquidity/funds/{id}/suggested-dates": {
-      "get": {
-        "summary": "Datas sugeridas para um resgate",
-        "description": "A cotização e a liquidação pelos prazos do regulamento (em dias úteis ou corridos, como o cadastro diz) e, com a quantidade de cotas, o valor estimado pela cota da última carteira. É sugestão: vale o que for gravado.",
-        "tags": ["Operação › Liquidez"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Não autenticado"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "pedido",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Data do pedido (AAAA-MM-DD)"
-          },
-          {
-            "name": "cotas",
-            "in": "query",
-            "schema": {
-              "type": "number"
-            },
-            "description": "Quantidade de cotas, para estimar o resgate total"
-          }
-        ]
-      }
-    },
-    "/investment/liquidity/redemptions": {
-      "get": {
-        "summary": "A fila de um fundo",
-        "description": "Os resgates programados e as entradas do plano de ação de um fundo, com a situação.",
-        "tags": ["Operação › Liquidez"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Não autenticado"
-          }
-        },
-        "parameters": [
-          {
-            "name": "fundo_id",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "situacao",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["previsto", "liquidado", "cancelado"]
-            }
-          }
-        ]
-      },
-      "post": {
-        "summary": "Lança um resgate programado ou uma entrada",
-        "description": "A data que move o caixa é a de liquidação. O valor é sempre positivo; o sinal vem do tipo. Não se edita: cancela-se e lança-se de novo. Requer `gerir_liquidez`.\n\n**Campos obrigatórios:** `fundo_id`, `tipo`, `cliente`, `data_de_liquidacao`, `valor`.\n\n**Campos opcionais:** `classe_id`, `codigo_pco`, `data_do_pedido`, `data_de_cotizacao`, `cotas`, `resgate_total`, `observacao`.\n\nOpcional: `papel_id`, o papel de cotista de quem resgata (do mesmo fundo e, se informada, da mesma classe).",
-        "tags": ["Operação › Liquidez"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Lançado: `id`"
-          },
-          "400": {
-            "description": "Datas fora de ordem ou classe de outro fundo"
-          },
-          "404": {
-            "description": "Fundo não encontrado"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["fundo_id", "tipo", "cliente", "data_de_liquidacao", "valor"],
-                "properties": {
-                  "fundo_id": {
-                    "type": "string",
-                    "description": "O fundo",
-                    "format": "uuid"
-                  },
-                  "classe_id": {
-                    "type": "string",
-                    "description": "A classe",
-                    "format": "uuid",
-                    "nullable": true
-                  },
-                  "tipo": {
-                    "type": "string",
-                    "description": "Tipo",
-                    "enum": ["resgate", "entrada"]
-                  },
-                  "cliente": {
-                    "type": "string",
-                    "description": "Distribuidor e conta"
-                  },
-                  "codigo_pco": {
-                    "type": "string",
-                    "description": "Código PCO",
-                    "nullable": true
-                  },
-                  "data_do_pedido": {
-                    "type": "string",
-                    "description": "AAAA-MM-DD",
-                    "nullable": true
-                  },
-                  "data_de_cotizacao": {
-                    "type": "string",
-                    "description": "AAAA-MM-DD",
-                    "nullable": true
-                  },
-                  "data_de_liquidacao": {
-                    "type": "string",
-                    "description": "AAAA-MM-DD"
-                  },
-                  "cotas": {
-                    "type": "number",
-                    "nullable": true
-                  },
-                  "resgate_total": {
-                    "type": "boolean"
-                  },
-                  "valor": {
-                    "type": "number",
-                    "description": "Em R$, positivo"
-                  },
-                  "observacao": {
-                    "type": "string",
-                    "description": "Observação",
-                    "nullable": true
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/liquidity/redemptions/{id}/settle": {
-      "post": {
-        "summary": "Marca o resgate como liquidado",
-        "description": "Sai da projeção: o dinheiro já saiu do caixa de hoje. Requer `gerir_liquidez`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `nota`.",
-        "tags": ["Operação › Liquidez"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Liquidado"
-          },
-          "404": {
-            "description": "Não encontrado"
-          },
-          "409": {
-            "description": "Não está previsto"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [],
-                "properties": {
-                  "nota": {
-                    "type": "string",
-                    "description": "Nota",
-                    "nullable": true
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/liquidity/redemptions/{id}/cancel": {
-      "post": {
-        "summary": "Cancela o resgate",
-        "description": "Sai da projeção, com o motivo. Requer `gerir_liquidez`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Liquidez"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Cancelado"
-          },
-          "404": {
-            "description": "Não encontrado"
-          },
-          "409": {
-            "description": "Não está previsto"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["motivo"],
-                "properties": {
-                  "motivo": {
-                    "type": "string",
-                    "description": "Por que foi cancelado"
-                  }
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/investment/liquidity/policies": {
@@ -29188,7 +29065,7 @@
     "/investment/liquidity/profiles": {
       "get": {
         "summary": "Os perfis de liquidez e as cotas das carteiras",
-        "description": "Os perfis de cada instrumento (giro diário médio e prazo de resgate) com a vigência, e as cotas que estão nas carteiras mais recentes, com os fundos que as detêm e se já têm perfil.",
+        "description": "Os perfis informados à mão (giro diário médio e prazo de resgate) com a vigência, e as cotas de fundo e ações das carteiras mais recentes, com os fundos que as detêm, o giro e o prazo que valem e a origem de cada um (`cadastro` ou `manual`). O cadastro é a fonte: a ficha do instrumento (`giro_diario_medio`, `liquidacao_resgate_dias`, `contagem_prazos`) e, na cota de fundo cadastrado, o prazo do próprio fundo pelo CNPJ; o perfil manual é ajuste, campo a campo.",
         "tags": ["Operação › Liquidez"],
         "security": [
           {
@@ -30062,7 +29939,7 @@
     "/investment/risk/funds/{id}": {
       "get": {
         "summary": "Um fundo por inteiro",
-        "description": "A última execução gravada, com os parâmetros (janela, cenários e choques) e o resultado, e o resumo da última Liquidez.",
+        "description": "A última execução gravada, com os parâmetros (janela, cenários e choques) e o resultado, e o resumo da última Liquidez. Com `data`, a execução gravada para essa data (`ultima_execucao` nulo quando não há).",
         "tags": ["Operação › Risco"],
         "security": [
           {
@@ -30085,6 +29962,16 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "description": "Data da avaliação (AAAA-MM-DD).",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
             }
           }
         ]
@@ -30817,7 +30704,7 @@
     },
     {
       "name": "Operação › Trading › Esteira",
-      "description": "A esteira de operações (pacote esteira-e-comite; ADR 0012, fase 3): solicitação, análise (só compra de crédito privado), pré-trade no servidor, aprovação (acima da alçada, com o item da ata), ordem e conferência com as boletas do livro. A trilha só recebe acréscimos; cancelar é um evento. Cada etapa pede a sua capacidade, e a segregação de funções é conferida no serviço."
+      "description": "A esteira de operações (pacote esteira-e-comite; ADR 0012, fase 3): solicitação, análise (de toda operação), pré-trade no servidor, aprovação (com o item da ata quando a solicitação leva ao comitê), ordem e conferência com as boletas do livro. A trilha só recebe acréscimos; cancelar é um evento. Cada etapa pede a sua capacidade, e a segregação de funções é conferida no serviço."
     },
     {
       "name": "Operação › Trading › Comitê",
@@ -30865,7 +30752,7 @@
     },
     {
       "name": "Operação › Eventos",
-      "description": "Eventos de cota (fase A): amortização, rendimento distribuído e grupamento de uma classe. O evento é registrado e aprovado, nunca inferido de uma queda de cota; a série só sugere candidatos. O lançamento no livro de transações é a fase B."
+      "description": "Eventos de cota (fase A): amortização, rendimento distribuído e grupamento de uma classe. O evento é registrado e aprovado, nunca inferido de uma queda de cota; a série só sugere candidatos. Na classe com livro aberto, o evento aprovado depois do corte também lança no livro de transações e a anulação o estorna."
     },
     {
       "name": "Operação › Performance",

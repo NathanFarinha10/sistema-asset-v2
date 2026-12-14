@@ -110,7 +110,7 @@ export async function runOn(input: {
     sim.complianceSetting(input.fundId),
     sim.rulesOf(input.fundId, asOf),
     sim.liquidityProfiles(asOf),
-    sim.queuedRedemptions(input.fundId),
+    sim.queuedRedemptions(input.fundId, asOf),
     sim.shareholderHoldings(input.fundId, asOf),
     sim.stressScenariosAt(asOf),
   ]);

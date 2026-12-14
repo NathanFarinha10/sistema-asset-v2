@@ -1,4 +1,3 @@
-import type { DataStatus } from '@/shared/components/ui/StatusSeal';
 import { EMPTY_VALUE, formatCnpj, formatNumber } from '@/shared/utils/format';
 
 import {
@@ -25,19 +24,6 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Data ISO válida ou nulo: a URL é entrada externa. */
 export function parseIsoDate(raw: string | null): string | null {
   return raw !== null && ISO_DATE.test(raw) ? raw : null;
-}
-
-const SEAL_BY_NAME: Record<string, DataStatus> = {
-  oficial: 'official',
-  gerencial: 'managerial',
-  estimado: 'estimated',
-  manual: 'manual',
-  quebra: 'break',
-};
-
-/** Selo do catálogo de métricas (texto da API) para o selo da tela; desconhecido vira nulo. */
-export function sealFor(name: string): DataStatus | null {
-  return SEAL_BY_NAME[name.trim().toLowerCase()] ?? null;
 }
 
 /** Percentual que a API já manda em % (20 = 20%), com 1 casa: "20,0%". */

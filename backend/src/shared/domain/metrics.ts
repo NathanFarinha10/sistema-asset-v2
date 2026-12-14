@@ -1499,6 +1499,114 @@ export const METRICS: Metric[] = [
     screens: ['Oportunidades › Relações com Investidores › Painel'],
     notes: ['A data da interação é a informada por quem registra.'],
   },
+  {
+    id: 'boletas_no_periodo',
+    name: 'Boletas no período',
+    definition: 'Quantas boletas o livro recebeu no período, de todos os fundos.',
+    formula:
+      'Contagem das boletas (compra, venda, aplicação e resgate) com data de operação no período, sem as estornadas. A liquidação e o estorno não contam como boleta à parte.',
+    unit: 'quantidade',
+    source: 'Livro de transações (lançamentos de origem boleta)',
+    owner: 'Backoffice',
+    engine: 'investment/trading › boletaBoard 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Trading › Boletas'],
+    notes: ['O período abre nos últimos 30 dias; passa de 500 boletas, a tela avisa que cortou.'],
+  },
+  {
+    id: 'boletas_sem_operacao',
+    name: 'Boletas sem operação',
+    definition:
+      'Quantas compras e vendas do livro nenhuma operação da esteira explica: uma quebra a investigar.',
+    formula:
+      'Contagem das compras e vendas vigentes no período que não estão ligadas a uma operação na conferência. Aplicação e resgate de cotista ficam de fora (não passam pela esteira), e a boleta estornada não conta.',
+    unit: 'quantidade',
+    source: 'Livro de transações e conferência da esteira (trade_operation_bookings)',
+    owner: 'Backoffice',
+    engine: 'investment/trading › boletaBoard 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Trading › Boletas'],
+    notes: [
+      'Operação nasce de boleta ou de evento, nunca da diferença entre duas carteiras (regra de dado 1); a boleta sem operação é o inverso e vira pendência com dono.',
+      'Boleta lançada antes da esteira existir aparece aqui: ainda não há operação para ela.',
+    ],
+  },
+  {
+    id: 'boletas_a_liquidar',
+    name: 'Boletas a liquidar',
+    definition: 'Quantas boletas vigentes ainda têm a data de liquidação por vir.',
+    formula:
+      'Contagem das boletas vigentes no período cuja data de liquidação é depois de hoje (dia de Brasília). Na data de liquidação, a boleta já conta como liquidada.',
+    unit: 'quantidade',
+    source: 'Livro de transações (data de liquidação da boleta)',
+    owner: 'Backoffice',
+    engine: 'investment/trading › boletaBoard 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Trading › Boletas'],
+    notes: [
+      'A situação vem da data: o sistema não guarda uma confirmação à parte. O documento da boleta (nota de corretagem) é a evidência.',
+    ],
+  },
+  {
+    id: 'resultado_do_dia_da_carteira',
+    name: 'Resultado do dia da carteira',
+    definition: 'O que a cota rendeu no dia sobre as cotas que já existiam na carteira anterior.',
+    formula:
+      'Cotas da carteira anterior × (cota do dia − cota da carteira anterior). Com a captação líquida implícita e a diferença de arredondamento, fecha exatamente a variação do PL.',
+    unit: 'BRL',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    owner: 'Backoffice',
+    engine: 'investment/ingestion › consolidationStatement 1.0.0',
+    seal: 'oficial',
+    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    notes: ['Sem carteira anterior publicada, o demonstrativo não tem ponte.'],
+  },
+  {
+    id: 'captacao_liquida_implicita_do_dia',
+    name: 'Captação líquida implícita do dia',
+    definition:
+      'O valor das cotas que entraram ou saíram entre a carteira anterior e a do dia, à cota do dia.',
+    formula: '(Cotas do dia − cotas da carteira anterior) × cota do dia.',
+    unit: 'BRL',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    owner: 'Backoffice',
+    engine: 'investment/ingestion › consolidationStatement 1.0.0',
+    seal: 'oficial',
+    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    notes: [
+      'É implícita: nasce da diferença do número de cotas, não de uma captação registrada. A captação registrada fica em Fundos › Carteira › Movimentações.',
+    ],
+  },
+  {
+    id: 'pl_pela_conta_da_carteira',
+    name: 'PL pela conta da carteira',
+    definition:
+      'O patrimônio líquido refeito a partir das contas da carteira, para conferir o informado.',
+    formula:
+      'Total dos ativos + a receber − a pagar + cotas a emitir − cotas a resgatar. A diferença contra o PL informado aparece à parte.',
+    unit: 'BRL',
+    source: 'Carteira em revisão (XML ou manual)',
+    owner: 'Backoffice',
+    engine: 'investment/ingestion › consolidationStatement 1.0.0',
+    seal: 'oficial',
+    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    notes: ['Na carteira consolidada com ajustes, o selo é gerencial: o ajuste é do analista.'],
+  },
+  {
+    id: 'variacao_da_posicao_por_efeito',
+    name: 'Variação da posição por efeito',
+    definition:
+      'Quanto da variação de valor de uma posição entre dois dias veio da quantidade e quanto veio do preço.',
+    formula:
+      'Efeito quantidade = (quantidade do dia − anterior) × preço anterior; efeito preço = quantidade do dia × (preço do dia − anterior). Posição nova ou encerrada é só quantidade; o que não tem quantidade (o caixa) é efeito de saldo.',
+    unit: 'BRL',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    owner: 'Backoffice',
+    engine: 'investment/ingestion › consolidationStatement 1.0.0',
+    seal: 'oficial',
+    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    notes: ['A posição se casa entre os dois dias pelo instrumento; sem ele, pelo ISIN ou código.'],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));
