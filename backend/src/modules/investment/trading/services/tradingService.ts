@@ -7,7 +7,6 @@ import { AppError } from '@shared/errors';
 import * as committees from '../repositories/committeeRepository';
 import * as repository from '../repositories/tradingRepository';
 import {
-  DEFAULT_APPROVAL_LIMIT_PCT,
   SIDE_LABELS,
   type OperationStatus,
   type QueuedStage,
@@ -23,8 +22,8 @@ import {
   nextStage,
   operationSituation,
   pretradeResult,
-  requiresCommittee,
   segregationProblem,
+  shareOfNetAssets,
   stageProblem,
   stageTask,
   statusAfter,
@@ -100,21 +99,13 @@ function workItem(
   };
 }
 
-/** A alçada vigente do fundo no dia: a linha cadastrada, ou o padrão de 5%. */
-async function limitAt(fundId: string, date: string) {
-  const row = await repository.approvalLimitAt(fundId, date);
-  return row
-    ? { pct: Number(row.limitPct.toString()), id: row.id, validFrom: iso(row.validFrom) }
-    : { pct: DEFAULT_APPROVAL_LIMIT_PCT, id: null, validFrom: null };
-}
-
 export interface NewOperationInput {
   classId: string;
   instrumentId: string | null;
   side: Side;
   segment: Segment;
-  /** Quem solicita escolhe levar ao comitê; sem escolha, vale a sugestão da alçada. */
-  requestCommittee: boolean | null;
+  /** Quem solicita decide se a operação vai ao comitê (15/12/2026: não há alçada). */
+  requestCommittee: boolean;
   assetLabel: string;
   issuerLabel: string | null;
   indexer: string | null;
@@ -140,16 +131,14 @@ export interface StageInput {
 export const tradingService = {
   classes: () => repository.classOptions(),
 
-  /** O que a solicitação vai congelar: data-base, PL, alçada e se vai ao comitê. */
+  /** O que a solicitação vai congelar: data-base, PL e o peso da operação no PL. */
   async preview(classId: string, amount: number | null, now: Date) {
     const info = await repository.classInfo(classId);
     if (!info) throw new AppError('Classe não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
     const today = dayInSaoPaulo(now);
     const base = await repository.latestBasePosition(classId, today);
-    const limit = await limitAt(info.fundId, today);
-    const committee =
-      amount === null ? null : requiresCommittee(amount, base?.netAssets ?? null, limit.pct);
-    return { info, today, base, limit, committee };
+    const pct = amount === null ? null : shareOfNetAssets(amount, base?.netAssets ?? null);
+    return { info, today, base, pct };
   },
 
   async create(
@@ -164,9 +153,7 @@ export const tradingService = {
     }
     const today = dayInSaoPaulo(now);
     const base = await repository.latestBasePosition(input.classId, today);
-    const limit = await limitAt(info.fundId, today);
-    const suggestion = requiresCommittee(input.amount, base?.netAssets ?? null, limit.pct);
-    const toCommittee = requestCommittee ?? suggestion.required;
+    const toCommittee = requestCommittee;
     const first = nextStage('solicitacao') as QueuedStage;
 
     const id = await repository.createOperation(
@@ -178,9 +165,7 @@ export const tradingService = {
         basePositionId: base?.id ?? null,
         baseDate: base?.date ?? null,
         baseNetAssets: base?.netAssets ?? null,
-        approvalLimitPct: limit.pct,
-        approvalLimitId: limit.id,
-        pctOfNetAssets: suggestion.pct,
+        pctOfNetAssets: shareOfNetAssets(input.amount, base?.netAssets ?? null),
         requiresCommittee: toCommittee,
         requestedBy: actorId,
       },
@@ -315,7 +300,7 @@ export const tradingService = {
       const itemId = input.committeeItemId ?? null;
       if (result !== 'negativo' && row.requiresCommittee && !itemId) {
         throw new AppError(
-          'A operação passa da alçada: escolha o item da ata do comitê que a aprova.',
+          'A operação foi levada ao comitê: escolha o item da ata do comitê que a aprova.',
           409,
           { code: 'ATA_OBRIGATORIA' },
         );
@@ -522,24 +507,5 @@ export const tradingService = {
       });
     }
     return { eventId: saved.eventId };
-  },
-
-  /* ------------------------------------ alçada ------------------------------------ */
-
-  async limits() {
-    const rows = await repository.approvalLimits();
-    const names = await repository.fundNames([...new Set(rows.map((r) => r.fundId))]);
-    const users = await repository.userNames(rows.map((r) => r.recordedBy ?? ''));
-    return { rows, names, users };
-  },
-
-  async setLimit(
-    input: { fundId: string; limitPct: number; validFrom: string; reason: string },
-    actorId: string | null,
-  ) {
-    if (!(await repository.fundExists(input.fundId))) {
-      throw new AppError('Fundo não encontrado.', 404, { code: 'FUNDO_NAO_ENCONTRADO' });
-    }
-    return repository.createApprovalLimit({ ...input, recordedBy: actorId });
   },
 };

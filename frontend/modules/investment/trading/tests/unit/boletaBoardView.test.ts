@@ -13,6 +13,7 @@ const boleta = {
   liquidacao_nome: 'Liquidada',
   fundo_id: 'f1',
   fundo_nome: 'Fundo Alfa',
+  classe_id: 'c1',
   classe_nome: null,
   instrumento_id: 'i1',
   instrumento_nome: 'Debênture X',
@@ -28,6 +29,9 @@ const boleta = {
   documento: null,
   vinculo: 'cancelada',
   vinculo_nome: 'Cancelada',
+  situacao: 'cancelada',
+  editavel: false,
+  revisoes: 0,
   operacao: null,
 };
 

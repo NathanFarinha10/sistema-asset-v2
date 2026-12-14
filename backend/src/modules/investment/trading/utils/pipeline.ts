@@ -27,8 +27,8 @@ import {
  * - a autoaprovação sem comitê é bloqueio (`segregationProblem`), não ressalva;
  * - quem aprova não registra a ordem, e quem registra a ordem não confere;
  * - o prazo da fila conta dias úteis;
- * - o PL da alçada é o da data-base congelada na solicitação (`requiresCommittee` recebe o PL
- *   já congelado).
+ * - a alçada saiu (15/12/2026): quem solicita decide se a operação vai ao comitê, e o % do PL da
+ *   data-base congelada na solicitação é só informação (`shareOfNetAssets`).
  */
 
 /**
@@ -40,18 +40,12 @@ export function requiredStages(): Stage[] {
 }
 
 /**
- * A sugestão da alçada: vai ao comitê quando passa do limite (% do PL); igual ao limite ainda é
- * alçada do gestor. Sem PL conhecido, vai: na dúvida, a instância maior decide. Quem solicita
- * escolhe se leva ao comitê ou não (decisão de 12/12/2026); isto é só o ponto de partida da escolha.
+ * O peso da operação no PL da data-base (%), só para informar: não decide se vai ao comitê, que é
+ * escolha de quem solicita (15/12/2026). Sem PL conhecido, não há percentual.
  */
-export function requiresCommittee(
-  amount: number,
-  netAssets: number | null,
-  limitPct: number,
-): { required: boolean; pct: number | null } {
-  if (netAssets == null || netAssets <= 0) return { required: true, pct: null };
-  const pct = (amount / netAssets) * 100;
-  return { required: pct > limitPct, pct };
+export function shareOfNetAssets(amount: number, netAssets: number | null): number | null {
+  if (netAssets == null || netAssets <= 0) return null;
+  return (amount / netAssets) * 100;
 }
 
 const latestByStage = (records: StageRecord[]): Map<Stage, StageRecord> => {
@@ -201,7 +195,7 @@ export function stageTask(
   return {
     title: `Esteira · ${STAGE_LABELS[stage]} · ${SIDE_LABELS[operation.side]} ${operation.assetLabel} — ${operation.fundName}`,
     description: `${STAGE_DESCRIPTIONS[stage]} Operação de ${amount}.${
-      toCommittee ? ' Acima da alçada: precisa da ata do comitê.' : ''
+      toCommittee ? ' A operação vai ao comitê: precisa da ata do comitê que a aprova.' : ''
     } Registre a etapa em Operação › Trading › Esteira.`,
     priority: toCommittee ? 'HIGH' : 'MEDIUM',
     area: STAGE_AREAS[stage],

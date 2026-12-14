@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { richTextField } from '@shared/domain/richText';
+
 import { esgReviewsSchema, VOTES, VOTING_ROLES, DECISIONS } from '../utils/committee';
 import { OPERATION_STATUSES, RESULTS, SEGMENTS, SIDES } from '../types/trading.types';
 
@@ -42,10 +44,11 @@ export const newOperationBodySchema = z.object({
   classe_id: z.uuid('Informe um id de classe válido'),
   lado: z.enum(SIDES, { message: 'O lado é compra ou venda' }),
   segmento: z.enum(SEGMENTS, { message: 'Segmento inválido' }),
+  /** Quem solicita decide se a operação vai ao comitê (sem alçada, 15/12/2026). */
   levar_ao_comite: z
     .boolean({ message: 'Diga se a operação vai ao comitê' })
     .nullish()
-    .transform((v) => v ?? null),
+    .transform((v) => v ?? false),
   instrumento_id: z
     .uuid('Informe um id de ativo válido')
     .nullish()
@@ -106,17 +109,6 @@ export const cancelBodySchema = z.object({
 });
 export type CancelBody = z.output<typeof cancelBodySchema>;
 
-export const limitBodySchema = z.object({
-  fundo_id: z.uuid('Informe um id de fundo válido'),
-  limite_pct: z
-    .number({ message: 'O limite é um número' })
-    .min(0, 'O limite não pode ser negativo')
-    .max(100, 'O limite é um percentual do PL (até 100)'),
-  inicio: isoDay,
-  motivo: z.string().trim().min(5, 'Diga o motivo (ao menos 5 letras)').max(1000),
-});
-export type LimitBody = z.output<typeof limitBodySchema>;
-
 /* ------------------------------------ comitê ------------------------------------ */
 
 export const listMinutesQuerySchema = z.object({
@@ -131,14 +123,14 @@ export const newMinuteBodySchema = z.object({
   fundo_id: z.uuid('Informe um id de fundo válido'),
   data_reuniao: isoDay,
   titulo: text('O título', 300),
-  pauta: optionalText(4000),
+  pauta: richTextField('A pauta'),
 });
 export type NewMinuteBody = z.output<typeof newMinuteBodySchema>;
 
 export const minutePatchBodySchema = z.object({
   titulo: text('O título', 300).optional(),
   data_reuniao: isoDay.optional(),
-  pauta: optionalText(4000).optional(),
+  pauta: richTextField('A pauta').optional(),
   condicoes: optionalText(4000).optional(),
   notas: optionalText(4000).optional(),
   esg: esgReviewsSchema.optional(),

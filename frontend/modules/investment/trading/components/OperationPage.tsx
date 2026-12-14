@@ -17,6 +17,7 @@ import { getOperation } from '../services/trading.service';
 import { isStaleBase, stageLook, type StageLook } from '../utils/tradingView';
 
 import { ImpactTable } from './ImpactTable';
+import { OpinionList, RequestOpinionButton } from './OpinionPanels';
 import { StageFlow, type StageMode } from './StageFlow';
 
 const load = (key: string) => getOperation(key.split('|')[0]);
@@ -28,6 +29,8 @@ export interface OperationPermissions {
   ordem: boolean;
   conferencia: boolean;
   cancelar: boolean;
+  /** Pedir parecer do gestor (`solicitar_parecer_gestor`). */
+  pedirParecer: boolean;
 }
 
 const LOOK_CLASSES: Record<StageLook, string> = {
@@ -54,7 +57,7 @@ const ACTION_LABELS: Record<string, string> = {
   conferencia: 'Conferir com as boletas',
 };
 
-/** Operação › Trading › Operação: as etapas, a alçada congelada, a trilha e a próxima ação. */
+/** Operação › Trading › Operação: as etapas, a base congelada, a trilha e a próxima ação. */
 export function OperationPage({
   id,
   today,
@@ -73,7 +76,7 @@ export function OperationPage({
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const op = remote.data;
   const open = op.situacao === 'em_andamento';
-  const current = op.etapa_atual as keyof OperationPermissions | null;
+  const current = op.etapa_atual as Exclude<keyof OperationPermissions, 'pedirParecer'> | null;
   const canAct = open && current !== null && current in permissions && permissions[current];
 
   return (
@@ -84,6 +87,13 @@ export function OperationPage({
         badges={<Pill>{op.situacao_nome}</Pill>}
         actions={
           <div className="flex gap-2">
+            {open && permissions.pedirParecer ? (
+              <RequestOpinionButton
+                origin={{ kind: 'operation', id: op.id }}
+                subject={`${op.lado_nome} ${op.ativo}`}
+                onDone={() => setVersion((v) => v + 1)}
+              />
+            ) : null}
             {open && permissions.cancelar ? (
               <Button variant="secondary" onClick={() => setMode('cancelar')}>
                 Cancelar operação
@@ -103,18 +113,17 @@ export function OperationPage({
           { label: 'Valor', value: formatCurrency(op.valor) },
           {
             label: 'Em % do PL',
-            value: op.alcada.pct_pl === null ? '—' : `${formatNumber(op.alcada.pct_pl, 2)}%`,
-            context: `alçada ${formatNumber(op.alcada.limite_pct, 2)}%${op.alcada.limite_padrao ? ' (padrão)' : ''}`,
+            value: op.base.pct_pl === null ? '—' : `${formatNumber(op.base.pct_pl, 2)}%`,
           },
           {
             label: 'Aprovação',
-            value: op.alcada.exige_comite ? 'Comitê' : 'Gestor',
+            value: op.exige_comite ? 'Comitê' : 'Gestor',
             context: op.aprovada_em ? `aprovada em ${formatDate(op.aprovada_em)}` : undefined,
           },
           {
             label: 'Data-base',
-            value: formatDate(op.alcada.data_base),
-            context: op.alcada.pl === null ? 'sem PL' : `PL ${formatCurrency(op.alcada.pl)}`,
+            value: formatDate(op.base.data_base),
+            context: op.base.pl === null ? 'sem PL' : `PL ${formatCurrency(op.base.pl)}`,
           },
         ]}
       />
@@ -122,7 +131,7 @@ export function OperationPage({
       {isStaleBase(op.idade_da_carteira_dias) ? (
         <p className="text-body-md text-overdue">
           A carteira da data-base tinha {formatNumber(op.idade_da_carteira_dias)} dias quando a
-          operação foi aberta: a alçada e o pré-trade usam essa foto.
+          operação foi aberta: o pré-trade usa essa foto.
         </p>
       ) : null}
 
@@ -165,6 +174,8 @@ export function OperationPage({
           </ul>
         </Card>
       ) : null}
+
+      <OpinionList filter={{ operationId: op.id }} version={version} title="Pareceres do gestor" />
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card title="Trilha">

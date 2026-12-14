@@ -1,6 +1,7 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import {
+  boletaRevisionsSchema,
   classOptionsSchema,
   instrumentSearchSchema,
   movementsResponseSchema,
@@ -46,6 +47,35 @@ export async function cancelBoleta(id: string, motivo: string): Promise<void> {
     method: 'POST',
     body: JSON.stringify({ motivo }),
     fallbackError: 'Não foi possível cancelar a boleta.',
+  });
+}
+
+/** Corrige a boleta registrada: só o que mudou, com o motivo; a API guarda o antes e o depois. */
+export async function editBoleta(
+  id: string,
+  changes: Record<string, unknown>,
+  motivo: string
+): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/boletas/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ ...changes, motivo }),
+    fallbackError: 'Não foi possível corrigir a boleta.',
+  });
+}
+
+export async function listBoletaRevisions(id: string) {
+  const body = await apiFetch<unknown>(`${BASE}/boletas/${id}/revisions`, {
+    fallbackError: 'Não foi possível carregar as correções da boleta.',
+  });
+  return boletaRevisionsSchema.parse(body).revisoes;
+}
+
+/** Pede o parecer do gestor sobre a boleta (o fundo vem da própria boleta). */
+export async function requestOpinionForBoleta(boletaId: string, observacao: string | null) {
+  await apiFetch<unknown>('/investment/trading/manager-opinions', {
+    method: 'POST',
+    body: JSON.stringify({ boleta_id: boletaId, observacao }),
+    fallbackError: 'A boleta foi registrada, mas não foi possível pedir o parecer do gestor.',
   });
 }
 

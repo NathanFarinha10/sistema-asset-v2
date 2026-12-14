@@ -3,9 +3,6 @@
  * os status e o que cada etapa pede. Valores de domínio em português, como no contrato da API.
  */
 
-/** Alçada padrão: acima de 5% do PL a operação vai ao comitê (decisão do usuário, 09/11/2026). */
-export const DEFAULT_APPROVAL_LIMIT_PCT = 5;
-
 export const SIDES = ['compra', 'venda'] as const;
 export type Side = (typeof SIDES)[number];
 export const SIDE_LABELS: Record<Side, string> = { compra: 'Compra', venda: 'Venda' };
@@ -36,7 +33,7 @@ export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
   analise: 'Parecer de crédito, obrigatório na compra de crédito privado.',
   pretrade:
     'Simulação de enquadramento sobre a carteira da data-base; desenquadramento bloqueante impede seguir.',
-  aprovacao: 'Aprovação dentro da alçada; acima dela, o item da ata do comitê que a aprova.',
+  aprovacao: 'Aprovação pelo gestor; se a operação foi ao comitê, o item da ata que a aprova.',
   ordem: 'A ordem enviada: data, quantidade, preço e contraparte.',
   conferencia: 'As boletas que executaram a operação.',
 };

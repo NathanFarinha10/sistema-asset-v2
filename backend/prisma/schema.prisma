@@ -423,6 +423,7 @@ model Fund {
   deskOverrides        DeskPositionOverride[]
   tradeOperations      TradeOperation[]
   approvalLimits       TradeApprovalLimit[]
+  managerOpinions      ManagerOpinion[]
   committeeMinutes     CommitteeMinute[]
   obligationSeries     ObligationSeries[]
   fundDocuments        FundDocument[]
@@ -1334,13 +1335,33 @@ model Boleta {
   recordedAt     DateTime   @default(now()) @map("recorded_at")
   recordedBy     String?    @map("recorded_by")
 
-  movements FundMovement[]
-  booking   TradeOperationBooking?
+  movements       FundMovement[]
+  booking         TradeOperationBooking?
+  revisions       BoletaRevision[]
+  managerOpinions ManagerOpinion[]
 
   @@index([classId, tradeDate])
   @@index([fundId, tradeDate])
   @@index([status, tradeDate])
   @@map("boletas")
+}
+
+/// Uma correção de boleta (15/12/2026): a boleta se edita enquanto está registrada, e cada edição
+/// guarda como ela era antes e como ficou, com quem corrigiu, quando e por quê. Só se acrescenta.
+model BoletaRevision {
+  id        String   @id @default(uuid())
+  boletaId  String   @map("boleta_id")
+  boleta    Boleta   @relation(fields: [boletaId], references: [id], onDelete: Cascade)
+  /// Os campos como eram antes da correção.
+  before    Json
+  /// Os campos como ficaram.
+  after     Json
+  reason    String
+  revisedBy String?  @map("revised_by")
+  revisedAt DateTime @default(now()) @map("revised_at")
+
+  @@index([boletaId, revisedAt])
+  @@map("boleta_revisions")
 }
 
 /// Uma movimentação realizada do fundo: a compra ou a venda de um ativo que o analista confirmou,
@@ -1753,9 +1774,9 @@ model TradeOperation {
   basePosition      AdminPosition?      @relation(fields: [basePositionId], references: [id], onDelete: SetNull)
   baseDate          DateTime?           @map("base_date") @db.Date
   baseNetAssets     Decimal?            @map("base_net_assets") @db.Decimal(30, 10)
-  /// A alçada aplicada (% do PL) e de onde veio: a linha de `trade_approval_limits` ou nula
-  /// para o padrão de 5%.
-  approvalLimitPct  Decimal             @map("approval_limit_pct") @db.Decimal(9, 4)
+  /// Legado: a alçada aplicada (% do PL) das operações abertas antes de 15/12/2026. A alçada saiu:
+  /// quem solicita decide se a operação vai ao comitê, e estas colunas ficam só para o histórico.
+  approvalLimitPct  Decimal?            @map("approval_limit_pct") @db.Decimal(9, 4)
   approvalLimitId   String?             @map("approval_limit_id")
   approvalLimit     TradeApprovalLimit? @relation(fields: [approvalLimitId], references: [id], onDelete: SetNull)
   /// O valor em % do PL da data-base; nulo sem PL (e então vai ao comitê).
@@ -1771,8 +1792,9 @@ model TradeOperation {
   requestedAt       DateTime            @default(now()) @map("requested_at")
   closedAt          DateTime?           @map("closed_at")
 
-  events   TradeOperationEvent[]
-  bookings TradeOperationBooking[]
+  events          TradeOperationEvent[]
+  bookings        TradeOperationBooking[]
+  managerOpinions ManagerOpinion[]
 
   @@index([fundId, status])
   @@index([status, requestedAt])
@@ -1829,8 +1851,8 @@ model TradeOperationBooking {
   @@map("trade_operation_bookings")
 }
 
-/// A alçada de um fundo (% do PL acima do qual a aprovação exige o comitê), a partir de uma
-/// data. Só recebe acréscimos: vale a linha mais recente com início até o dia. Sem linha, 5%.
+/// Legado: a alçada de um fundo (% do PL acima do qual a aprovação exigia o comitê). A alçada saiu
+/// em 15/12/2026 (quem solicita decide se leva ao comitê); a tabela fica só para o histórico.
 model TradeApprovalLimit {
   id         String   @id @default(uuid())
   fundId     String   @map("fund_id")
@@ -1845,6 +1867,41 @@ model TradeApprovalLimit {
 
   @@index([fundId, validFrom])
   @@map("trade_approval_limits")
+}
+
+/// Um parecer do gestor (15/12/2026): documento livre, assinado só pelo gestor, que pode nascer de
+/// um pedido (de uma boleta ou de uma operação da esteira) ou ser redigido direto. O texto é o
+/// documento do editor livre (JSON). Assinado, não muda; cancelar guarda autor e motivo.
+model ManagerOpinion {
+  id           String          @id @default(uuid())
+  fundId       String          @map("fund_id")
+  fund         Fund            @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  title        String
+  /// `solicitado` (esperando redação e assinatura), `assinado` ou `cancelado`.
+  status       String          @default("solicitado")
+  /// O que se pede ao gestor (quando nasceu de um pedido).
+  requestNote  String?         @map("request_note")
+  /// O documento do editor livre, em JSON; nulo enquanto não foi escrito.
+  content      String?
+  boletaId     String?         @map("boleta_id")
+  boleta       Boleta?         @relation(fields: [boletaId], references: [id], onDelete: SetNull)
+  operationId  String?         @map("operation_id")
+  operation    TradeOperation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  requestedBy  String?         @map("requested_by")
+  requestedAt  DateTime        @default(now()) @map("requested_at")
+  updatedBy    String?         @map("updated_by")
+  updatedAt    DateTime?       @map("updated_at")
+  signedBy     String?         @map("signed_by")
+  signedAt     DateTime?       @map("signed_at")
+  cancelledBy  String?         @map("cancelled_by")
+  cancelledAt  DateTime?       @map("cancelled_at")
+  cancelReason String?         @map("cancel_reason")
+
+  @@index([fundId, requestedAt])
+  @@index([status])
+  @@index([boletaId])
+  @@index([operationId])
+  @@map("manager_opinions")
 }
 
 /// Um cenário do Simulador (Trading › Simulador): as operações e os fluxos hipotéticos de uma

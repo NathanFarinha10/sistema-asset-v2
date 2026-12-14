@@ -94,7 +94,7 @@ export interface SimulatorWorkspaceProps {
 }
 
 /**
- * Operação › Trading › Simulador: operações hipotéticas sobre a carteira de uma classe, com o
+ * Operação › Trading › Pré Trading: operações hipotéticas sobre a carteira de uma classe, com o
  * antes e o depois. É o mesmo motor da etapa de pré-trade; nada vai para a carteira.
  */
 export function SimulatorWorkspace({ title, question, canSave, asOf }: SimulatorWorkspaceProps) {
@@ -234,7 +234,7 @@ export function SimulatorWorkspace({ title, question, canSave, asOf }: Simulator
   };
 
   return (
-    <section className="flex flex-col gap-6" aria-label="Simulador">
+    <section className="flex flex-col gap-6" aria-label="Pré Trading">
       <PageHeader
         title={title}
         question={question}
@@ -271,13 +271,7 @@ export function SimulatorWorkspace({ title, question, canSave, asOf }: Simulator
         </Field>
       </Card>
 
-      {!classId ? (
-        <EmptyState title="Escolha uma classe para simular">
-          O simulador testa compras, vendas, captações e resgates hipotéticos sobre a carteira da
-          classe e mostra o antes e o depois do enquadramento, da liquidez e do risco. Nada vai para
-          a carteira; você pode salvar o cenário para reabrir depois.
-        </EmptyState>
-      ) : null}
+      {!classId ? <EmptyState title="Escolha uma classe para simular" /> : null}
 
       {classId && context?.status === 'loading' ? (
         <LoadingSkeleton variant="table" rows={5} />

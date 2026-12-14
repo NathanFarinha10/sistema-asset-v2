@@ -189,7 +189,7 @@ Hoje a esteira descobre depois, pela carteira, se a operação passou por ela. N
 1. **Ideia e tese.** Registrada contra o instrumento do cadastro, ou contra um instrumento novo em prospecção.
 2. **Análise.** O parecer da mesa e, quando a política exige, o do risco de crédito. A análise usa o motor de crédito e a ficha do emissor.
 3. **Pré-operação.** Enquadramento e risco sobre a carteira projetada. Bloqueio duro impede seguir; alerta exige justificativa.
-4. **Aprovação.** Por alçada, que é um percentual do PL configurado por fundo. Acima dela vai ao comitê, e a ata congela o impacto que o comitê viu.
+4. **Aprovação.** Quem solicita decide se ela vai ao comitê (não há alçada, desde 15/12/2026); indo, a ata congela o impacto que o comitê viu. O gestor pode ser chamado a dar parecer, um documento livre que só ele assina.
 5. **Ordem.** A boleta é enviada à corretora ou ao balcão. Para quem gere vários fundos, existe uma ordem-mãe e um **rateio** entre os fundos, com regra registrada (pro rata, por PL, por estratégia).
 6. **Execução e alocação.** Preço e quantidade executados entram no livro de transações: é aqui que a posição do IBOR muda.
 7. **Liquidação.** Confirmação com a contraparte e o custodiante (CETIP, B3, SELIC).

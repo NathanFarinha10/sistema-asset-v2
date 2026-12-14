@@ -17,15 +17,17 @@ export default async function Page() {
   if (!located) notFound();
   const { page } = located;
   const { role } = await getHubContext();
+  const canAsk = canDo(role, 'solicitar_parecer_gestor');
+  const canWrite = canDo(role, 'lancar_boleta');
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={page.label}
         question={page.question}
-        actions={canDo(role, 'lancar_boleta') ? <RegisterBoletaButton /> : null}
+        actions={canWrite ? <RegisterBoletaButton canRequestOpinion={canAsk} /> : null}
       />
       <Suspense fallback={<LoadingSkeleton variant="table" rows={6} />}>
-        <BoletaBoard canCancel={canDo(role, 'lancar_boleta')} />
+        <BoletaBoard canEdit={canWrite} canCancel={canWrite} canRequestOpinion={canAsk} />
       </Suspense>
     </div>
   );

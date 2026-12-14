@@ -14,6 +14,7 @@ import type {
 } from '../schemas/fundOverviewSchemas';
 import { fundOverviewService } from '../services/fundOverviewService';
 import { provisionAmount } from '../utils/dayPortfolio';
+import { POSITION_COST_VERSION } from '../utils/positionCost';
 import type { Insights } from '../utils/fundAnalysis';
 import type { ClassPosition } from '../utils/fundSummary';
 
@@ -439,26 +440,43 @@ export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }>
       },
       anterior: r.previous ? { id: r.previous.id, data: r.previous.date } : null,
       variacao_pl_pct: r.plVariation,
-      linhas: r.lines.map((l) => ({
-        ordem: l.order,
-        bloco: l.block,
-        classe_ativo: assetClassOf(l.instrumentId),
-        descricao: l.description,
-        codigo: l.code,
-        isin: l.isin,
-        emissor_cnpj: l.issuerCnpj,
-        indexador: l.indexer,
-        taxa: rateOf(l.fields),
-        vencimento: l.maturity,
-        quantidade: l.quantity,
-        pu: l.unitPrice,
-        valor: l.marketValue,
-        pct_pl: r.header.netAssets ? (l.marketValue / r.header.netAssets) * 100 : null,
-        pdd_pct: l.provisionPct,
-        pdd_valor: provisionAmount(l.marketValue, l.provisionPct),
-        operacao: l.operation,
-        instrumento_id: l.instrumentId,
-      })),
+      resultado_acumulado: {
+        versao: POSITION_COST_VERSION,
+        total: r.costSummary.total,
+        ativos_com_custo: r.costSummary.withCost,
+        ativos_aplicaveis: r.costSummary.applicable,
+        completo: r.costSummary.complete,
+      },
+      linhas: r.lines.map((l) => {
+        const cost = r.costs.get(l.order);
+        return {
+          ordem: l.order,
+          bloco: l.block,
+          classe_ativo: assetClassOf(l.instrumentId),
+          descricao: l.description,
+          codigo: l.code,
+          isin: l.isin,
+          emissor_cnpj: l.issuerCnpj,
+          indexador: l.indexer,
+          taxa: rateOf(l.fields),
+          vencimento: l.maturity,
+          quantidade: l.quantity,
+          pu: l.unitPrice,
+          valor: l.marketValue,
+          pct_pl: r.header.netAssets ? (l.marketValue / r.header.netAssets) * 100 : null,
+          pdd_pct: l.provisionPct,
+          pdd_valor: provisionAmount(l.marketValue, l.provisionPct),
+          custo_medio: cost?.averageCost ?? null,
+          custo_total: cost?.totalCost ?? null,
+          rentabilidade_acumulada_pct: cost?.accumulatedReturnPct ?? null,
+          resultado_acumulado: cost?.accumulatedResult ?? null,
+          custo_situacao: cost?.status ?? 'nao_se_aplica',
+          custo_base: cost?.basis ?? null,
+          custo_desde: cost?.since ?? null,
+          operacao: l.operation,
+          instrumento_id: l.instrumentId,
+        };
+      }),
       provisoes: r.provisions.map((p) => ({
         codigo: p.code,
         apelido: p.code === null ? null : (r.aliases.get(p.code) ?? null),

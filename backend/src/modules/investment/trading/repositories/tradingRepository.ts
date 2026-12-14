@@ -220,7 +220,7 @@ const toBase = (row: PositionWithLines): BasePosition => ({
 
 /**
  * A carteira mais recente da classe até o dia (a vigente, de qualquer fonte; no mesmo dia, a
- * conhecida por último). É a data-base da alçada e do pré-trade.
+ * conhecida por último). É a data-base do pré-trade.
  */
 export async function latestBasePosition(
   classId: string,
@@ -248,33 +248,6 @@ export async function fundBasePositions(fundId: string, upTo: string): Promise<B
     select: positionWithLines,
   });
   return latest.map(toBase);
-}
-
-/* ------------------------------------ alçada ------------------------------------ */
-
-export async function approvalLimitAt(fundId: string, date: string) {
-  return prisma.tradeApprovalLimit.findFirst({
-    where: { fundId, validFrom: { lte: day(date) } },
-    orderBy: [{ validFrom: 'desc' }, { recordedAt: 'desc' }],
-  });
-}
-
-export async function approvalLimits() {
-  return prisma.tradeApprovalLimit.findMany({
-    orderBy: [{ fundId: 'asc' }, { validFrom: 'desc' }, { recordedAt: 'desc' }],
-  });
-}
-
-export async function createApprovalLimit(data: {
-  fundId: string;
-  limitPct: number;
-  validFrom: string;
-  reason: string;
-  recordedBy: string | null;
-}) {
-  return prisma.tradeApprovalLimit.create({
-    data: { ...data, validFrom: day(data.validFrom) },
-  });
 }
 
 /* ------------------------------------ operações ------------------------------------ */
@@ -388,8 +361,6 @@ export interface NewOperation {
   basePositionId: string | null;
   baseDate: string | null;
   baseNetAssets: number | null;
-  approvalLimitPct: number;
-  approvalLimitId: string | null;
   pctOfNetAssets: number | null;
   requiresCommittee: boolean;
   requestedBy: string | null;
@@ -593,6 +564,7 @@ export async function listBoletas(filter: {
       kind: true,
       tradeDate: true,
       settlementDate: true,
+      _count: { select: { revisions: true } },
       description: true,
       quantity: true,
       unitPrice: true,

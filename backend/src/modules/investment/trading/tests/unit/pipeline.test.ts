@@ -8,8 +8,8 @@ import {
   operationSituation,
   pretradeResult,
   requiredStages,
-  requiresCommittee,
   segregationProblem,
+  shareOfNetAssets,
   stageProblem,
   stageTask,
   statusAfter,
@@ -52,17 +52,14 @@ describe('etapas exigidas', () => {
     ]);
   });
 
-  it('alçada: acima do % do PL vai ao comitê; no limite fica com o gestor; sem PL vai', () => {
-    expect(requiresCommittee(6_000_000, 100_000_000, 5)).toEqual({ required: true, pct: 6 });
-    expect(requiresCommittee(5_000_000, 100_000_000, 5).required).toBe(false);
-    expect(requiresCommittee(1, null, 5)).toEqual({ required: true, pct: null });
-    expect(requiresCommittee(1, 0, 5).required).toBe(true);
+  it('o peso no PL é só informação (sem alçada, 15/12/2026); sem PL não há percentual', () => {
+    expect(shareOfNetAssets(6_000_000, 100_000_000)).toBe(6);
+    expect(shareOfNetAssets(1, null)).toBeNull();
+    expect(shareOfNetAssets(1, 0)).toBeNull();
   });
 
-  it('a operação de teste do pacote: R$ 2,5 mi sobre R$ 50.172.516,98 é 4,98% e fica na alçada', () => {
-    const r = requiresCommittee(2_500_000, 50_172_516.98, 5);
-    expect(r.required).toBe(false);
-    expect(r.pct).toBeCloseTo(4.98, 2);
+  it('a operação de teste do pacote: R$ 2,5 mi sobre R$ 50.172.516,98 pesa 4,98% do PL', () => {
+    expect(shareOfNetAssets(2_500_000, 50_172_516.98)).toBeCloseTo(4.98, 2);
   });
 });
 

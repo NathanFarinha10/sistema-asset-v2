@@ -1,10 +1,12 @@
 import { asOfWhere, type AsOf } from '@shared/database/bitemporal';
 import { prisma } from '@shared/database/prisma';
+import type { PositionEventKind } from '@shared/domain/positionEvents';
 import type { QuotaEvent, QuotaEventKind } from '@shared/domain/quotaEvents';
 
 export { quotaSeries } from '@shared/database/classQuotaSeries';
 
 import type { ClassPosition } from '../utils/fundSummary';
+import type { CostHistory } from '../utils/linesCost';
 
 /**
  * O que a Operação mostra de cada fundo, lido das tabelas do cadastro, da ingestão (ABOR), só leitura e sem importar esses módulos. Tudo "vigente em `validAt`, como sabíamos em
@@ -386,6 +388,141 @@ export async function previousPosition(classId: string, before: string, knownAt:
   return row
     ? { id: row.id, date: iso(row.positionDate), netAssets: Number(row.netAssets.toString()) }
     : null;
+}
+
+/* ---------------------------- custo médio histórico da posição ---------------------------- */
+
+/** Lê um campo numérico do bloco do XML, que vem como texto (vírgula ou ponto decimal). */
+const numberField = (fields: unknown, key: string): number | null => {
+  const value = (fields as Record<string, unknown> | null)?.[key];
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(String(value).replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * O que o custo médio precisa do histórico da classe até o dia da carteira: as linhas da primeira
+ * carteira em que cada ativo aparece, e as movimentações e os eventos que o analista decidiu, como
+ * sabíamos em `knownAt`. A movimentação ou o evento anulado depois de `knownAt` ainda valia.
+ */
+export async function costHistory(params: {
+  classId: string;
+  upTo: string;
+  knownAt: Date;
+  instrumentIds: string[];
+  /** CNPJ dos fundos investidos cujas cotas não têm instrumento gravado nas carteiras antigas. */
+  quotaCnpjs: string[];
+}): Promise<CostHistory> {
+  const { classId, upTo, knownAt, instrumentIds, quotaCnpjs } = params;
+  if (instrumentIds.length === 0 && quotaCnpjs.length === 0) {
+    return { baselines: [], movements: [], events: [] };
+  }
+  const lineFilter = {
+    OR: [
+      ...(instrumentIds.length > 0 ? [{ instrumentId: { in: instrumentIds } }] : []),
+      ...(quotaCnpjs.length > 0
+        ? [{ instrumentId: null, block: 'cotas', issuerCnpj: { in: quotaCnpjs } }]
+        : []),
+    ],
+  };
+  const positionFilter = {
+    classId,
+    positionDate: { lte: day(upTo) },
+    ...knownAtFilter(knownAt),
+  };
+  const stillValid = { OR: [{ annulledAt: null }, { annulledAt: { gt: knownAt } }] };
+
+  const [firsts, movements, events] = await Promise.all([
+    // A primeira carteira de cada ativo (a oficial, se há duas no mesmo dia).
+    prisma.adminPositionLine.findMany({
+      where: { position: positionFilter, ...lineFilter },
+      orderBy: [{ position: { positionDate: 'asc' } }, { position: { source: 'desc' } }],
+      distinct: ['instrumentId', 'issuerCnpj'],
+      select: { positionId: true, instrumentId: true, issuerCnpj: true },
+    }),
+    prisma.fundMovement.findMany({
+      where: {
+        classId,
+        instrumentId: { in: instrumentIds },
+        movementDate: { lte: day(upTo) },
+        recordedAt: { lte: knownAt },
+        ...stillValid,
+      },
+      orderBy: [{ movementDate: 'asc' }, { recordedAt: 'asc' }],
+      select: {
+        instrumentId: true,
+        movementDate: true,
+        kind: true,
+        quantity: true,
+        unitPrice: true,
+      },
+    }),
+    prisma.positionEvent.findMany({
+      where: {
+        classId,
+        instrumentId: { in: instrumentIds },
+        eventDate: { lte: day(upTo) },
+        recordedAt: { lte: knownAt },
+        ...stillValid,
+      },
+      orderBy: [{ eventDate: 'asc' }, { recordedAt: 'asc' }],
+      select: {
+        instrumentId: true,
+        eventDate: true,
+        kind: true,
+        quantityBefore: true,
+        quantityAfter: true,
+      },
+    }),
+  ]);
+
+  const baselineLines =
+    firsts.length === 0
+      ? []
+      : await prisma.adminPositionLine.findMany({
+          where: {
+            positionId: { in: [...new Set(firsts.map((f) => f.positionId))] },
+            ...lineFilter,
+          },
+          select: {
+            positionId: true,
+            position: { select: { positionDate: true } },
+            instrumentId: true,
+            issuerCnpj: true,
+            quantity: true,
+            unitPrice: true,
+            fields: true,
+          },
+        });
+  // Só as linhas da primeira carteira de cada par ativo + CNPJ.
+  const firstOf = new Map(firsts.map((f) => [`${f.instrumentId}|${f.issuerCnpj}`, f.positionId]));
+
+  return {
+    baselines: baselineLines
+      .filter((l) => firstOf.get(`${l.instrumentId}|${l.issuerCnpj}`) === l.positionId)
+      .map((l) => ({
+        date: iso(l.position.positionDate),
+        instrumentId: l.instrumentId,
+        issuerCnpj: l.issuerCnpj,
+        quantity: decimalOrNull(l.quantity),
+        unitPrice: decimalOrNull(l.unitPrice),
+        purchasePrice: numberField(l.fields, 'pucompra'),
+      })),
+    movements: movements.map((m) => ({
+      instrumentId: m.instrumentId,
+      date: iso(m.movementDate),
+      kind: m.kind === 'venda' ? ('venda' as const) : ('compra' as const),
+      quantity: Number(m.quantity.toString()),
+      unitPrice: decimalOrNull(m.unitPrice),
+    })),
+    events: events.map((e) => ({
+      instrumentId: e.instrumentId,
+      date: iso(e.eventDate),
+      kind: e.kind as PositionEventKind,
+      quantityBefore: Number(e.quantityBefore.toString()),
+      quantityAfter: Number(e.quantityAfter.toString()),
+    })),
+  };
 }
 
 /* ------------------------------- identificação de provisão ------------------------------- */

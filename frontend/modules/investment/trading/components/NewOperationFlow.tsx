@@ -41,7 +41,7 @@ interface Draft {
   asset: Asset | null;
   assetLabel: string;
   segment: SegmentId;
-  /** Nulo = segue a sugestão da alçada; a pessoa pode marcar ou desmarcar. */
+  /** Quem solicita decide se a aprovação vai ao comitê (não há alçada); nulo = não vai. */
   committee: boolean | null;
   issuer: string;
   indexer: string;
@@ -72,8 +72,8 @@ const EMPTY: Draft = {
 
 /**
  * Abrir operação (Operação › Trading › Esteira): o fundo e a classe, o ativo, o sentido, o
- * valor e a tese. Antes de abrir, mostra o que vai ficar congelado: a data-base, o PL, a
- * alçada e se a aprovação vai ao comitê.
+ * valor e a tese. Quem solicita decide se a aprovação vai ao comitê. Antes de abrir, mostra o
+ * que vai ficar congelado: a data-base e o PL.
  */
 export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
@@ -98,7 +98,7 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
   };
 
   const p = preview?.status === 'ready' ? preview.data : null;
-  const committee = draft.committee ?? p?.exige_comite ?? false;
+  const committee = draft.committee ?? false;
 
   const form = {
     classe_id: draft.classId,
@@ -228,9 +228,8 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
           <span>
             Levar a aprovação ao comitê
             <span className="block text-caption text-ink-mute">
-              {p?.exige_comite === true
-                ? 'Acima da alçada do fundo: o comitê vem marcado, mas a decisão é de quem solicita.'
-                : 'Opcional, qualquer que seja o ativo ou o valor. Com o comitê, a aprovação exige o item da ata.'}
+              Decisão de quem solicita, qualquer que seja o ativo ou o valor. Com o comitê, a
+              aprovação exige o item da ata.
             </span>
           </span>
         </label>
@@ -313,7 +312,7 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
                         : ''}
                     </span>
                   ) : (
-                    'Sem carteira da classe: vai ao comitê e o pré-trade não roda'
+                    'Sem carteira da classe: o pré-trade não roda'
                   ),
                 ],
                 [
@@ -323,25 +322,12 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
                   </span>,
                 ],
                 [
-                  'Alçada',
-                  <span key="a" className="tnum">
-                    {formatNumber(p.limite_pct, 2)}% do PL{p.limite_padrao ? ' (padrão)' : ''}
-                  </span>,
-                ],
-                [
                   'Valor em % do PL',
                   <span key="pct" className="tnum">
                     {p.pct_pl === null ? '—' : `${formatNumber(p.pct_pl, 2)}%`}
                   </span>,
                 ],
-                [
-                  'Aprovação',
-                  p.exige_comite === null
-                    ? 'Informe o valor'
-                    : p.exige_comite
-                      ? 'Acima da alçada: sugere o comitê'
-                      : 'Dentro da alçada do gestor',
-                ],
+                ['Aprovação', committee ? 'Pelo comitê, com o item da ata' : 'Pelo gestor'],
               ]}
             />
           </PanelSection>

@@ -240,3 +240,18 @@ Gestor de portfólio decide e o comitê aprova.
   próprios. Aí ela volta como **responsabilidade e limite**, com ADR, e não como classificação.
 - Este adendo substitui o que os adendos de 24/11 e 26/11 dizem sobre a mesa ser dado, etiqueta e
   escopo. A divisão das filas em quatro áreas de equipe continua valendo.
+
+## Adendo de 15/12/2026: sem alçada, e o Parecer do gestor
+
+- **A alçada por fundo deixa de existir.** A decisão de levar a aprovação ao comitê passa a ser de
+  quem solicita a operação (`levar_ao_comite`, desmarcado por padrão); o peso da operação no PL é
+  só informação. A capacidade `definir_alcada` e as rotas `/approval-limits` saíram. A tabela
+  `trade_approval_limits` e as colunas antigas de `trade_operations` ficam como história (nada se
+  apaga); `approval_limit_pct` passou a aceitar nulo.
+- **Duas capacidades novas:** `solicitar_parecer_gestor` (Administrador, Operações, Trader,
+  Analista de investimentos, Diretor de gestão e Gestor de portfólio) e `assinar_parecer_gestor`
+  (só o Gestor de portfólio). O parecer do gestor é um documento livre, assinado só por ele,
+  pedido a partir de uma boleta, de uma operação ou avulso; assinado, não muda.
+- **A pauta da ata e o parecer são texto livre** (documento TipTap guardado como JSON; o backend
+  valida o envelope e o tamanho, e a tela nunca injeta HTML). A ata em PDF sai pela impressão do
+  navegador, sem biblioteca de PDF no servidor.

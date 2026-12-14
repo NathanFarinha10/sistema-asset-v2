@@ -107,7 +107,8 @@ registerApprovalExecutor(stageApprovalExecutor);
 export const app = express();
 
 app.use(corsMiddleware);
-app.use(express.json());
+// O texto livre (pauta da ata, parecer do gestor) leva imagens embutidas: o corpo pode passar de 100 kB.
+app.use(express.json({ limit: '20mb' }));
 app.use(cookieParser());
 app.use(
   '/docs',

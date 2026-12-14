@@ -18,6 +18,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         ordem: canDo(role, 'esteira_ordem'),
         conferencia: canDo(role, 'esteira_conferir'),
         cancelar: canDo(role, 'esteira_solicitar'),
+        pedirParecer: canDo(role, 'solicitar_parecer_gestor'),
       }}
     />
   );

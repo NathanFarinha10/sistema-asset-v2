@@ -17,13 +17,11 @@ import {
   getOperation,
   getPreview,
   listClasses,
-  listLimits,
   listOperations,
   postAnalysis,
   postApproval,
   postCancel,
   postCheck,
-  postLimit,
   postOrder,
   postPretrade,
 } from './controllers/tradingController';
@@ -34,7 +32,6 @@ import {
   checkBodySchema,
   closeMinuteBodySchema,
   idParamsSchema,
-  limitBodySchema,
   listMinutesQuerySchema,
   listOperationsQuerySchema,
   minutePatchBodySchema,
@@ -52,6 +49,20 @@ import {
   postScenario,
   putScenario,
 } from './controllers/simulatorController';
+import {
+  cancelOpinion,
+  createOpinion,
+  getOpinion,
+  listOpinions,
+  patchOpinion,
+  signOpinion,
+} from './controllers/opinionController';
+import {
+  cancelOpinionBodySchema,
+  listOpinionsQuerySchema,
+  newOpinionBodySchema,
+  opinionPatchBodySchema,
+} from './schemas/opinionSchemas';
 import { boardQuerySchema } from './schemas/boletaBoardSchemas';
 import {
   contextQuerySchema,
@@ -64,7 +75,7 @@ import {
 
 /**
  * Operação › Trading (pacote esteira-e-comite, ADR 0012 fase 3): a esteira de operações, a
- * alçada de cada fundo, a ata do comitê e o Simulador. Cada etapa pede a sua capacidade; a
+ * ata do comitê, os pareceres do gestor e o Simulador (Pré Trading). Cada etapa pede a sua capacidade; a
  * segregação de funções é conferida no serviço. Simular é leitura; salvar e arquivar cenário
  * pedem `simular_operacao`.
  */
@@ -187,13 +198,45 @@ tradingRouter.post(
   postCancel,
 );
 
-tradingRouter.get('/approval-limits', authenticate, listLimits);
-tradingRouter.post(
-  '/approval-limits',
+tradingRouter.get(
+  '/manager-opinions',
   authenticate,
-  requireCapability('definir_alcada'),
-  validateRequest({ body: limitBodySchema }),
-  postLimit,
+  validateRequest({ query: listOpinionsQuerySchema }),
+  listOpinions,
+);
+tradingRouter.post(
+  '/manager-opinions',
+  authenticate,
+  requireCapability('solicitar_parecer_gestor'),
+  validateRequest({ body: newOpinionBodySchema }),
+  createOpinion,
+);
+tradingRouter.get(
+  '/manager-opinions/:id',
+  authenticate,
+  validateRequest({ params: idParamsSchema }),
+  getOpinion,
+);
+tradingRouter.patch(
+  '/manager-opinions/:id',
+  authenticate,
+  requireCapability('assinar_parecer_gestor'),
+  validateRequest({ params: idParamsSchema, body: opinionPatchBodySchema }),
+  patchOpinion,
+);
+tradingRouter.post(
+  '/manager-opinions/:id/sign',
+  authenticate,
+  requireCapability('assinar_parecer_gestor'),
+  validateRequest({ params: idParamsSchema }),
+  signOpinion,
+);
+tradingRouter.post(
+  '/manager-opinions/:id/cancel',
+  authenticate,
+  requireCapability('solicitar_parecer_gestor'),
+  validateRequest({ params: idParamsSchema, body: cancelOpinionBodySchema }),
+  cancelOpinion,
 );
 
 tradingRouter.get(

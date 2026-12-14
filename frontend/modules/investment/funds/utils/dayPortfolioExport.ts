@@ -46,6 +46,19 @@ export function dayPortfolioSheets(
       { title: 'Vencimento', value: (l) => l.vencimento, kind: 'data' },
       { title: 'PDD (%)', value: (l) => l.pdd_pct, kind: 'percentual' },
       { title: 'PDD (R$)', value: (l) => l.pdd_valor, kind: 'moeda', width: 18 },
+      { title: 'Custo médio', value: (l) => l.custo_medio, kind: 'quantidade', width: 18 },
+      {
+        title: 'Rentabilidade acumulada (%)',
+        value: (l) => l.rentabilidade_acumulada_pct,
+        kind: 'percentual',
+        width: 22,
+      },
+      {
+        title: 'Resultado acumulado (R$)',
+        value: (l) => l.resultado_acumulado,
+        kind: 'moeda',
+        width: 22,
+      },
     ],
   };
   const provisions: XlsxSheet<Provision> = {

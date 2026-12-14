@@ -2,13 +2,11 @@ import { z } from 'zod';
 
 /** Respostas de `/investment/trading`, validadas na borda. */
 
-const alcadaSchema = z.object({
+/** A base congelada na solicitação: a carteira, o PL e o peso da operação no PL (só informação). */
+const baseSchema = z.object({
   data_base: z.string().nullable(),
   pl: z.number().nullable(),
-  limite_pct: z.number(),
-  limite_padrao: z.boolean(),
   pct_pl: z.number().nullable(),
-  exige_comite: z.boolean(),
 });
 
 const stageSchema = z.object({
@@ -48,7 +46,8 @@ const summaryShape = {
   valor: z.number(),
   situacao: z.enum(['em_andamento', 'concluida', 'reprovada', 'cancelada']),
   situacao_nome: z.string(),
-  alcada: alcadaSchema,
+  base: baseSchema,
+  exige_comite: z.boolean(),
   solicitada_em: z.string(),
   encerrada_em: z.string().nullable(),
   etapa_atual: z.string().nullable(),
@@ -186,10 +185,7 @@ export const previewSchema = z.object({
     idade_da_carteira_dias: z.number().nullable(),
     fonte: z.string().nullable(),
     pl: z.number().nullable(),
-    limite_pct: z.number(),
-    limite_padrao: z.boolean(),
     pct_pl: z.number().nullable(),
-    exige_comite: z.boolean().nullable(),
   }),
 });
 export type Preview = z.infer<typeof previewSchema>['previa'];
@@ -335,23 +331,6 @@ export const votersSchema = z.object({
 });
 export type Voter = z.infer<typeof votersSchema>['participantes'][number];
 
-export const limitsSchema = z.object({
-  padrao_pct: z.number(),
-  alcadas: z.array(
-    z.object({
-      id: z.string(),
-      fundo_id: z.string(),
-      fundo_nome: z.string(),
-      limite_pct: z.number(),
-      inicio: z.string().nullable(),
-      motivo: z.string(),
-      registrado_por: z.string().nullable(),
-      registrado_em: z.string(),
-    })
-  ),
-});
-export type ApprovalLimit = z.infer<typeof limitsSchema>['alcadas'][number];
-
 export interface MinutePatch {
   titulo?: string;
   data_reuniao?: string;
@@ -386,6 +365,7 @@ const boletaSchema = z.object({
   liquidacao_nome: z.string(),
   fundo_id: z.string(),
   fundo_nome: z.string(),
+  classe_id: z.string(),
   classe_nome: z.string().nullable(),
   instrumento_id: z.string().nullable(),
   instrumento_nome: z.string().nullable(),
@@ -402,6 +382,11 @@ const boletaSchema = z.object({
   documento: z.object({ tipo_nome: z.string(), numero: z.string().nullable() }).nullable(),
   vinculo: z.enum(['ligada', 'sem_operacao', 'cancelada']),
   vinculo_nome: z.string(),
+  situacao: z.enum(['registrada', 'cumprida', 'cancelada']),
+  /** Só a boleta registrada se corrige. */
+  editavel: z.boolean(),
+  /** Quantas correções a boleta já teve. */
+  revisoes: z.number(),
   operacao: z
     .object({
       id: z.string(),
@@ -426,3 +411,51 @@ export const boletaBoardSchema = z.object({
 });
 export type BoletaBoard = z.infer<typeof boletaBoardSchema>;
 export type BoardBoleta = BoletaBoard['boletas'][number];
+
+/* ------------------------------------ pareceres do gestor ------------------------------------ */
+
+const opinionShape = {
+  id: z.string(),
+  fundo_id: z.string(),
+  fundo_nome: z.string(),
+  titulo: z.string(),
+  situacao: z.enum(['solicitado', 'assinado', 'cancelado']),
+  situacao_nome: z.string(),
+  pedido: z.string().nullable(),
+  tem_texto: z.boolean(),
+  boleta: z
+    .object({
+      id: z.string(),
+      descricao: z.string(),
+      tipo: z.string(),
+      data_operacao: z.string().nullable(),
+    })
+    .nullable(),
+  operacao: z.object({ id: z.string(), ativo: z.string(), lado_nome: z.string() }).nullable(),
+  solicitado_por: z.string().nullable(),
+  solicitado_em: z.string(),
+  atualizado_em: z.string().nullable(),
+  assinado_por: z.string().nullable(),
+  assinado_em: z.string().nullable(),
+  cancelado_por: z.string().nullable(),
+  cancelado_em: z.string().nullable(),
+  motivo_cancelamento: z.string().nullable(),
+};
+
+export const opinionListSchema = z.object({ pareceres: z.array(z.object(opinionShape)) });
+export type OpinionSummary = z.infer<typeof opinionListSchema>['pareceres'][number];
+
+export const opinionDetailSchema = z.object({
+  parecer: z.object({ ...opinionShape, conteudo: z.string().nullable() }),
+});
+export type OpinionDetail = z.infer<typeof opinionDetailSchema>['parecer'];
+
+export const opinionIdSchema = z.object({ parecer: z.object({ id: z.string() }) });
+
+export interface NewOpinionForm {
+  fundo_id: string | null;
+  boleta_id: string | null;
+  operacao_id: string | null;
+  titulo: string | null;
+  observacao: string | null;
+}

@@ -10,8 +10,11 @@ import { FactList } from '@/shared/components/ui/FactList';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { Pill } from '@/shared/components/ui/Pill';
+import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
+import { RichTextView } from '@/shared/components/ui/RichTextView';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { isRichTextEmpty } from '@/shared/lib/richText';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate } from '@/shared/utils/format';
 
@@ -73,7 +76,7 @@ function DraftEditor({
   const voters = useRemote('participantes', loadVoters);
   const [title, setTitle] = useState(minute.titulo);
   const [date, setDate] = useState(minute.data_reuniao ?? '');
-  const [agenda, setAgenda] = useState(minute.pauta ?? '');
+  const [agenda, setAgenda] = useState<string | null>(minute.pauta);
   const [conditions, setConditions] = useState(minute.condicoes ?? '');
   const [notes, setNotes] = useState(minute.notas ?? '');
   const [esg, setEsg] = useState<EsgReview[]>(minute.esg);
@@ -105,7 +108,7 @@ function DraftEditor({
   const patch = () => ({
     titulo: title.trim(),
     data_reuniao: date,
-    pauta: agenda.trim() || null,
+    pauta: agenda,
     condicoes: conditions.trim() || null,
     notas: notes.trim() || null,
     esg: esg.map((r) => ({ pillar: r.pillar, analisado: r.analisado, evidencia: r.evidencia })),
@@ -158,9 +161,9 @@ function DraftEditor({
             <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
         </div>
-        <Field label="Pauta" className="mt-3">
-          <TextArea rows={3} value={agenda} onChange={(e) => setAgenda(e.target.value)} />
-        </Field>
+        <div className="mt-3">
+          <RichTextEditor label="Pauta" value={agenda} onChange={setAgenda} />
+        </div>
       </Card>
 
       <Card
@@ -459,6 +462,11 @@ function DraftEditor({
 function ClosedView({ minute }: { minute: MinuteDetail }) {
   return (
     <div className="flex flex-col gap-6">
+      {isRichTextEmpty(minute.pauta) ? null : (
+        <Card title="Pauta">
+          <RichTextView value={minute.pauta} />
+        </Card>
+      )}
       <Card title="Operações nomeadas">
         <ul className="flex flex-col gap-2 text-body-md">
           {minute.itens.map((i) => (
@@ -525,7 +533,100 @@ function ClosedView({ minute }: { minute: MinuteDetail }) {
   );
 }
 
-/** Operação › Trading › Comitê › Ata. */
+/**
+ * A ata para o papel: só aparece na impressão (Gerar PDF abre a caixa de impressão do navegador,
+ * onde "Salvar como PDF" gera o arquivo). Sem moldura da tela; o texto da pauta é o mesmo
+ * documento livre da tela.
+ */
+function MinuteDocument({ minute }: { minute: MinuteDetail }) {
+  return (
+    <article aria-label="Ata para impressão" className="hidden flex-col gap-5 text-ink print:flex">
+      <header className="border-b border-hairline pb-3">
+        <p className="text-caption text-ink-mute">Ata do comitê de investimentos</p>
+        <h1 className="text-display-md text-ink-heading">
+          {minute.titulo}
+          {minute.versao > 1 ? ` (v${minute.versao})` : ''}
+        </h1>
+        <p className="text-body-md text-ink-secondary">
+          {minute.fundo_nome} · reunião de{' '}
+          <span className="tnum">{formatDate(minute.data_reuniao)}</span>
+        </p>
+        <p className="text-body-md text-ink">
+          Decisão: {minute.decisao_nome ?? minute.situacao_nome}
+        </p>
+      </header>
+      {isRichTextEmpty(minute.pauta) ? null : (
+        <section>
+          <h2 className="text-heading-md text-ink-heading">Pauta</h2>
+          <RichTextView value={minute.pauta} />
+        </section>
+      )}
+      <section>
+        <h2 className="text-heading-md text-ink-heading">Operações nomeadas</h2>
+        {minute.itens.length === 0 ? (
+          <p className="text-body-md">Nenhuma.</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-body-md">
+            {minute.itens.map((i) => (
+              <li key={i.id}>
+                {i.lado_nome} {i.instrumento_nome ?? i.ativo}, até{' '}
+                <span className="tnum">{formatCurrency(i.valor_maximo)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h2 className="text-heading-md text-ink-heading">Participantes e votos</h2>
+        {minute.votos.length === 0 ? (
+          <p className="text-body-md">Sem participantes registrados.</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-body-md">
+            {minute.votos.map((v) => (
+              <li key={v.usuario_id}>
+                {v.nome} ({v.papel}): {v.voto_nome}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h2 className="text-heading-md text-ink-heading">
+          ESG: {minute.esg_resumo} pilares analisados
+        </h2>
+        <ul className="flex flex-col gap-1 text-body-md">
+          {minute.esg.map((r) => (
+            <li key={r.pillar}>
+              {r.label ?? r.pillar}: {r.analisado ? 'analisado' : 'não analisado'}
+              {r.evidencia ? `, ${r.evidencia}` : ''}
+            </li>
+          ))}
+        </ul>
+      </section>
+      {minute.condicoes || minute.notas ? (
+        <section className="flex flex-col gap-1 text-body-md">
+          {minute.condicoes ? <p>Condições: {minute.condicoes}</p> : null}
+          {minute.notas ? <p>Notas: {minute.notas}</p> : null}
+        </section>
+      ) : null}
+      {minute.impacto ? (
+        <section>
+          <h2 className="text-heading-md text-ink-heading">Impacto congelado</h2>
+          <ImpactTable impact={minute.impacto} />
+        </section>
+      ) : null}
+      <footer className="border-t border-hairline pt-3 text-body-md text-ink-secondary">
+        Fechada por {minute.fechada_por ?? (minute.sistema_anterior ? 'sistema anterior' : '—')}
+        {minute.fechada_em ? (
+          <span className="tnum"> em {formatDate(minute.fechada_em.slice(0, 10))}</span>
+        ) : null}
+        .
+      </footer>
+    </article>
+  );
+}
+
+/** Operação › Trading › Comitê e Pareceres › Ata. */
 export function MinutePage({ id, canManage }: { id: string; canManage: boolean }) {
   const router = useRouter();
   const [version, setVersion] = useState(0);
@@ -549,74 +650,83 @@ export function MinutePage({ id, canManage }: { id: string; canManage: boolean }
     }
   };
 
+  const canPrint = minute.situacao !== 'rascunho';
+
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={`${minute.titulo}${minute.versao > 1 ? ` (v${minute.versao})` : ''}`}
-        question={`${minute.fundo_nome} · reunião de ${formatDate(minute.data_reuniao)}`}
-        badges={
-          <span className="flex gap-1">
-            <Pill>{minute.decisao_nome ?? minute.situacao_nome}</Pill>
-            {minute.situacao === 'substituida' ? <Pill>Substituída</Pill> : null}
-            {minute.sistema_anterior ? <Pill tone="gold">Sistema anterior</Pill> : null}
-          </span>
-        }
-        actions={
-          canCorrect ? (
-            <Button variant="primary" onClick={() => void correct()}>
-              Abrir correção
-            </Button>
-          ) : null
-        }
-      />
-      {error ? (
-        <p role="alert" className="text-body-md text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {minute.sistema_anterior ? (
-        <p className="text-body-md text-ink-secondary">
-          Ata do sistema anterior, trazida como histórico: sem quórum registrado e sem impacto
-          congelado. Não aprova operação nova.
-        </p>
-      ) : null}
-      {minute.corrige ? (
-        <p className="text-body-md text-ink-secondary">
-          Corrige a{' '}
-          <Link
-            className="text-primary underline"
-            href={`/operacao/trading/comite/${minute.corrige.id}`}
-          >
-            versão {minute.corrige.versao}
-          </Link>
-          .
-        </p>
-      ) : null}
-      {minute.corrigida_por ? (
-        <p className="text-body-md text-ink-secondary">
-          Corrigida pela{' '}
-          <Link
-            className="text-primary underline"
-            href={`/operacao/trading/comite/${minute.corrigida_por.id}`}
-          >
-            versão {minute.corrigida_por.versao}
-          </Link>
-          .
-        </p>
-      ) : null}
-      {minute.pauta && !draft ? (
-        <p className="text-body-md text-ink-secondary">{minute.pauta}</p>
-      ) : null}
-      {draft && canManage ? (
-        <DraftEditor
-          key={version}
-          minute={minute}
-          intro={intro}
-          onChanged={() => setVersion((v) => v + 1)}
+    <>
+      <div className="flex flex-col gap-6 print:hidden">
+        <PageHeader
+          title={`${minute.titulo}${minute.versao > 1 ? ` (v${minute.versao})` : ''}`}
+          question={`${minute.fundo_nome} · reunião de ${formatDate(minute.data_reuniao)}`}
+          badges={
+            <span className="flex gap-1">
+              <Pill>{minute.decisao_nome ?? minute.situacao_nome}</Pill>
+              {minute.situacao === 'substituida' ? <Pill>Substituída</Pill> : null}
+              {minute.sistema_anterior ? <Pill tone="gold">Sistema anterior</Pill> : null}
+            </span>
+          }
+          actions={
+            <>
+              {canPrint ? (
+                <Button variant="secondary" onClick={() => window.print()}>
+                  Gerar PDF
+                </Button>
+              ) : null}
+              {canCorrect ? (
+                <Button variant="primary" onClick={() => void correct()}>
+                  Abrir correção
+                </Button>
+              ) : null}
+            </>
+          }
         />
-      ) : (
-        <ClosedView minute={minute} />
-      )}
-    </div>
+        {error ? (
+          <p role="alert" className="text-body-md text-destructive">
+            {error}
+          </p>
+        ) : null}
+        {minute.sistema_anterior ? (
+          <p className="text-body-md text-ink-secondary">
+            Ata do sistema anterior, trazida como histórico: sem quórum registrado e sem impacto
+            congelado. Não aprova operação nova.
+          </p>
+        ) : null}
+        {minute.corrige ? (
+          <p className="text-body-md text-ink-secondary">
+            Corrige a{' '}
+            <Link
+              className="text-primary underline"
+              href={`/operacao/trading/comite/${minute.corrige.id}`}
+            >
+              versão {minute.corrige.versao}
+            </Link>
+            .
+          </p>
+        ) : null}
+        {minute.corrigida_por ? (
+          <p className="text-body-md text-ink-secondary">
+            Corrigida pela{' '}
+            <Link
+              className="text-primary underline"
+              href={`/operacao/trading/comite/${minute.corrigida_por.id}`}
+            >
+              versão {minute.corrigida_por.versao}
+            </Link>
+            .
+          </p>
+        ) : null}
+        {draft && canManage ? (
+          <DraftEditor
+            key={version}
+            minute={minute}
+            intro={intro}
+            onChanged={() => setVersion((v) => v + 1)}
+          />
+        ) : (
+          <ClosedView minute={minute} />
+        )}
+      </div>
+      {canPrint ? <MinuteDocument minute={minute} /> : null}
+    </>
   );
 }

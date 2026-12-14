@@ -13,7 +13,12 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import { boletaFormSchema, type InstrumentOption } from '../schemas/movements.schemas';
-import { listClassOptions, postBoleta, searchInstruments } from '../services/movements.service';
+import {
+  listClassOptions,
+  postBoleta,
+  requestOpinionForBoleta,
+  searchInstruments,
+} from '../services/movements.service';
 import { addWeekdays, BOLETA_KINDS, DOCUMENT_KINDS, parseDecimalInput } from '../utils/boletaInput';
 
 const STEPS = ['Operação', 'Documento', 'Conferir'];
@@ -34,6 +39,8 @@ interface Draft {
   documentKind: DocumentKind;
   documentNumber: string;
   note: string;
+  askOpinion: boolean;
+  opinionNote: string;
 }
 
 const emptyDraft = (today: string): Draft => ({
@@ -48,6 +55,8 @@ const emptyDraft = (today: string): Draft => ({
   documentKind: 'nota_de_corretagem',
   documentNumber: '',
   note: '',
+  askOpinion: false,
+  opinionNote: '',
 });
 
 const message = (error: unknown) =>
@@ -72,13 +81,24 @@ const todayInSaoPaulo = () =>
  * onde ela veio. A boleta não move carteira nem caixa: fica registrada até a carteira do XML
  * mostrar a operação, e então o analista a confirma ao subir a carteira.
  */
-export function BoletaFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function BoletaFlow({
+  open,
+  onClose,
+  canRequestOpinion = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Pedir o parecer do gestor junto com o registro (`solicitar_parecer_gestor`). */
+  canRequestOpinion?: boolean;
+}) {
   const today = todayInSaoPaulo();
   const classes = useRemote(open ? 'classes' : null, loadClasses);
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(today));
   const [state, setState] = useState<
-    { status: 'editing'; error: string | null } | { status: 'sending' } | { status: 'done' }
+    | { status: 'editing'; error: string | null }
+    | { status: 'sending' }
+    | { status: 'done'; opinionError: string | null; opinionAsked: boolean }
   >({ status: 'editing', error: null });
 
   if (!open) return null;
@@ -121,9 +141,23 @@ export function BoletaFlow({ open, onClose }: { open: boolean; onClose: () => vo
     if (!parsed.success) return;
     setState({ status: 'sending' });
     try {
-      await postBoleta(parsed.data);
+      const boletaId = await postBoleta(parsed.data);
       boletaSignal.notify();
-      setState({ status: 'done' });
+      // A boleta já está registrada: se o pedido do parecer falhar, a pessoa vê o aviso e a boleta
+      // segue valendo (o pedido se refaz pelo quadro de Boletas).
+      let opinionError: string | null = null;
+      if (canRequestOpinion && draft.askOpinion) {
+        try {
+          await requestOpinionForBoleta(boletaId, draft.opinionNote.trim() || null);
+        } catch (error) {
+          opinionError = message(error);
+        }
+      }
+      setState({
+        status: 'done',
+        opinionError,
+        opinionAsked: canRequestOpinion && draft.askOpinion,
+      });
     } catch (error) {
       setState({ status: 'editing', error: message(error) });
     }
@@ -137,8 +171,19 @@ export function BoletaFlow({ open, onClose }: { open: boolean; onClose: () => vo
       <p role="status" className="text-body-md text-ink">
         Boleta registrada, valor líquido {formatCurrency(net)}. Ela fica aguardando: ao subir a
         carteira do dia em que a operação aparecer, a Nova Carteira a oferece para conferir.
+        {state.opinionAsked && !state.opinionError ? ' O parecer do gestor foi pedido.' : ''}
       </p>
     );
+    if (state.opinionError) {
+      body = (
+        <div className="flex flex-col gap-3">
+          {body}
+          <p role="alert" className="text-body-md text-destructive">
+            {state.opinionError}
+          </p>
+        </div>
+      );
+    }
     footer = (
       <>
         <Button variant="ghost" onClick={reset}>
@@ -277,6 +322,35 @@ export function BoletaFlow({ open, onClose }: { open: boolean; onClose: () => vo
             onChange={(event) => set({ note: event.target.value })}
           />
         </Field>
+        {canRequestOpinion ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-hairline p-3">
+            <label className="flex items-start gap-2 text-body-md text-ink">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={draft.askOpinion}
+                onChange={(event) => set({ askOpinion: event.target.checked })}
+              />
+              <span>
+                Solicitar parecer do gestor
+                <span className="block text-caption text-ink-mute">
+                  O gestor escreve e assina o parecer sobre esta boleta; ele fica em Comitê e
+                  Pareceres.
+                </span>
+              </span>
+            </label>
+            {draft.askOpinion ? (
+              <Field label="O que o gestor deve avaliar">
+                <TextArea
+                  rows={3}
+                  maxLength={1000}
+                  value={draft.opinionNote}
+                  onChange={(event) => set({ opinionNote: event.target.value })}
+                />
+              </Field>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     );
     footer = (
@@ -398,7 +472,11 @@ export function BoletaFlow({ open, onClose }: { open: boolean; onClose: () => vo
 }
 
 /** A ação primária da página de Boletas: abre o fluxo "Registrar boleta". */
-export function RegisterBoletaButton() {
+export function RegisterBoletaButton({
+  canRequestOpinion = false,
+}: {
+  canRequestOpinion?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -409,7 +487,11 @@ export function RegisterBoletaButton() {
       >
         Registrar boleta
       </Button>
-      <BoletaFlow open={open} onClose={() => setOpen(false)} />
+      <BoletaFlow
+        open={open}
+        onClose={() => setOpen(false)}
+        canRequestOpinion={canRequestOpinion}
+      />
     </>
   );
 }

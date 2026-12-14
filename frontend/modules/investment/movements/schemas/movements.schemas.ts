@@ -38,6 +38,21 @@ export const movementsResponseSchema = z.object({
 });
 export type FundMovement = z.infer<typeof movementSchema>;
 
+/** As correções de uma boleta registrada: o antes e o depois dos campos que mudaram. */
+export const boletaRevisionsSchema = z.object({
+  revisoes: z.array(
+    z.object({
+      id: z.string(),
+      motivo: z.string(),
+      corrigida_por: z.string().nullable(),
+      corrigida_em: z.string(),
+      antes: z.record(z.string(), z.unknown()),
+      depois: z.record(z.string(), z.unknown()),
+    })
+  ),
+});
+export type BoletaRevision = z.infer<typeof boletaRevisionsSchema>['revisoes'][number];
+
 /** As classes em que se pode registrar boleta (`/investment/trading/classes`). */
 export const classOptionsSchema = z.object({
   classes: z.array(

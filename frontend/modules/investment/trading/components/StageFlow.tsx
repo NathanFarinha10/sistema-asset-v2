@@ -64,7 +64,7 @@ export interface StageFlowProps {
 
 /**
  * O registro de uma etapa da esteira (ou o cancelamento). O servidor confere a ordem, a
- * segregação de funções, a alçada e as boletas; a tela mostra a mensagem dele.
+ * segregação de funções, o comitê e as boletas; a tela mostra a mensagem dele.
  */
 export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlowProps) {
   const [result, setResult] = useState('positivo');
@@ -122,7 +122,7 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
   const blocked =
     (needsNote && note.trim().length < (mode === 'cancelar' ? 5 : 1)) ||
     (mode === 'conferencia' && result !== 'negativo' && entries.length === 0) ||
-    (mode === 'aprovacao' && result !== 'negativo' && operation.alcada.exige_comite && !itemId);
+    (mode === 'aprovacao' && result !== 'negativo' && operation.exige_comite && !itemId);
 
   const submit = async () => {
     setState({ sending: true, error: null });
@@ -171,8 +171,8 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
         {mode === 'pretrade' ? (
           <p className="text-body-md text-ink-secondary">
             A simulação roda no servidor sobre a carteira de{' '}
-            <span className="tnum">{formatDate(operation.alcada.data_base)}</span>, a mesma da
-            alçada, e o impacto fica congelado na etapa. Bloqueante desenquadra; alerta vira
+            <span className="tnum">{formatDate(operation.base.data_base)}</span>, a mesma da
+            solicitação, e o impacto fica congelado na etapa. Bloqueante desenquadra; alerta vira
             ressalva.
           </p>
         ) : null}
@@ -193,7 +193,7 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
           <Field
             label="Item da ata do comitê"
             hint={
-              operation.alcada.exige_comite
+              operation.exige_comite
                 ? 'Solicitada com o comitê: a aprovação precisa do item da ata que nomeia esta operação.'
                 : 'Solicitada sem o comitê. Quem solicitou não aprova; um item da ata é opcional.'
             }

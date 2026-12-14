@@ -6,16 +6,19 @@ import {
   classOptionsSchema,
   idResponseSchema,
   instrumentSearchSchema,
-  limitsSchema,
   minuteDetailSchema,
   minuteIdSchema,
   minuteListSchema,
   operationDetailSchema,
   operationListSchema,
+  opinionDetailSchema,
+  opinionIdSchema,
+  opinionListSchema,
   previewSchema,
   votersSchema,
   type MinutePatch,
   type NewOperationForm,
+  type NewOpinionForm,
 } from '../schemas/trading.schemas';
 
 const BASE = '/investment/trading';
@@ -52,7 +55,7 @@ export async function getPreview(classId: string, amount: number | null) {
   const query = new URLSearchParams({ classe_id: classId });
   if (amount && amount > 0) query.set('valor', String(amount));
   const body = await apiFetch<unknown>(`${BASE}/preview?${query.toString()}`, {
-    fallbackError: 'Não foi possível calcular a alçada.',
+    fallbackError: 'Não foi possível ler a carteira-base.',
   });
   return previewSchema.parse(body).previa;
 }
@@ -88,8 +91,9 @@ export async function searchAssets(term: string): Promise<(PickerOption & { cate
 
 /* ------------------------------------ comitê ------------------------------------ */
 
-export async function listMinutes() {
-  const body = await apiFetch<unknown>(`${BASE}/committee/minutes`, {
+export async function listMinutes(fundId?: string) {
+  const query = fundId ? `?fundo_id=${encodeURIComponent(fundId)}` : '';
+  const body = await apiFetch<unknown>(`${BASE}/committee/minutes${query}`, {
     fallbackError: 'Não foi possível carregar as atas.',
   });
   return minuteListSchema.parse(body).atas;
@@ -140,20 +144,54 @@ export async function correctMinute(id: string): Promise<string> {
   return minuteIdSchema.parse(body).ata.id;
 }
 
-export async function listLimits() {
-  const body = await apiFetch<unknown>(`${BASE}/approval-limits`, {
-    fallbackError: 'Não foi possível carregar as alçadas.',
+/* ------------------------------------ pareceres do gestor ------------------------------------ */
+
+export async function listOpinions(filter: {
+  fundId?: string;
+  boletaId?: string;
+  operationId?: string;
+}) {
+  const query = new URLSearchParams();
+  if (filter.fundId) query.set('fundo_id', filter.fundId);
+  if (filter.boletaId) query.set('boleta_id', filter.boletaId);
+  if (filter.operationId) query.set('operacao_id', filter.operationId);
+  const text = query.toString();
+  const body = await apiFetch<unknown>(`${BASE}/manager-opinions${text ? `?${text}` : ''}`, {
+    fallbackError: 'Não foi possível carregar os pareceres.',
   });
-  return limitsSchema.parse(body);
+  return opinionListSchema.parse(body).pareceres;
 }
 
-export async function setLimit(form: {
-  fundo_id: string;
-  limite_pct: number;
-  inicio: string;
-  motivo: string;
-}) {
-  await post('/approval-limits', form, 'Não foi possível gravar a alçada.');
+export async function getOpinion(id: string) {
+  const body = await apiFetch<unknown>(`${BASE}/manager-opinions/${id}`, {
+    fallbackError: 'Não foi possível carregar o parecer.',
+  });
+  return opinionDetailSchema.parse(body).parecer;
+}
+
+/** Pede (ou abre) um parecer do gestor; a boleta ou a operação de origem dá o fundo. */
+export async function requestOpinion(form: NewOpinionForm): Promise<string> {
+  const body = await post('/manager-opinions', form, 'Não foi possível pedir o parecer.');
+  return opinionIdSchema.parse(body).parecer.id;
+}
+
+export async function saveOpinion(
+  id: string,
+  patch: { titulo?: string; conteudo?: string | null }
+) {
+  await apiFetch<unknown>(`${BASE}/manager-opinions/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+    fallbackError: 'Não foi possível salvar o parecer.',
+  });
+}
+
+export async function signOpinion(id: string) {
+  await post(`/manager-opinions/${id}/sign`, {}, 'Não foi possível assinar o parecer.');
+}
+
+export async function cancelOpinion(id: string, motivo: string) {
+  await post(`/manager-opinions/${id}/cancel`, { motivo }, 'Não foi possível cancelar o pedido.');
 }
 
 export async function listBoletas(query: string) {

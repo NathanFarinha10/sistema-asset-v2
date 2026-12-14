@@ -206,9 +206,9 @@ describe('faixa da seção', () => {
     const views = (path: string) => pageViews(findPageByPath(path)!.page).map((p) => p.label);
     expect(views('/operacao/trading/boletas')).toEqual([
       'Esteira',
-      'Simulador',
+      'Pré Trading',
       'Boletas',
-      'Comitê',
+      'Comitê e Pareceres',
     ]);
     // A subaba Ideias saiu (12/12/2026).
     expect(findPageByPath('/operacao/trading/ideias')).toBeNull();
@@ -252,7 +252,7 @@ describe('faixa da seção', () => {
   it('a visão acende a mãe na faixa e mostra a troca de visão', () => {
     const simulador = findPageByPath('/operacao/trading/simulador')!.page;
     expect(bandPageId(simulador)).toBe('esteira');
-    expect(pageViews(simulador).map((page) => page.label)).toContain('Simulador');
+    expect(pageViews(simulador).map((page) => page.label)).toContain('Pré Trading');
     expect(pageViews(findPageByPath('/operacao/trading/esteira')!.page).map((p) => p.id)).toEqual([
       'esteira',
       'simulador',

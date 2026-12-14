@@ -42,6 +42,75 @@ export function findBoleta(id: string) {
   return prisma.boleta.findUnique({ where: { id }, select: { id: true, status: true } });
 }
 
+/** A boleta inteira, com a operação da esteira que a usa, para a correção. */
+export function findBoletaForEdit(id: string) {
+  return prisma.boleta.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      fundId: true,
+      classId: true,
+      kind: true,
+      tradeDate: true,
+      settlementDate: true,
+      instrumentId: true,
+      quantity: true,
+      unitPrice: true,
+      costs: true,
+      description: true,
+      counterparty: true,
+      sourceRef: true,
+      status: true,
+      booking: { select: { operationId: true } },
+    },
+  });
+}
+
+/**
+ * Grava a correção e a revisão (antes e depois) numa transação, só enquanto a boleta continua
+ * registrada. Devolve `false` se ela mudou de situação no meio do caminho.
+ */
+export function reviseBoleta(
+  id: string,
+  data: Prisma.BoletaUncheckedUpdateManyInput,
+  revision: { before: Prisma.InputJsonValue; after: Prisma.InputJsonValue; reason: string },
+  by: string,
+  now: Date,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const result = await tx.boleta.updateMany({ where: { id, status: 'registrada' }, data });
+    if (result.count !== 1) return false;
+    await tx.boletaRevision.create({
+      data: {
+        boletaId: id,
+        before: revision.before,
+        after: revision.after,
+        reason: revision.reason,
+        revisedBy: by,
+        revisedAt: now,
+      },
+    });
+    return true;
+  });
+}
+
+/** As correções da boleta, da mais recente para a mais antiga, com o nome de quem corrigiu. */
+export async function listRevisions(boletaId: string) {
+  const rows = await prisma.boletaRevision.findMany({
+    where: { boletaId },
+    orderBy: { revisedAt: 'desc' },
+  });
+  const users = await prisma.user.findMany({
+    where: { id: { in: [...new Set(rows.map((r) => r.revisedBy ?? ''))].filter(Boolean) } },
+    select: { id: true, name: true },
+  });
+  const names = new Map(users.map((u) => [u.id, u.name]));
+  return rows.map((row) => ({
+    row,
+    by: row.revisedBy ? (names.get(row.revisedBy) ?? null) : null,
+  }));
+}
+
 const movementInclude = {
   fund: { select: { cnpj: true, versions: currentName.versions } },
   fundClass: { select: { versions: currentName.versions } },

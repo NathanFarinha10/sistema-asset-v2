@@ -87,6 +87,9 @@ export const getBoletaBoard: RequestHandler = async (req, res, next) => {
                 situacao_nome: OPERATION_STATUS_LABELS[item.operation.status as OperationStatus],
               }
             : null,
+          situacao: item.row.status,
+          editavel: item.row.status === 'registrada',
+          revisoes: item.row._count.revisions,
           registrada_em: item.row.recordedAt.toISOString(),
         };
       }),

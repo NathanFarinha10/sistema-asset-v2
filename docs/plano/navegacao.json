@@ -256,17 +256,17 @@
               "label": "Esteira",
               "rotuloNaFaixa": "Trading",
               "rota": "/operacao/trading/esteira",
-              "pergunta": "Onde está cada operação?",
+              "pergunta": "",
               "conteudo": "Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo",
               "detalhe": "/operacao/trading/operacoes/:id",
               "acoes": ["Nova operação", "Registrar etapa"]
             },
             {
               "id": "simulador",
-              "label": "Simulador",
+              "label": "Pré Trading",
               "rota": "/operacao/trading/simulador",
               "dentroDe": "esteira",
-              "pergunta": "Se eu fizer isto, o fundo continua dentro das regras?",
+              "pergunta": "",
               "conteudo": "Carteira projetada; enquadramento, risco e liquidez antes e depois",
               "acoes": ["Simular", "Salvar cenário", "Levar à esteira"]
             },
@@ -275,19 +275,28 @@
               "dentroDe": "esteira",
               "label": "Boletas",
               "rota": "/operacao/trading/boletas",
-              "pergunta": "O que foi executado, e para qual fundo?",
-              "conteudo": "As boletas registradas de todos os fundos, com a liquidação e a operação da esteira que cada uma executou; compra ou venda sem operação aparece como quebra",
-              "acoes": ["Registrar boleta"]
+              "pergunta": "",
+              "conteudo": "As boletas registradas de todos os fundos, com a liquidação, a operação da esteira que cada uma executou e as correções feitas; compra ou venda sem operação aparece como quebra",
+              "acoes": [
+                "Registrar boleta",
+                "Editar boleta",
+                "Solicitar parecer do gestor"
+              ]
             },
             {
               "id": "comite",
               "dentroDe": "esteira",
-              "label": "Comitê",
+              "label": "Comitê e Pareceres",
               "rota": "/operacao/trading/comite",
-              "pergunta": "O que o comitê decidiu?",
-              "conteudo": "Reuniões, pautas e atas com o impacto congelado",
+              "pergunta": "",
+              "conteudo": "Reuniões, pautas (texto livre) e atas com o impacto congelado, e os pareceres do gestor; o histórico filtra por fundo",
               "detalhe": "/operacao/trading/comite/:id",
-              "acoes": ["Nova reunião", "Registrar decisão", "Gerar PDF"]
+              "acoes": [
+                "Nova reunião",
+                "Registrar decisão",
+                "Gerar PDF da ata",
+                "Solicitar parecer do gestor"
+              ]
             }
           ]
         },

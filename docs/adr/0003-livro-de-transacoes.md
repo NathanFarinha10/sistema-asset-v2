@@ -107,3 +107,12 @@ O que **fica**, com outra forma:
 Isto revisa a regra de dado "nunca deduzir operação da diferença entre duas fotos": a diferença
 entre fotos continua **não** criando operação sozinha. Ela é só uma **sugestão**, e a operação
 nasce da decisão registrada do analista, com autor e data (AGENTS.md, regra de dado 1).
+
+## Adendo de 15/12/2026: boleta editável
+
+A boleta _registrada_ pode ser corrigida (`PATCH /investment/movements/boletas/:id`, capacidade
+`lancar_boleta`, motivo obrigatório). A boleta continua sem exclusão física: a correção atualiza o
+registro e acrescenta uma linha em `boleta_revisions` (antes e depois só dos campos mudados, motivo,
+autor e hora). Boleta cumprida por uma movimentação ou cancelada não se edita (cancela-se ou
+anula-se, como antes), e a boleta ligada a uma operação da esteira não muda tipo, classe nem ativo,
+porque a conferência já os leu.

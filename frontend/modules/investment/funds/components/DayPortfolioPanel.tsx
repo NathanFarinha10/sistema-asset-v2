@@ -13,6 +13,7 @@ import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/share
 
 import type { DayPortfolio } from '../schemas/funds.schemas';
 import { getDayPortfolio } from '../services/funds.service';
+import { costExplanation, totalResultFigure } from '../utils/dayPortfolioCost';
 import { dayPortfolioSheets } from '../utils/dayPortfolioExport';
 import { byValueDesc } from '../utils/dayPortfolioView';
 
@@ -23,6 +24,29 @@ const load = (key: string) => {
 };
 
 const DIRECTION_LABELS: Record<string, string> = { C: 'A receber', D: 'A pagar' };
+
+/**
+ * A célula do custo: o número que o motor devolveu, com a explicação de onde saiu o custo no
+ * `title`; sem custo, o traço e a razão (nada é deduzido da diferença entre carteiras).
+ */
+function CostCell({
+  line,
+  value,
+  children,
+}: {
+  line: DayPortfolio['linhas'][number];
+  value: number | null;
+  children: ReactNode;
+}) {
+  if (value === null) {
+    return (
+      <span className="text-ink-mute" title={costExplanation(line)}>
+        —
+      </span>
+    );
+  }
+  return <span title={costExplanation(line)}>{children}</span>;
+}
 
 /**
  * A carteira do dia (pacote pagina-fundo, "Carteira › Posição do dia"): os seis números em
@@ -136,6 +160,12 @@ export function DayPortfolioPanel({
           { label: 'Total de ativos', value: formatCurrency(c.total_ativos) },
           { label: 'A receber', value: formatCurrency(c.a_receber) },
           { label: 'A pagar', value: formatCurrency(c.a_pagar) },
+          {
+            label: 'Resultado Acumulado Total',
+            ...totalResultFigure(d.resultado_acumulado),
+            // Depende de uma premissa (o custo parte da primeira carteira com o ativo).
+            status: 'estimated',
+          },
         ]}
       />
 
@@ -211,6 +241,28 @@ export function DayPortfolioPanel({
             header: 'Valor',
             numeric: true,
             render: (row) => formatCurrency(row.valor),
+          },
+          {
+            key: 'rentabilidade_acumulada',
+            header: 'Rentabilidade Acumulada',
+            numeric: true,
+            render: (row) => (
+              <CostCell line={row} value={row.rentabilidade_acumulada_pct}>
+                {row.rentabilidade_acumulada_pct === null
+                  ? null
+                  : formatPercent(row.rentabilidade_acumulada_pct / 100, 2, true)}
+              </CostCell>
+            ),
+          },
+          {
+            key: 'resultado_acumulado',
+            header: 'Resultado Acumulado',
+            numeric: true,
+            render: (row) => (
+              <CostCell line={row} value={row.resultado_acumulado}>
+                {row.resultado_acumulado === null ? null : formatCurrency(row.resultado_acumulado)}
+              </CostCell>
+            ),
           },
           {
             key: 'pct',

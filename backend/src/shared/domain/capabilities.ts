@@ -53,8 +53,20 @@ export const CAPABILITIES = {
     'Gestor de portfólio',
     'Diretor de risco e compliance',
   ],
-  /** Definir a alçada de um fundo. */
-  definir_alcada: ['Administrador', 'Diretor de gestão', 'Diretor de risco e compliance'],
+  /**
+   * Pedir o parecer do gestor (de uma boleta, de uma operação ou solto) e cancelar o pedido
+   * (15/12/2026). Quem assina é só o gestor, abaixo.
+   */
+  solicitar_parecer_gestor: [
+    'Administrador',
+    'Operações',
+    'Trader',
+    'Analista de investimentos',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+  ],
+  /** Redigir e assinar o parecer do gestor: só o Gestor de portfólio assina (15/12/2026). */
+  assinar_parecer_gestor: ['Gestor de portfólio'],
   /** Coletar agora as séries de mercado, o Focus e a ETTJ (pacote dashboard-geral, fase B). */
   coletar_mercado: ['Administrador', 'Operações', 'Controller'],
   /** Criar e encerrar obrigação, cumprir ou cancelar ocorrência e guardar documento do fundo. */
@@ -259,7 +271,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   esteira_ordem: 'registrar a ordem',
   esteira_conferir: 'conferir a operação',
   gerir_comite: 'redigir e fechar a ata do comitê',
-  definir_alcada: 'definir a alçada do fundo',
+  solicitar_parecer_gestor: 'pedir o parecer do gestor',
+  assinar_parecer_gestor: 'redigir e assinar o parecer do gestor',
   coletar_mercado: 'coletar os dados de mercado',
   gerir_agenda: 'gerir a agenda do fundo',
   gerir_solicitacoes: 'triar e encerrar solicitações',

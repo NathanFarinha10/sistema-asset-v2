@@ -17,6 +17,7 @@ import {
 } from '../utils/fundAnalysis';
 import { evolutionPoints, payoutSummary } from '../utils/fundEvolution';
 import { daysBehind, fundTotal, type ClassPosition } from '../utils/fundSummary';
+import { costOfLines, totalCostSummary } from '../utils/linesCost';
 import { comparePortfolios } from '../utils/portfolioComparison';
 import { compareProvisions } from '../utils/provisionComparison';
 import { DIFFERENCES_VERSION, groupDifferences } from '../utils/quantityDifferences';
@@ -271,11 +272,36 @@ export const fundOverviewService = {
     const instrumentIds = [
       ...new Set(lines.flatMap((l) => (l.instrumentId ? [l.instrumentId] : []))),
     ];
-    const [categories, classInputs, aliases] = await Promise.all([
+    const quotaCnpjs = [
+      ...new Set(lines.flatMap((l) => (l.block === 'cotas' && l.issuerCnpj ? [l.issuerCnpj] : []))),
+    ];
+    const [categories, classInputs, aliases, history] = await Promise.all([
       repository.instrumentCategories(instrumentIds),
       assetClassInputs(),
       repository.provisionAliases(params.fundId),
+      header.classId
+        ? repository.costHistory({
+            classId: header.classId,
+            upTo: header.date,
+            knownAt: params.knownAt,
+            instrumentIds,
+            quotaCnpjs,
+          })
+        : Promise.resolve({ baselines: [], movements: [], events: [] }),
     ]);
+    // O custo médio histórico e o resultado acumulado de cada linha (motor `positionCost`).
+    const costs = costOfLines(
+      lines.map((l) => ({
+        order: l.order,
+        block: l.block,
+        instrumentId: l.instrumentId,
+        issuerCnpj: l.issuerCnpj,
+        quantity: l.quantity,
+        marketValue: l.marketValue,
+        operation: l.operation,
+      })),
+      history,
+    );
     return {
       header,
       previous,
@@ -285,6 +311,8 @@ export const fundOverviewService = {
       identity: plIdentity(header),
       provisions: current.provisions,
       aliases,
+      costs,
+      costSummary: totalCostSummary(costs.values()),
     };
   },
 

@@ -220,8 +220,8 @@ export function HubShell({
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas-soft text-ink">
-      <div className="hidden lg:block">{sidebar}</div>
+    <div className="flex h-screen overflow-hidden bg-canvas-soft text-ink print:block print:h-auto print:overflow-visible">
+      <div className="hidden lg:block print:hidden">{sidebar}</div>
 
       {drawerOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden">
@@ -236,7 +236,7 @@ export function HubShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 border-b border-hairline bg-canvas px-4 py-2 lg:hidden">
+        <div className="flex items-center gap-2 border-b border-hairline bg-canvas px-4 py-2 lg:hidden print:hidden">
           <button
             type="button"
             aria-label="Abrir menu"
@@ -250,39 +250,44 @@ export function HubShell({
           </span>
         </div>
 
+        {/* Na impressão (Gerar PDF da ata e do parecer) só o documento sai: sem barra nem faixa. */}
         {section ? (
-          <SectionBand
-            sectionLabel={section.label}
-            groups={groups}
-            activePageId={activePage ? bandPageId(activePage) : null}
-            controls={controlsWithUser}
-          />
+          <div className="print:hidden">
+            <SectionBand
+              sectionLabel={section.label}
+              groups={groups}
+              activePageId={activePage ? bandPageId(activePage) : null}
+              controls={controlsWithUser}
+            />
+          </div>
         ) : null}
         {devBand ? (
-          <SectionBand
-            sectionLabel={DEV_PANEL.label}
-            groups={devBand.groups}
-            activePageId={devBand.activePageId}
-            controls={controlsWithUser}
-          />
+          <div className="print:hidden">
+            <SectionBand
+              sectionLabel={DEV_PANEL.label}
+              groups={devBand.groups}
+              activePageId={devBand.activePageId}
+              controls={controlsWithUser}
+            />
+          </div>
         ) : null}
         {/* Página sem faixa (a conta, o aviso do Painel de Desenvolvimento): o círculo fica no
             mesmo canto, numa linha só dele. */}
         {!section && !devBand ? (
-          <div className="flex items-center justify-end gap-4 border-b border-hairline bg-canvas px-8 py-2">
+          <div className="flex items-center justify-end gap-4 border-b border-hairline bg-canvas px-8 py-2 print:hidden">
             {controlsWithUser}
           </div>
         ) : null}
 
         {/* `relative`: o que é absoluto dentro do conteúdo (as legendas `sr-only` das tabelas)
             se posiciona aqui, e não na página, que senão rola além da casca. */}
-        <main className="relative flex-1 overflow-y-auto">
+        <main className="relative flex-1 overflow-y-auto print:overflow-visible">
           <div className="mx-auto w-full max-w-[1600px] px-4 py-6 md:px-8">
             {views.length > 0 && activePage ? (
               <SubTabs
                 label={`Visões de ${views[0].label}`}
                 activeId={activePage.id}
-                className="mb-4"
+                className="mb-4 print:hidden"
                 items={views.map((view) => ({
                   id: view.id,
                   label: view.label,

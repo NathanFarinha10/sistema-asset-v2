@@ -4,7 +4,11 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
-import { CancelBoletaButton } from '@/modules/investment/movements';
+import {
+  BoletaRevisionsButton,
+  CancelBoletaButton,
+  EditBoletaButton,
+} from '@/modules/investment/movements';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
@@ -23,6 +27,8 @@ import {
   withBoardState,
   type BoardState,
 } from '../utils/boletaBoardView';
+
+import { RequestOpinionButton } from './OpinionPanels';
 
 const loadBoard = (key: string) => listBoletas(key.split('#')[0]);
 const NO_CLASSES = () => Promise.resolve([]);
@@ -55,8 +61,9 @@ function EsteiraCell({ row }: { row: BoardBoleta }) {
 
 /**
  * Operação › Trading › Boletas: as boletas registradas, de todos os fundos, com a liquidação e a
- * operação da esteira de cada boleta. Só leitura: a boleta é registrada pelo backoffice e não move
- * carteira nem caixa; a operação a liga na conferência. Compra ou venda sem operação é o controle
+ * operação da esteira de cada boleta. A boleta é registrada pelo backoffice, não move carteira nem
+ * caixa e, enquanto está registrada, pode ser corrigida (o antes e o depois ficam guardados) ou
+ * cancelada; o gestor pode ser chamado a dar parecer sobre ela. A operação a liga na conferência. Compra ou venda sem operação é o controle
  * "boleta sem operação".
  *
  * Com `fundId`, é o quadro de um fundo só (Fundo › Carteira › Movimentações): o fundo é fixo, e o
@@ -65,10 +72,16 @@ function EsteiraCell({ row }: { row: BoardBoleta }) {
 export function BoletaBoard({
   fundId,
   canCancel = false,
+  canEdit = false,
+  canRequestOpinion = false,
 }: {
   fundId?: string;
   /** Cancelar boleta registrada (`lancar_boleta`). */
   canCancel?: boolean;
+  /** Editar boleta registrada (`lancar_boleta`). */
+  canEdit?: boolean;
+  /** Pedir o parecer do gestor sobre a boleta (`solicitar_parecer_gestor`). */
+  canRequestOpinion?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -97,6 +110,11 @@ export function BoletaBoard({
         )
       : [];
   const board = remote?.status === 'ready' ? remote.data : null;
+  const showActions =
+    canCancel ||
+    canEdit ||
+    canRequestOpinion ||
+    (board?.boletas.some((boleta) => boleta.revisoes > 0) ?? false);
 
   return (
     <section className="flex flex-col gap-4" aria-label="Boletas registradas">
@@ -254,18 +272,56 @@ export function BoletaBoard({
                   header: 'Esteira',
                   render: (row) => <EsteiraCell row={row} />,
                 },
-                ...(canCancel
+                ...(showActions
                   ? [
                       {
                         key: 'acoes',
                         header: '',
-                        render: (row: BoardBoleta) =>
-                          row.vinculo === 'cancelada' ? null : (
-                            <CancelBoletaButton
-                              boletaId={row.id}
-                              subject={`${row.tipo_nome} ${row.instrumento_nome ?? ''}`.trim()}
-                            />
-                          ),
+                        render: (row: BoardBoleta) => {
+                          const subject = `${row.tipo_nome} ${row.instrumento_nome ?? ''}`.trim();
+                          return (
+                            <span className="flex flex-wrap justify-end gap-1">
+                              {row.revisoes > 0 ? (
+                                <BoletaRevisionsButton
+                                  boletaId={row.id}
+                                  subject={subject}
+                                  count={row.revisoes}
+                                />
+                              ) : null}
+                              {canEdit && row.editavel ? (
+                                <EditBoletaButton
+                                  boleta={{
+                                    id: row.id,
+                                    tipo: row.tipo,
+                                    classeId: row.classe_id,
+                                    instrumentoId: row.instrumento_id,
+                                    dataOperacao: row.data_operacao,
+                                    dataLiquidacao: row.data_liquidacao,
+                                    quantidade: row.quantidade,
+                                    preco: row.preco_unitario,
+                                    custos: row.custos,
+                                    contraparte: row.contraparte,
+                                  }}
+                                  instrumentLabel={row.instrumento_nome}
+                                  subject={subject}
+                                  linked={row.vinculo === 'ligada'}
+                                />
+                              ) : null}
+                              {canRequestOpinion && row.vinculo !== 'cancelada' ? (
+                                <RequestOpinionButton
+                                  origin={{ kind: 'boleta', id: row.id }}
+                                  subject={subject}
+                                  variant="ghost"
+                                  size="sm"
+                                  label="Parecer do gestor"
+                                />
+                              ) : null}
+                              {canCancel && row.vinculo !== 'cancelada' ? (
+                                <CancelBoletaButton boletaId={row.id} subject={subject} />
+                              ) : null}
+                            </span>
+                          );
+                        },
                       },
                     ]
                   : []),

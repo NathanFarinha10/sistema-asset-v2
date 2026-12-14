@@ -387,6 +387,19 @@ export const analysisResponseSchema = z.object({
 });
 export type FundAnalysis = z.infer<typeof analysisResponseSchema>;
 
+/** Por que a posição tem ou não tem custo médio histórico. */
+export const costStatusSchema = z.enum([
+  'calculado',
+  'sem_instrumento',
+  'sem_historico',
+  'quantidade_nao_explicada',
+  'preco_ausente',
+  'evento_sem_custo',
+  'posicao_vendida',
+  'nao_se_aplica',
+]);
+export type CostStatus = z.infer<typeof costStatusSchema>;
+
 /** `/investment/funds/:id/positions/:carteiraId`: a carteira do dia (aba Carteira). */
 export const dayPortfolioResponseSchema = z.object({
   carteira: z.object({
@@ -412,6 +425,14 @@ export const dayPortfolioResponseSchema = z.object({
   anterior: z.object({ id: z.string(), data: z.string() }).nullable(),
   /** O PL contra a carteira anterior da mesma classe, em %; nulo sem carteira anterior. */
   variacao_pl_pct: z.number().nullable(),
+  /** A soma do resultado acumulado das linhas com custo, e quantas entraram (motor `positionCost`). */
+  resultado_acumulado: z.object({
+    versao: z.string(),
+    total: z.number(),
+    ativos_com_custo: z.number(),
+    ativos_aplicaveis: z.number(),
+    completo: z.boolean(),
+  }),
   linhas: z.array(
     z.object({
       ordem: z.number(),
@@ -432,6 +453,16 @@ export const dayPortfolioResponseSchema = z.object({
       pdd_pct: z.number().nullable(),
       /** O valor da PDD da linha em reais (valor × % de provisão); nulo sem PDD. */
       pdd_valor: z.number().nullable(),
+      /** O custo médio histórico por unidade; nulo quando a posição não tem custo (ver a situação). */
+      custo_medio: z.number().nullable(),
+      custo_total: z.number().nullable(),
+      /** Valor ÷ custo − 1, em %. */
+      rentabilidade_acumulada_pct: z.number().nullable(),
+      /** Valor − custo, em reais. */
+      resultado_acumulado: z.number().nullable(),
+      custo_situacao: costStatusSchema,
+      custo_base: z.enum(['pu_de_compra', 'primeira_carteira', 'movimentacao']).nullable(),
+      custo_desde: z.string().nullable(),
       operacao: z.string().nullable(),
       instrumento_id: z.string().nullable(),
     })

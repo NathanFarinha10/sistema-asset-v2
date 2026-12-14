@@ -34,7 +34,17 @@ export const CAPABILITIES = {
     'Gestor de portfólio',
     'Diretor de risco e compliance',
   ],
-  definir_alcada: ['Administrador', 'Diretor de gestão', 'Diretor de risco e compliance'],
+  /** Pedir o parecer do gestor e cancelar o pedido. */
+  solicitar_parecer_gestor: [
+    'Administrador',
+    'Operações',
+    'Trader',
+    'Analista de investimentos',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+  ],
+  /** Redigir e assinar o parecer do gestor: só o Gestor de portfólio assina. */
+  assinar_parecer_gestor: ['Gestor de portfólio'],
   coletar_mercado: ['Administrador', 'Operações', 'Controller'],
   gerir_agenda: [
     'Administrador',

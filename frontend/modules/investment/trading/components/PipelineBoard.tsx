@@ -80,10 +80,10 @@ export function PipelineBoard() {
                   <span className="flex flex-col items-end">
                     <span>{formatCurrency(row.valor)}</span>
                     <span className="text-caption text-ink-mute">
-                      {row.alcada.pct_pl === null
+                      {row.base.pct_pl === null
                         ? 'sem PL'
-                        : `${formatNumber(row.alcada.pct_pl, 2)}% do PL`}
-                      {row.alcada.exige_comite ? ' · comitê' : ''}
+                        : `${formatNumber(row.base.pct_pl, 2)}% do PL`}
+                      {row.exige_comite ? ' · comitê' : ''}
                     </span>
                   </span>
                 ),

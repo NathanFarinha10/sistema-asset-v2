@@ -8,7 +8,6 @@ import type {
   ApprovalBody,
   CancelBody,
   CheckBody,
-  LimitBody,
   ListOperationsQuery,
   NewOperationBody,
   OrderBody,
@@ -91,14 +90,12 @@ const summaryOut = (row: OperationRow, fundName: string, className: string | nul
   valor: Number(row.amount.toString()),
   situacao: row.status,
   situacao_nome: OPERATION_STATUS_LABELS[row.status as OperationStatus],
-  alcada: {
+  base: {
     data_base: iso(row.baseDate),
     pl: num(row.baseNetAssets),
-    limite_pct: Number(row.approvalLimitPct.toString()),
-    limite_padrao: row.approvalLimitId === null,
     pct_pl: num(row.pctOfNetAssets),
-    exige_comite: row.requiresCommittee,
   },
+  exige_comite: row.requiresCommittee,
   solicitada_em: row.requestedAt.toISOString(),
   encerrada_em: row.closedAt?.toISOString() ?? null,
 });
@@ -135,10 +132,7 @@ export const getPreview: RequestHandler = async (req, res, next) => {
         idade_da_carteira_dias: ageInDays(p.base?.date ?? null, p.today),
         fonte: p.base?.source ?? null,
         pl: p.base?.netAssets ?? null,
-        limite_pct: p.limit.pct,
-        limite_padrao: p.limit.id === null,
-        pct_pl: p.committee?.pct ?? null,
-        exige_comite: p.committee?.required ?? null,
+        pct_pl: p.pct,
       },
     });
   } catch (error) {
@@ -383,45 +377,6 @@ export const postCancel: RequestHandler<{ id: string }> = async (req, res, next)
       new Date(),
     );
     res.status(201).json({ registro: { id: r.eventId, situacao: 'cancelada' } });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const listLimits: RequestHandler = async (_req, res, next) => {
-  try {
-    const { rows, names, users } = await tradingService.limits();
-    res.json({
-      padrao_pct: 5,
-      alcadas: rows.map((r) => ({
-        id: r.id,
-        fundo_id: r.fundId,
-        fundo_nome: names.get(r.fundId) ?? r.fundId,
-        limite_pct: Number(r.limitPct.toString()),
-        inicio: iso(r.validFrom),
-        motivo: r.reason,
-        registrado_por: r.recordedBy ? (users.get(r.recordedBy) ?? null) : null,
-        registrado_em: r.recordedAt.toISOString(),
-      })),
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const postLimit: RequestHandler = async (req, res, next) => {
-  try {
-    const body = req.body as LimitBody;
-    const row = await tradingService.setLimit(
-      {
-        fundId: body.fundo_id,
-        limitPct: body.limite_pct,
-        validFrom: body.inicio,
-        reason: body.motivo,
-      },
-      req.auth?.userId ?? null,
-    );
-    res.status(201).json({ alcada: { id: row.id } });
   } catch (error) {
     next(error);
   }

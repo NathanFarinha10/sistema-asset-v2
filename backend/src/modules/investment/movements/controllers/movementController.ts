@@ -1,7 +1,12 @@
 import type { RequestHandler } from 'express';
 
 import type { MovementRow } from '../repositories/movementRepository';
-import type { CreateBoletaBody, ListMovementsQuery, ReasonBody } from '../schemas/movementSchemas';
+import type {
+  CreateBoletaBody,
+  EditBoletaBody,
+  ListMovementsQuery,
+  ReasonBody,
+} from '../schemas/movementSchemas';
 import { movementService } from '../services/movementService';
 
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
@@ -52,6 +57,39 @@ export const postBoleta: RequestHandler = async (req, res, next) => {
       new Date(),
     );
     res.status(201).json({ id: result.id });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const patchBoleta: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(
+      await movementService.editBoleta(
+        String(req.params.id),
+        req.body as EditBoletaBody,
+        req.auth?.userId ?? 'sistema',
+        new Date(),
+      ),
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getBoletaRevisions: RequestHandler = async (req, res, next) => {
+  try {
+    const rows = await movementService.revisions(String(req.params.id));
+    res.json({
+      revisoes: rows.map(({ row, by }) => ({
+        id: row.id,
+        motivo: row.reason,
+        corrigida_por: by,
+        corrigida_em: row.revisedAt.toISOString(),
+        antes: row.before,
+        depois: row.after,
+      })),
+    });
   } catch (error) {
     next(error);
   }

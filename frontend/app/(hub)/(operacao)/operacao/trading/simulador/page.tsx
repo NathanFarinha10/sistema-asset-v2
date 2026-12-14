@@ -12,7 +12,7 @@ const ROUTE = '/operacao/trading/simulador';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Operação › Trading › Simulador: se eu fizer isto, o fundo continua dentro das regras? */
+/** Operação › Trading › Pré Trading. */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

@@ -21,21 +21,22 @@ Cada rota de escrita pede uma capacidade em `shared/domain/capabilities.ts`, pel
 `requireCapability`. Passa quem tiver qualquer um dos papéis da capacidade; quem não tiver
 recebe 403 com `SEM_PERMISSAO`.
 
-| Capacidade               | Papéis                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| `lancar_boleta`          | Administrador, Operações                                                             |
-| `enviar_arquivo`         | Administrador, Operações                                                             |
-| `sincronizar_pendencias` | Administrador, Operações                                                             |
-| `editar_organizacao`     | Administrador, Diretor de gestão                                                     |
-| `editar_classificacao`   | Administrador, Diretor de gestão                                                     |
-| `esteira_solicitar`      | Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão     |
-| `esteira_analisar`       | Administrador, Analista de investimentos                                             |
-| `esteira_pretrade`       | Administrador, Analista de risco e compliance, Diretor de risco e compliance         |
-| `esteira_aprovar`        | Administrador, Gestor de portfólio, Diretor de gestão                                |
-| `esteira_ordem`          | Administrador, Trader                                                                |
-| `esteira_conferir`       | Administrador, Operações                                                             |
-| `gerir_comite`           | Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance |
-| `definir_alcada`         | Administrador, Diretor de gestão, Diretor de risco e compliance                      |
+| Capacidade                 | Papéis                                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `lancar_boleta`            | Administrador, Operações                                                                            |
+| `enviar_arquivo`           | Administrador, Operações                                                                            |
+| `sincronizar_pendencias`   | Administrador, Operações                                                                            |
+| `editar_organizacao`       | Administrador, Diretor de gestão                                                                    |
+| `editar_classificacao`     | Administrador, Diretor de gestão                                                                    |
+| `esteira_solicitar`        | Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão                    |
+| `esteira_analisar`         | Administrador, Analista de investimentos                                                            |
+| `esteira_pretrade`         | Administrador, Analista de risco e compliance, Diretor de risco e compliance                        |
+| `esteira_aprovar`          | Administrador, Gestor de portfólio, Diretor de gestão                                               |
+| `esteira_ordem`            | Administrador, Trader                                                                               |
+| `esteira_conferir`         | Administrador, Operações                                                                            |
+| `gerir_comite`             | Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance                |
+| `solicitar_parecer_gestor` | Administrador, Operações, Trader, Analista de investimentos, Diretor de gestão, Gestor de portfólio |
+| `assinar_parecer_gestor`   | Gestor de portfólio                                                                                 |
 
 - A matriz foi decidida pelo usuário em 05/11/2026; as capacidades da esteira e do comitê, em
   09/11/2026 (ADR 0012, fase 3), com a segregação de funções conferida no serviço da esteira.

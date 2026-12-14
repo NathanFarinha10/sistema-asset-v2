@@ -18441,6 +18441,200 @@
         }
       }
     },
+    "/investment/movements/boletas/{id}": {
+      "patch": {
+        "summary": "Corrige uma boleta registrada",
+        "description": "Edita a boleta enquanto ela está registrada; cada correção guarda como a boleta era e como ficou, com autor, data e motivo (nada é sobrescrito sem registro). Boleta cancelada ou cumprida por uma movimentação não se edita; a que já explica uma operação da esteira não muda de tipo, classe nem ativo. Requer `lancar_boleta`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 letras) e ao menos um campo a corrigir.\n\n**Campos opcionais:** `classe_id`, `tipo`, `data_operacao`, `data_liquidacao`, `instrumento_id`, `quantidade`, `preco`, `custos`, `contraparte`, `descricao`, `documento`.",
+        "tags": ["Operação › Fundos › Movimentações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["compra", "venda"]
+                  },
+                  "data_operacao": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "data_liquidacao": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "preco": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "custos": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "contraparte": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 200
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "documento": {
+                    "type": "object",
+                    "required": ["tipo"],
+                    "properties": {
+                      "tipo": {
+                        "type": "string",
+                        "enum": [
+                          "nota_de_corretagem",
+                          "boletim_de_subscricao",
+                          "extrato",
+                          "ordem",
+                          "outro"
+                        ]
+                      },
+                      "numero": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "observacao": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Corrigida; `campos` lista o que mudou",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boleta, classe ou ativo não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`BOLETA_CANCELADA`, `BOLETA_CUMPRIDA`, `BOLETA_LIGADA` ou `BOLETA_MUDOU`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`SEM_ALTERACAO`, `DATA_FUTURA` ou `LIQUIDACAO_ANTES_DA_OPERACAO`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/movements/boletas/{id}/revisions": {
+      "get": {
+        "summary": "Histórico de correções da boleta",
+        "description": "As correções da boleta, da mais recente para a mais antiga: motivo, quem corrigiu, quando, e os campos como eram (`antes`) e como ficaram (`depois`).",
+        "tags": ["Operação › Fundos › Movimentações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correções",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boleta não encontrada (BOLETA_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/trading/simulator/context": {
       "get": {
         "summary": "Contexto do Simulador: classe, carteira-base e o que se pode operar",
@@ -18733,8 +18927,8 @@
     },
     "/investment/trading/preview": {
       "get": {
-        "summary": "Prévia da alçada",
-        "description": "O que a solicitação vai congelar: a data-base (carteira mais recente da classe), o PL e a alçada do fundo, com a sugestão de levar ou não ao comitê (`exige_comite`). Quem solicita decide.",
+        "summary": "Prévia da solicitação",
+        "description": "O que a solicitação vai congelar: a data-base (carteira mais recente da classe), o PL e o peso da operação no PL (`pct_pl`, só informação). Não há alçada: quem solicita decide se a operação vai ao comitê.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -18797,7 +18991,7 @@
     "/investment/trading/operations": {
       "get": {
         "summary": "Lista as operações da esteira",
-        "description": "Com a situação de cada etapa, a alçada congelada e a atividade aberta na fila.",
+        "description": "Com a situação de cada etapa, a base congelada (data-base, PL e peso no PL), se vai ao comitê (`exige_comite`) e a atividade aberta na fila.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -18849,7 +19043,7 @@
       },
       "post": {
         "summary": "Abre uma operação",
-        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da análise, que toda operação tem. Quem solicita escolhe se a aprovação vai ao comitê (`levar_ao_comite`); sem a escolha, vale a sugestão da alçada.\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `levar_ao_comite`, `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`.",
+        "description": "Grava a solicitação, congela a data-base e o PL, e abre a atividade da análise, que toda operação tem. Quem solicita decide se a aprovação vai ao comitê (`levar_ao_comite`, padrão: não); não há alçada.\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `levar_ao_comite`, `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -18886,7 +19080,7 @@
                   "levar_ao_comite": {
                     "type": "boolean",
                     "nullable": true,
-                    "description": "Leva a aprovação ao comitê (exige o item da ata); sem valor, vale a sugestão da alçada"
+                    "description": "Leva a aprovação ao comitê (exige o item da ata); sem valor, a operação não vai ao comitê"
                   },
                   "instrumento_id": {
                     "type": "string",
@@ -19652,124 +19846,11 @@
         }
       }
     },
-    "/investment/trading/approval-limits": {
-      "get": {
-        "summary": "Lista as alçadas",
-        "description": "As alçadas definidas por fundo (todas as linhas; vale a mais recente a partir da data) e o padrão de 5%.",
-        "tags": ["Operação › Trading › Esteira"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Alçadas",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "summary": "Define a alçada de um fundo",
-        "description": "Acrescenta uma linha a partir de uma data; a anterior não se apaga.\n\n**Campos obrigatórios:** `fundo_id`, `limite_pct`, `inicio`, `motivo`.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Trading › Esteira"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["fundo_id", "limite_pct", "inicio", "motivo"],
-                "properties": {
-                  "fundo_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "limite_pct": {
-                    "type": "number"
-                  },
-                  "inicio": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "motivo": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Gravada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Diretor de risco e compliance.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Fundo não encontrado (FUNDO_NAO_ENCONTRADO)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/investment/trading/committee/minutes": {
       "get": {
         "summary": "Lista as atas",
         "description": "Rascunhos, fechadas e substituídas, com quanto de cada uma já aprovou operação.",
-        "tags": ["Operação › Trading › Comitê"],
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
         "security": [
           {
             "cookieAuth": []
@@ -19821,7 +19902,7 @@
       "post": {
         "summary": "Abre uma ata (rascunho)",
         "description": "A ata nasce em rascunho, com os três pilares ESG em branco.\n\n**Campos obrigatórios:** `fundo_id`, `data_reuniao`, `titulo`.\n\n**Campos opcionais:** `pauta`.",
-        "tags": ["Operação › Trading › Comitê"],
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
         "security": [
           {
             "cookieAuth": []
@@ -19848,7 +19929,8 @@
                   },
                   "pauta": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "description": "A pauta: documento do editor livre (JSON `{\"type\":\"doc\",...}`, com imagens, tabelas e fórmulas) ou texto simples"
                   }
                 }
               }
@@ -19903,7 +19985,7 @@
       "get": {
         "summary": "Quem pode votar",
         "description": "Os usuários com algum dos papéis de voto.",
-        "tags": ["Operação › Trading › Comitê"],
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
         "security": [
           {
             "cookieAuth": []
@@ -19937,7 +20019,7 @@
       "get": {
         "summary": "Uma ata",
         "description": "Itens, votos, ESG, impacto congelado, o que falta para o quórum e as versões.",
-        "tags": ["Operação › Trading › Comitê"],
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
         "security": [
           {
             "cookieAuth": []
@@ -19991,7 +20073,7 @@
       "patch": {
         "summary": "Edita o rascunho",
         "description": "Merge parcial; `itens` e `votos`, quando vêm, substituem a lista. A ata fechada não muda. Quem vota num papel precisa tê-lo (ou vota como Convidado).\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `titulo`, `data_reuniao`, `pauta`, `condicoes`, `notas`, `esg`, `itens`, `votos`.",
-        "tags": ["Operação › Trading › Comitê"],
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
         "security": [
           {
             "cookieAuth": []
@@ -20026,7 +20108,8 @@
                   },
                   "pauta": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "description": "A pauta: documento do editor livre (JSON `{\"type\":\"doc\",...}`, com imagens, tabelas e fórmulas) ou texto simples"
                   },
                   "condicoes": {
                     "type": "string",
@@ -20176,7 +20259,7 @@
       "post": {
         "summary": "Fecha a ata",
         "description": "Confere o quórum, congela no servidor o impacto das operações aprovadas sobre a carteira do fundo na data da reunião e deixa a versão anterior como substituída.\n\n**Campos obrigatórios:** `decisao`.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Trading › Comitê"],
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
         "security": [
           {
             "cookieAuth": []
@@ -20279,7 +20362,7 @@
       "post": {
         "summary": "Abre a correção",
         "description": "Cria a versão nova (rascunho) com o conteúdo da ata fechada; ao fechar, a anterior vira substituída. Não vale para ata do sistema anterior nem com item já usado.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Trading › Comitê"],
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
         "security": [
           {
             "cookieAuth": []
@@ -20354,36 +20437,52 @@
     "/investment/funds/{id}/positions/{carteiraId}": {
       "get": {
         "summary": "Carteira do dia",
-        "description": "Uma carteira do fundo (aba Carteira): os totais (PL, cota, quantidade, total de ativos, a receber, a pagar), a identidade do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha), a variação do PL contra a carteira anterior da mesma classe (`variacao_pl_pct`, em %; nula sem carteira anterior; muda também com aporte e resgate), as linhas (indexador, cupom do arquivo em `taxa`, vencimento, quantidade, PU, valor, `% do PL`, PDD em % (`pdd_pct`, o do arquivo) e em reais (`pdd_valor` = valor × `pdd_pct`; nulo sem PDD) e `classe_ativo`: a classe de ativo de topo do instrumento, com `id` e `nome`, `sem_classe` quando o cadastro não a resolve, nula para a linha sem instrumento) e as provisões, cada uma com a identificação (campo `apelido`) que o analista deu ao código dentro do fundo (nulo sem apelido; o código tem outro significado em cada administrador e não há tabela de categoria). A comparação das provisões com as da anterior é de `/provisions`. A carteira tem de ser do fundo (404 se não for).",
+        "description": "Uma carteira do fundo (aba Carteira): os totais (PL, cota, quantidade, total de ativos, a receber, a pagar), a identidade do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha), a variação do PL contra a carteira anterior da mesma classe (`variacao_pl_pct`, em %; nula sem carteira anterior; muda também com aporte e resgate), as linhas (indexador, cupom do arquivo em `taxa`, vencimento, quantidade, PU, valor, `% do PL`, PDD em % (`pdd_pct`, o do arquivo) e em reais (`pdd_valor` = valor × `pdd_pct`; nulo sem PDD) e `classe_ativo`: a classe de ativo de topo do instrumento, com `id` e `nome`, `sem_classe` quando o cadastro não a resolve, nula para a linha sem instrumento) e as provisões, cada uma com a identificação (campo `apelido`) que o analista deu ao código dentro do fundo (nulo sem apelido; o código tem outro significado em cada administrador e não há tabela de categoria). Cada linha traz também o custo médio histórico e o resultado acumulado (motor `positionCost`, `resultado_acumulado.versao`): `custo_medio` (por unidade), `custo_total` (custo médio × quantidade da linha), `rentabilidade_acumulada_pct` (valor ÷ custo − 1, em %; nula com custo zero), `resultado_acumulado` (valor − custo, em reais), `custo_situacao` (`calculado`, `sem_instrumento`, `sem_historico`, `quantidade_nao_explicada`, `preco_ausente`, `evento_sem_custo`, `posicao_vendida` ou `nao_se_aplica`), `custo_base` (`pu_de_compra`, `primeira_carteira` ou `movimentacao`) e `custo_desde` (data em que o custo começa a contar). Sem custo, os números são nulos e a situação diz por quê: nada é deduzido da diferença entre carteiras. O objeto `resultado_acumulado` soma o resultado das linhas com custo (`total`), diz quantas entraram (`ativos_com_custo` de `ativos_aplicaveis`) e se a soma cobre a carteira inteira (`completo`). A comparação das provisões com as da anterior é de `/provisions`. A carteira tem de ser do fundo (404 se não for).",
         "tags": ["Operação › Fundos"],
-        "security": [{ "cookieAuth": [] }],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
             "description": "Id do fundo"
           },
           {
             "name": "carteiraId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
             "description": "Id da carteira (do histórico do fundo)"
           },
           {
             "name": "data",
             "in": "query",
             "required": false,
-            "schema": { "type": "string", "format": "date" },
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
             "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
           },
           {
             "name": "conhecido",
             "in": "query",
             "required": false,
-            "schema": { "type": "string", "format": "date" },
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
             "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
           }
         ],
@@ -20395,37 +20494,75 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "carteira": { "type": "object" },
+                    "carteira": {
+                      "type": "object"
+                    },
                     "identidade": {
                       "type": "object",
                       "properties": {
-                        "ativos": { "type": "number" },
-                        "a_receber": { "type": "number" },
-                        "a_pagar": { "type": "number" },
-                        "pl": { "type": "number" },
-                        "diferenca": { "type": "number" },
-                        "fecha": { "type": "boolean" }
+                        "ativos": {
+                          "type": "number"
+                        },
+                        "a_receber": {
+                          "type": "number"
+                        },
+                        "a_pagar": {
+                          "type": "number"
+                        },
+                        "pl": {
+                          "type": "number"
+                        },
+                        "diferenca": {
+                          "type": "number"
+                        },
+                        "fecha": {
+                          "type": "boolean"
+                        }
                       }
                     },
                     "anterior": {
                       "type": "object",
                       "nullable": true,
                       "properties": {
-                        "id": { "type": "string" },
-                        "data": { "type": "string", "format": "date" }
+                        "id": {
+                          "type": "string"
+                        },
+                        "data": {
+                          "type": "string",
+                          "format": "date"
+                        }
                       }
                     },
-                    "linhas": { "type": "array", "items": { "type": "object" } },
+                    "linhas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
                     "provisoes": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "codigo": { "type": "string", "nullable": true },
-                          "apelido": { "type": "string", "nullable": true },
-                          "sentido": { "type": "string", "nullable": true },
-                          "data": { "type": "string", "nullable": true },
-                          "valor": { "type": "number" }
+                          "codigo": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "apelido": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "sentido": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "data": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "valor": {
+                            "type": "number"
+                          }
                         }
                       }
                     }
@@ -20436,15 +20573,33 @@
           },
           "400": {
             "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
           },
           "401": {
             "description": "Não autenticado",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
           },
           "404": {
             "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
           }
         }
       }
@@ -29952,6 +30107,442 @@
           }
         }
       }
+    },
+    "/investment/trading/manager-opinions": {
+      "get": {
+        "summary": "Lista os pareceres do gestor",
+        "description": "Do mais recente ao mais antigo, com a situação (`solicitado`, `assinado`, `cancelado`) e a boleta ou operação de origem. Filtros: fundo, situação, boleta, operação. O texto vem só no detalhe (`tem_texto` diz se já foi escrito).",
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "required": false,
+            "description": "Só os pareceres deste fundo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["solicitado", "assinado", "cancelado"]
+            }
+          },
+          {
+            "name": "boleta_id",
+            "in": "query",
+            "required": false,
+            "description": "Só os pareceres pedidos para esta boleta",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "operacao_id",
+            "in": "query",
+            "required": false,
+            "description": "Só os pareceres pedidos para esta operação",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pareceres",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Pede (ou abre) um parecer do gestor",
+        "description": "Nasce `solicitado`, esperando o gestor escrever e assinar. Pode nascer de uma boleta (fluxo da boleta), de uma operação da esteira ou ficar solto, só com o fundo; o fundo vem da boleta ou da operação. Requer `solicitar_parecer_gestor`.\n\n**Campos obrigatórios:** um entre `fundo_id`, `boleta_id` e `operacao_id`.\n\n**Campos opcionais:** `titulo`, `observacao` (o que se pede ao gestor).",
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "boleta_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "operacao_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "titulo": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pedido criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo, boleta ou operação não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "O fundo informado diverge da boleta ou da operação (FUNDO_DIVERGENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/manager-opinions/{id}": {
+      "get": {
+        "summary": "Detalha um parecer do gestor",
+        "description": "Com o texto livre (`conteudo`, o documento do editor em JSON), a origem, quem pediu, quem assinou e quando.",
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Parecer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PARECER_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Salva o rascunho do parecer",
+        "description": "O gestor escreve e salva até assinar; assinado ou cancelado não muda mais. Merge parcial: ausente não muda, `null` limpa o texto. Requer `assinar_parecer_gestor`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `titulo`, `conteudo` (documento do editor em JSON, até 15 milhões de caracteres, com imagens embutidas).",
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "titulo": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "conteudo": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "O documento do editor (`{\"type\":\"doc\",...}`) ou texto simples"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Salvo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o gestor escreve o parecer (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PARECER_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já assinado ou cancelado (PARECER_ENCERRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/manager-opinions/{id}/sign": {
+      "post": {
+        "summary": "Assina o parecer do gestor",
+        "description": "Só o gestor assina (`assinar_parecer_gestor`). Exige o texto escrito; depois de assinado o parecer não muda. Sem corpo.",
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assinado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o gestor assina (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PARECER_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PARECER_ENCERRADO` ou `PARECER_SEM_TEXTO`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/manager-opinions/{id}/cancel": {
+      "post": {
+        "summary": "Cancela o pedido de parecer",
+        "description": "Só enquanto o parecer espera o gestor; fica registrado com autor e motivo (nada é apagado). Requer `solicitar_parecer_gestor`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 letras).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Trading › Comitê e Pareceres"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancelado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PARECER_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já assinado ou cancelado (PARECER_ENCERRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -29992,8 +30583,8 @@
       "description": "A esteira de operações (pacote esteira-e-comite; ADR 0012, fase 3): solicitação, análise (de toda operação), pré-trade no servidor, aprovação (com o item da ata quando a solicitação leva ao comitê), ordem e conferência com as boletas registradas. A trilha só recebe acréscimos; cancelar é um evento. Cada etapa pede a sua capacidade, e a segregação de funções é conferida no serviço."
     },
     {
-      "name": "Operação › Trading › Comitê",
-      "description": "A ata do comitê: rascunho editável, fechamento com quórum (Diretor de risco e compliance e mais Diretor de gestão ou Gestor de portfólio) e impacto congelado no servidor; a ata fechada não muda, e a correção é uma versão nova."
+      "name": "Operação › Trading › Comitê e Pareceres",
+      "description": "A ata do comitê de investimentos e o parecer do gestor (documento livre, assinado só pelo gestor)."
     },
     {
       "name": "Dashboard",

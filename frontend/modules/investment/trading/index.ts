@@ -4,6 +4,8 @@ export { OperationPage } from './components/OperationPage';
 export type { OperationPermissions } from './components/OperationPage';
 export { CommitteeWorkspace, NewMinuteButton } from './components/CommitteeWorkspace';
 export { MinutePage } from './components/MinutePage';
+export { OpinionPage } from './components/OpinionPage';
+export { RequestOpinionButton } from './components/OpinionPanels';
 export { SimulatorWorkspace } from './components/SimulatorWorkspace';
 export { PipelineSnapshot } from './components/PipelineSnapshot';
 export { BoletaBoard } from './components/BoletaBoard';

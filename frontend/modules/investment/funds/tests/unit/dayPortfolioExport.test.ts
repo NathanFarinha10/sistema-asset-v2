@@ -28,6 +28,13 @@ const data: DayPortfolio = {
   },
   anterior: { id: 'p0', data: '2026-09-24' },
   variacao_pl_pct: -0.5,
+  resultado_acumulado: {
+    versao: '1.0.0',
+    total: 20_000,
+    ativos_com_custo: 1,
+    ativos_aplicaveis: 1,
+    completo: true,
+  },
   linhas: [
     {
       ordem: 1,
@@ -46,6 +53,13 @@ const data: DayPortfolio = {
       pct_pl: 1.46,
       pdd_pct: 2.5,
       pdd_valor: 2500,
+      custo_medio: 800,
+      custo_total: 80_000,
+      rentabilidade_acumulada_pct: 25,
+      resultado_acumulado: 20_000,
+      custo_situacao: 'calculado',
+      custo_base: 'primeira_carteira',
+      custo_desde: '2026-01-05',
       operacao: null,
       instrumento_id: null,
     },
@@ -85,6 +99,10 @@ describe('carteira do dia em Excel', () => {
     expect(row.getCell(4).value).toBe('Crédito privado');
     expect(row.getCell(9).value).toBe(100_000);
     expect(row.getCell(12).value).toBe(80.86);
+    // Rentabilidade e resultado acumulados, no fim da linha (depois da PDD).
+    expect(row.getCell(16).value).toBe(800);
+    expect(row.getCell(17).value).toBe(25);
+    expect(row.getCell(18).value).toBe(20_000);
     const provisions = wb.getWorksheet('Provisões')!;
     expect(provisions.getRow(9).getCell(1).value).toBe('999');
     expect(provisions.getRow(9).getCell(2).value).toBe('Taxa de gestão');

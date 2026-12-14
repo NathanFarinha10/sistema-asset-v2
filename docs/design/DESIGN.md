@@ -476,6 +476,13 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 - **Foco** (`text-input-focused`): borda e anel em `{colors.primary}`.
 - **Erro:** borda `{colors.destructive}`, com a mensagem abaixo do campo em `role="alert"`.
 
+### Texto livre
+
+Para o texto longo e livre (pauta da ata, parecer do gestor), no lugar da área de texto simples.
+
+- **`rich-text-editor`** (`RichTextEditor`): uma folha branca e longa sobre `{colors.canvas-soft}`, na fonte de documento (`{typography.document}`, Lora), com a barra de formatação presa ao topo: desfazer e refazer, título 1 a 3, negrito, itálico, sublinhado, tachado, realce, código, alinhamento, listas (marcadores, numerada, tarefas), citação, linha horizontal, link, tabela, imagem, fórmula (LaTeX, com pré-visualização; clicar na fórmula a edita) e símbolos. Todo botão é de ícone com `aria-label` em português. A altura mínima é de 24rem e a folha cresce com o texto. Imagem vai embutida no texto (até 2 MB).
+- **`rich-text-view`** (`RichTextView`): o mesmo documento só para ler, com a mesma tipografia, para a ata fechada e para a página de impressão (o `@media print` fica no `globals.css`, na classe `rich-text`). O valor guardado é o JSON do documento; texto simples antigo abre como parágrafos. Os helpers estão em `shared/lib/richText.ts`.
+
 ### Navegação
 
 - **`sidebar`**: navy 900 com as seis seções macro (Dashboard, Atividades, Cadastro, Oportunidades, Operação, Gestão), na ordem fixa.

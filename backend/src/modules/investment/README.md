@@ -11,7 +11,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `assets`      | Ativos detidos pelos fundos                           | Operação › Ativos                                    |
 | `underlyings` | Lastros: CCI, CCB, imóvel, unidade                    | Operação › Lastros                                   |
 | `portfolios`  | Teses e books                                         | Operação › Portfólios                                |
-| `trading`     | Esteira, boletas, simulador, comitê                   | Operação › Trading                                   |
+| `trading`     | Esteira, boletas, pré trading, comitê e pareceres     | Operação › Trading                                   |
 | `control`     | Risco, enquadramento, liquidez, performance (motores) | Operação › Controle                                  |
 | `ingestion`   | Pipeline de arquivos com bruto imutável (ADR 0007)    | Backoffice › Ingestão                                |
 | `movements`   | Boletas e movimentações realizadas (ADR 0003, adendo) | Trading › Boletas; Fundos › Carteira › Movimentações |
@@ -106,14 +106,17 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
 - `trading`: a esteira de operações e o comitê (pacote `docs/migracao/pacotes/esteira-e-comite.md`;
   ADR 0012, fase 3), com API em `/investment/trading` e as telas Operação › Trading › Esteira,
   a página da operação e Operação › Trading › Comitê.
-  - **Motores puros** (`utils/`): `pipeline.ts` (etapas exigidas, alçada, situação, ordem,
+  - **Motores puros** (`utils/`): `pipeline.ts` (etapas exigidas, peso no PL, situação, ordem,
     segregação, status, fila), `committee.ts` (ESG, quórum, item da ata × operação),
     `pretrade.ts` (projeção, enquadramento pelos modelos CVM/ANBIMA, impacto congelado; versão
     `1.0.0`) e `basePortfolio.ts` (carteira do administrador → pré-trade).
   - **Na solicitação** ficam congelados a data-base (carteira mais recente da classe), o PL e a
-    alçada aplicada. O pré-trade roda no servidor sobre essa carteira.
-  - **Aprovação acima da alçada** só com o item de uma ata fechada que nomeia a operação; o
-    item é consumido.
+    peso no PL (só informação; não há alçada desde 15/12/2026). O pré-trade roda no servidor sobre
+    essa carteira.
+  - **Aprovação pelo comitê** (decidida por quem solicita) só com o item de uma ata fechada que
+    nomeia a operação; o item é consumido.
+  - **Parecer do gestor** (`manager-opinions`): documento livre pedido a partir de uma boleta, de
+    uma operação ou avulso, escrito e assinado só pelo gestor; assinado, não muda.
   - **Conferência** liga as boletas registradas à operação; a boleta anterior à aprovação vira
     ressalva.
   - **A fila** de cada etapa é gravada na mesma transação (`shared/database/workQueue.ts`), em

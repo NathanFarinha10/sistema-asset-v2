@@ -6,6 +6,9 @@ const repository = vi.hoisted(() => ({
   createBoleta: vi.fn(),
   findBoleta: vi.fn(),
   cancelBoleta: vi.fn(),
+  findBoletaForEdit: vi.fn(),
+  reviseBoleta: vi.fn(),
+  listRevisions: vi.fn(),
   listMovements: vi.fn(),
   findMovement: vi.fn(),
   annulMovement: vi.fn(),
@@ -13,7 +16,11 @@ const repository = vi.hoisted(() => ({
 vi.mock('../../repositories/movementRepository', () => repository);
 
 import { movementService } from '../../services/movementService';
-import { createBoletaBodySchema, listMovementsQuerySchema } from '../../schemas/movementSchemas';
+import {
+  createBoletaBodySchema,
+  editBoletaBodySchema,
+  listMovementsQuerySchema,
+} from '../../schemas/movementSchemas';
 
 const NOW = new Date('2026-12-14T15:00:00.000Z');
 const CLASS_ID = '11111111-1111-4111-8111-111111111111';
@@ -192,5 +199,125 @@ describe('listar movimentações', () => {
     expect(
       listMovementsQuerySchema.safeParse({ de: '2026-12-10', ate: '2026-12-01' }).success,
     ).toBe(false);
+  });
+});
+
+describe('editar boleta (15/12/2026)', () => {
+  const stored = (change: Record<string, unknown> = {}) => ({
+    id: 'b1',
+    fundId: 'fundo-1',
+    classId: CLASS_ID,
+    kind: 'compra',
+    tradeDate: new Date('2026-12-10T00:00:00.000Z'),
+    settlementDate: null,
+    instrumentId: INSTRUMENT_ID,
+    quantity: { toString: () => '100' },
+    unitPrice: { toString: () => '10.5' },
+    costs: { toString: () => '0' },
+    description: 'Compra de PETR4',
+    counterparty: null,
+    sourceRef: { documento: { tipo: 'nota_de_corretagem', numero: '123', observacao: null } },
+    status: 'registrada',
+    booking: null,
+    ...change,
+  });
+  const edit = (change: Record<string, unknown>) =>
+    editBoletaBodySchema.parse({ motivo: 'Preço digitado errado', ...change });
+
+  beforeEach(() => {
+    repository.findBoletaForEdit.mockResolvedValue(stored());
+    repository.reviseBoleta.mockResolvedValue(true);
+  });
+
+  it('grava a correção com o antes e o depois só do que mudou, e o motivo', async () => {
+    const result = await movementService.editBoleta(
+      'b1',
+      edit({ preco: 11, custos: 3 }),
+      'u1',
+      NOW,
+    );
+    expect(result).toEqual({ campos: ['preco', 'custos'] });
+    const [id, data, revision, by, at] = repository.reviseBoleta.mock.calls[0];
+    expect(id).toBe('b1');
+    expect(data).toMatchObject({ unitPrice: 11, costs: 3, quantity: 100, kind: 'compra' });
+    expect(revision).toEqual({
+      before: { preco: 10.5, custos: 0 },
+      after: { preco: 11, custos: 3 },
+      reason: 'Preço digitado errado',
+    });
+    expect([by, at]).toEqual(['u1', NOW]);
+  });
+
+  it('trocar a classe leva o fundo junto; trocar o ativo confere o cadastro', async () => {
+    const other = '33333333-3333-4333-8333-333333333333';
+    repository.findClass.mockResolvedValue({ id: other, fundId: 'fundo-2' });
+    await movementService.editBoleta('b1', edit({ classe_id: other }), 'u1', NOW);
+    expect(repository.reviseBoleta.mock.calls[0][1]).toMatchObject({
+      classId: other,
+      fundId: 'fundo-2',
+    });
+
+    repository.findClass.mockResolvedValue({ id: CLASS_ID, fundId: 'fundo-1' });
+    repository.findInstrument.mockResolvedValue(null);
+    expect(
+      await code(movementService.editBoleta('b1', edit({ instrumento_id: other }), 'u1', NOW)),
+    ).toBe('ATIVO_NAO_ENCONTRADO');
+  });
+
+  it('não edita a cancelada, a cumprida por movimentação nem a que não existe', async () => {
+    repository.findBoletaForEdit.mockResolvedValue(stored({ status: 'cancelada' }));
+    expect(await code(movementService.editBoleta('b1', edit({ preco: 11 }), 'u', NOW))).toBe(
+      'BOLETA_CANCELADA',
+    );
+    repository.findBoletaForEdit.mockResolvedValue(stored({ status: 'cumprida' }));
+    expect(await code(movementService.editBoleta('b1', edit({ preco: 11 }), 'u', NOW))).toBe(
+      'BOLETA_CUMPRIDA',
+    );
+    repository.findBoletaForEdit.mockResolvedValue(null);
+    expect(await code(movementService.editBoleta('b1', edit({ preco: 11 }), 'u', NOW))).toBe(
+      'BOLETA_NAO_ENCONTRADA',
+    );
+    expect(repository.reviseBoleta).not.toHaveBeenCalled();
+  });
+
+  it('recusa quando nada mudou, data futura e liquidação antes da operação', async () => {
+    expect(await code(movementService.editBoleta('b1', edit({ preco: 10.5 }), 'u', NOW))).toBe(
+      'SEM_ALTERACAO',
+    );
+    expect(
+      await code(movementService.editBoleta('b1', edit({ data_operacao: '2026-12-15' }), 'u', NOW)),
+    ).toBe('DATA_FUTURA');
+    expect(
+      await code(
+        movementService.editBoleta('b1', edit({ data_liquidacao: '2026-12-09' }), 'u', NOW),
+      ),
+    ).toBe('LIQUIDACAO_ANTES_DA_OPERACAO');
+  });
+
+  it('a boleta que explica uma operação da esteira não muda de tipo, classe nem ativo', async () => {
+    repository.findBoletaForEdit.mockResolvedValue(stored({ booking: { operationId: 'op1' } }));
+    expect(await code(movementService.editBoleta('b1', edit({ tipo: 'venda' }), 'u', NOW))).toBe(
+      'BOLETA_LIGADA',
+    );
+    await movementService.editBoleta('b1', edit({ quantidade: 90 }), 'u', NOW);
+    expect(repository.reviseBoleta).toHaveBeenCalledTimes(1);
+  });
+
+  it('avisa quando a boleta mudou de situação no meio do caminho', async () => {
+    repository.reviseBoleta.mockResolvedValue(false);
+    expect(await code(movementService.editBoleta('b1', edit({ preco: 11 }), 'u', NOW))).toBe(
+      'BOLETA_MUDOU',
+    );
+  });
+
+  it('o corpo exige o motivo e ao menos um campo', () => {
+    expect(editBoletaBodySchema.safeParse({ preco: 11 }).success).toBe(false);
+    expect(editBoletaBodySchema.safeParse({ motivo: 'Preço digitado errado' }).success).toBe(false);
+    expect(
+      editBoletaBodySchema.safeParse({ preco: 0, motivo: 'Preço digitado errado' }).success,
+    ).toBe(false);
+    expect(
+      editBoletaBodySchema.safeParse({ preco: 11, motivo: 'Preço digitado errado' }).success,
+    ).toBe(true);
   });
 });
