@@ -1,6 +1,6 @@
 # 0003. Livro de transações (IBOR); o administrador é o ABOR
 
-- Estado: aceita
+- Estado: substituída em parte pelo adendo de 14/12/2026 (o livro saiu do sistema)
 - Data: 2026-11-03
 
 ## Contexto
@@ -68,3 +68,40 @@ o extrato e a posição do livro de uma classe sem corte próprio abrem vazios, 
 com `LIVRO_NAO_ABERTO`. A classe que teve o saldo inicial carregado (piloto DAMA, corte de
 24/09/2026) segue o corte dela. Lançar boleta e calcular a cota gerencial continuam pedindo o
 saldo inicial carregado, porque sem ele o livro não tem posição para vender nem valorizar.
+
+## Adendo de 14/12/2026 — o livro de transações e a carteira paralela saíram do sistema
+
+Decisão do usuário: o livro (IBOR) e a carteira paralela eram complicados demais para o estágio
+manual do projeto, que ainda não tem a sofisticação que os justificaria. **Fica valendo só o que
+vem do administrador**: a carteira que sobe pelo XML, com a validação, os ajustes justificados do
+analista, a carteira manual e a publicação direta (ADR 0007, adendos de 13 e 14/12/2026).
+
+O que **sai**: lançamentos, pernas, corte e saldo inicial do livro; a cota gerencial e a
+hierarquia de preços que a avaliava; a carteira paralela e a comparação com o XML; a
+Conciliação (execuções, quebras e investigação), que só comparava o livro com o administrador; e
+a postagem de eventos de cota e de ativo no livro. As tabelas foram removidas por migration
+(os dados do livro, que só existiam no banco local, foram descartados).
+
+O que **fica**, com outra forma:
+
+- **Boleta** (`boletas`): o registro de uma compra ou venda de ativo, com documento de origem,
+  que o backoffice lança. Não move carteira nem caixa. Fica `registrada` até a carteira do XML
+  mostrar a operação, `cumprida` quando uma movimentação a confirma e `cancelada` (com motivo)
+  se foi lançada por engano. Aplicação e resgate de cotistas seguem pelos fluxos de capital.
+- **Movimentação realizada** (`fund_movements`): a compra ou venda que o analista **confirma ao
+  subir a carteira**. A leitura do XML apenas **sugere** ("Sugestão de Leitura de Movimentação
+  Realizada"): se a quantidade de um ativo subiu ou caiu desde a carteira publicada anterior,
+  provavelmente houve compra ou venda. O analista decide, para cada sugestão, se foi movimentação
+  (entra no histórico em Fundos › Movimentações e pode cumprir uma boleta, ou registrar a que
+  faltava) ou outro ajuste (vencimento, amortização, bonificação), que fica só na publicação.
+  Nenhuma sugestão passa sem decisão. A movimentação não se apaga: anula-se, com motivo, e a
+  boleta que ela cumpriu volta a ficar registrada. Anular a carteira publicada anula as
+  movimentações que ela confirmou.
+- **Aviso de boletas na análise**: ao subir a carteira, as boletas registradas da classe desde a
+  carteira anterior aparecem com o cruzamento (a carteira mostra a operação, em outra quantidade,
+  ou não mostra) para o analista validar se se cumpriram.
+- Eventos de cota e de ativo continuam como registro aprovado, sem lançar em livro nenhum.
+
+Isto revisa a regra de dado "nunca deduzir operação da diferença entre duas fotos": a diferença
+entre fotos continua **não** criando operação sozinha. Ela é só uma **sugestão**, e a operação
+nasce da decisão registrada do analista, com autor e data (AGENTS.md, regra de dado 1).

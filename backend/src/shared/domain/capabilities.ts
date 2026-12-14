@@ -10,19 +10,8 @@ import { ROLES, type RoleName } from './roles';
  * (`frontend/modules/management/auth/capabilities.ts`). A autoridade é esta.
  */
 export const CAPABILITIES = {
-  /** Lançar boleta no livro de transações. */
+  /** Registrar boleta (compra ou venda) e cancelar boleta registrada. */
   lancar_boleta: ['Administrador', 'Operações'],
-  /** Estornar lançamento do livro. */
-  estornar_lancamento: ['Administrador', 'Operações'],
-  /** Calcular (e gravar) a cota gerencial de um dia. */
-  calcular_cota: [
-    'Administrador',
-    'Operações',
-    'Controller',
-    'Diretor de gestão',
-    'Diretor de risco e compliance',
-    'Analista de risco e compliance',
-  ],
   /** Enviar, conferir antes de enviar e reprocessar arquivo da ingestão. */
   enviar_arquivo: ['Administrador', 'Operações'],
   /** Ressincronizar as pendências da ingestão na fila. */
@@ -55,7 +44,7 @@ export const CAPABILITIES = {
   esteira_aprovar: ['Administrador', 'Gestor de portfólio', 'Diretor de gestão'],
   /** Registrar a ordem. */
   esteira_ordem: ['Administrador', 'Trader'],
-  /** Conferir a operação com as boletas do livro. */
+  /** Conferir a operação com as boletas registradas. */
   esteira_conferir: ['Administrador', 'Operações'],
   /** Redigir, fechar e corrigir a ata do comitê. */
   gerir_comite: [
@@ -93,8 +82,8 @@ export const CAPABILITIES = {
    */
   editar_cadastro: ['Administrador', 'Operações', 'Controller'],
   /**
-   * Reconciliar o livro com o administrador, apontar a causa de uma quebra, registrar chamado e
-   * pedir (ou aprovar) justificativa. Matriz proposta em 11/11/2026, a confirmar pelo usuário.
+   * Revisar e conciliar a carteira do administrador na Gestão Diária (publicar ou anular a
+   * carteira do dia). Matriz proposta em 11/11/2026, a confirmar pelo usuário.
    */
   reconciliar: ['Administrador', 'Operações', 'Controller'],
   /**
@@ -259,8 +248,6 @@ export type Capability = keyof typeof CAPABILITIES;
 
 export const CAPABILITY_LABELS: Record<Capability, string> = {
   lancar_boleta: 'lançar boleta',
-  estornar_lancamento: 'estornar lançamento',
-  calcular_cota: 'calcular a cota gerencial',
   enviar_arquivo: 'enviar ou reprocessar arquivo',
   sincronizar_pendencias: 'sincronizar pendências',
   editar_organizacao: 'editar a organização',
@@ -277,7 +264,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_agenda: 'gerir a agenda do fundo',
   gerir_solicitacoes: 'triar e encerrar solicitações',
   editar_cadastro: 'editar o cadastro mestre',
-  reconciliar: 'reconciliar o livro com o administrador',
+  reconciliar: 'revisar e publicar a carteira do administrador',
   lancar_evento: 'lançar ou anular evento de cota ou de ativo',
   gerir_enquadramento: 'avaliar o enquadramento e gerir as regras',
   gerir_liquidez: 'avaliar a liquidez e gerir os resgates programados',

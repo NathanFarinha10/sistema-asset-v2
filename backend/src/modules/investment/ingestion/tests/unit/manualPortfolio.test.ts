@@ -117,12 +117,7 @@ describe('ajuste "novo" (ativo do cadastro incluído à mão)', () => {
   it('entra na carteira e recalcula o PL e a cota', () => {
     const source = draft();
     const extra = newLineFor(info, { quantity: 50, price: 2, value: 100 })!;
-    const result = consolidateDailyPortfolio(
-      source,
-      [adjustment],
-      new Map(),
-      new Map([[info.id, extra]]),
-    );
+    const result = consolidateDailyPortfolio(source, [adjustment], new Map([[info.id, extra]]));
     expect(result.lines).toHaveLength(source.lines.length + 1);
     expect(result.lines.at(-1)).toMatchObject({
       instrumentId: info.id,
@@ -138,12 +133,12 @@ describe('ajuste "novo" (ativo do cadastro incluído à mão)', () => {
     source.lines[0] = { ...source.lines[0], instrumentId: info.id };
     const extra = newLineFor(info, { quantity: 50, price: 2, value: 100 })!;
     expect(() =>
-      consolidateDailyPortfolio(source, [adjustment], new Map(), new Map([[info.id, extra]])),
+      consolidateDailyPortfolio(source, [adjustment], new Map([[info.id, extra]])),
     ).toThrow(/já está na carteira/);
   });
 
   it('recusa o ativo que o cadastro não devolveu', () => {
-    expect(() => consolidateDailyPortfolio(draft(), [adjustment], new Map(), new Map())).toThrow(
+    expect(() => consolidateDailyPortfolio(draft(), [adjustment], new Map())).toThrow(
       /não encontrado/,
     );
   });

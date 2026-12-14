@@ -27,7 +27,7 @@ const TITLES: Record<Mode, string> = {
   pretrade: 'Rodar o pré-trade',
   aprovacao: 'Registrar a aprovação',
   ordem: 'Registrar a ordem',
-  conferencia: 'Conferir com o livro',
+  conferencia: 'Conferir com as boletas',
   cancelar: 'Cancelar a operação',
 };
 
@@ -112,7 +112,7 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
           contraparte: counterparty || null,
         };
       case 'conferencia':
-        return { resultado: result, parecer: note || null, lancamentos: entries };
+        return { resultado: result, parecer: note || null, boletas: entries };
       case 'cancelar':
         return { motivo: note };
     }
@@ -243,26 +243,24 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
 
         {mode === 'conferencia' ? (
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-body-md text-ink">
-              Boletas do livro que a executaram
-            </legend>
+            <legend className="mb-1 text-body-md text-ink">Boletas que a executaram</legend>
             {operation.boletas_candidatas.length === 0 ? (
               <p className="text-body-md text-ink-mute">
-                Nenhuma boleta da classe, do mesmo sentido e sem operação desde a aprovação. Lance a
-                boleta em Backoffice › Livro de transações.
+                Nenhuma boleta da classe, do mesmo sentido e sem operação desde a aprovação. O
+                backoffice registra a boleta em Operação › Trading › Boletas.
               </p>
             ) : (
               operation.boletas_candidatas.map((b) => (
-                <label key={b.lancamento_id} className="flex items-start gap-2 text-body-md">
+                <label key={b.boleta_id} className="flex items-start gap-2 text-body-md">
                   <input
                     type="checkbox"
                     className="mt-1"
-                    checked={entries.includes(b.lancamento_id)}
+                    checked={entries.includes(b.boleta_id)}
                     onChange={(event) =>
                       setEntries((current) =>
                         event.target.checked
-                          ? [...current, b.lancamento_id]
-                          : current.filter((id) => id !== b.lancamento_id)
+                          ? [...current, b.boleta_id]
+                          : current.filter((id) => id !== b.boleta_id)
                       )
                     }
                   />
@@ -272,7 +270,7 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
                       {b.instrumento_nome ?? b.descricao}
                     </span>
                     <span className="tnum text-caption text-ink-mute">
-                      {formatNumber(b.quantidade, 6)} · {formatCurrency(b.valor)}
+                      {formatNumber(b.quantidade, 6)} · {formatCurrency(b.valor)} bruto
                     </span>
                   </span>
                 </label>

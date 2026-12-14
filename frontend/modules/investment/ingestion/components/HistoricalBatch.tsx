@@ -31,7 +31,7 @@ const SITUATIONS: Record<BatchRow['situacao'], string> = {
 
 /**
  * Subir Lote Histórico: muitos XMLs de uma vez, publicados como o administrador os traz. Não há
- * carteira paralela nem ajuste (são carteiras antigas, em grande número): vale o XML. Os arquivos
+ * ajuste nem leitura de movimentações (são carteiras antigas, em grande número): vale o XML. Os arquivos
  * vão um a um, para o resultado de cada um aparecer na hora e uma falha não derrubar o resto.
  */
 export function HistoricalBatch({
@@ -91,9 +91,9 @@ export function HistoricalBatch({
     <PanelSection title="Subir Lote Histórico">
       <p className="text-body-md text-ink-secondary">
         Escolha vários XMLs do administrador de uma vez. Cada carteira é publicada no próprio dia,
-        exatamente como o XML a traz: sem comparação com a carteira paralela e sem ajustes. A
-        carteira que não fecha consigo mesma, a de data futura e a de um dia já publicado aqui ficam
-        de fora, com o motivo.
+        exatamente como o XML a traz: sem ajustes e sem leitura de movimentações. A carteira que não
+        fecha consigo mesma, a de data futura e a de um dia já publicado aqui ficam de fora, com o
+        motivo.
       </p>
       <form onSubmit={(event) => void run(event)} className="flex flex-col items-start gap-3">
         <Field label="Arquivos XML" hint="ANBIMA 4.01 · até 25 MB cada · vários de uma vez">

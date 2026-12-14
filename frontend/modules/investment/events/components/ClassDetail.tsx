@@ -66,7 +66,7 @@ export interface ClassDetailProps {
   /** Dentro da página do fundo: sem o link de volta nem o título da classe. */
   embedded?: boolean;
   go: (change: Record<string, string | null>) => void;
-  /** Abre o modal de lançamento já preenchido. */
+  /** Abre o modal de evento já preenchido. */
   onLaunch: (initial: NewEventInitial) => void;
   /** Um pedido foi enviado: a visão recarrega. */
   onChanged: () => void;
@@ -196,8 +196,8 @@ export function ClassDetail({
   const pending = detail.pedidos_pendentes.length;
   const pendingText =
     pending === 1
-      ? '1 pedido de lançamento aguardando aprovação.'
-      : `${pending} pedidos de lançamento aguardando aprovação.`;
+      ? '1 pedido de evento aguardando aprovação.'
+      : `${pending} pedidos de evento aguardando aprovação.`;
   const missingReturn = detail.retorno_bruto === null || detail.retorno_ajustado === null;
 
   return (
@@ -227,14 +227,6 @@ export function ClassDetail({
       {missingReturn ? (
         <PartialDataBanner>
           O retorno desta classe ainda não pôde ser calculado com a série atual.
-        </PartialDataBanner>
-      ) : null}
-      {detail.livro_desde ? (
-        <PartialDataBanner>
-          Esta classe tem livro aberto desde{' '}
-          <span className="tnum">{formatDate(detail.livro_desde)}</span>. O evento de depois dessa
-          data também entra no livro de transações: o pagamento sai do caixa e a cota gerencial o
-          reflete. Os anteriores já estão no saldo inicial.
         </PartialDataBanner>
       ) : null}
       {pending > 0 ? (

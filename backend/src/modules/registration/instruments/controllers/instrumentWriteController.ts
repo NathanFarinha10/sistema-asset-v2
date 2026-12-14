@@ -123,7 +123,7 @@ export const getRecord: RequestHandler<{ id: string }> = async (req, res, next) 
         })),
         uso: {
           linhas_do_administrador: r.usage.adminLines,
-          pernas_do_livro: r.usage.ledgerLegs,
+          boletas_e_movimentacoes: r.usage.boletas + r.usage.fundMovements,
           operacoes: r.usage.operations,
           itens_de_ata: r.usage.committeeItems,
         },

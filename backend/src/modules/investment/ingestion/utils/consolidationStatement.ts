@@ -55,17 +55,6 @@ export interface StatementSide {
   lines: StatementLine[];
 }
 
-/** O que o livro estima para o mesmo dia (carteira paralela); só os totais. */
-export interface StatementParallel {
-  netAssets: number;
-  quotaValue: number | null;
-  quotas: number;
-  assets: number;
-  cash: number;
-  receivables: number;
-  payables: number;
-}
-
 export interface StatementProvision {
   code: string | null;
   direction: 'C' | 'D' | null;
@@ -89,7 +78,6 @@ export interface BalanceRow {
   unit: 'valor' | 'cotas' | 'cota';
   previous: number | null;
   current: number;
-  parallel: number | null;
   /** Atual menos anterior, quando há anterior. */
   change: number | null;
   /** Peso no PL do dia (só para valor). */
@@ -250,15 +238,14 @@ function blockTotals(lines: StatementLine[]): Map<string, number> {
   return totals;
 }
 
-/** Monta o demonstrativo de um dia, comparado com o anterior e com a carteira paralela. */
+/** Monta o demonstrativo de um dia, comparado com o anterior publicado. */
 export function buildConsolidationStatement(input: {
   current: StatementSide;
   previous: StatementSide | null;
-  parallel: StatementParallel | null;
   provisions: StatementProvision[];
   checks: StatementCheck[];
 }): ConsolidationStatement {
-  const { current, previous, parallel } = input;
+  const { current, previous } = input;
   const header = current.header;
   const nonCash = (side: StatementSide) => side.lines.filter((line) => line.block !== 'caixa');
   const cashOf = (side: StatementSide) =>
@@ -277,7 +264,7 @@ export function buildConsolidationStatement(input: {
     id: string,
     label: string,
     kind: BalanceRowKind,
-    values: { current: number; previous?: number | null; parallel?: number | null },
+    values: { current: number; previous?: number | null },
     unit: BalanceRow['unit'] = 'valor',
   ): BalanceRow => {
     const before = values.previous ?? null;
@@ -288,7 +275,6 @@ export function buildConsolidationStatement(input: {
       unit,
       previous: before,
       current: values.current,
-      parallel: values.parallel ?? null,
       change: before === null ? null : values.current - before,
       weight: unit === 'valor' && kind !== 'check' ? weightOf(values.current) : null,
     };
@@ -305,22 +291,18 @@ export function buildConsolidationStatement(input: {
     row('caixa', 'Caixa', 'item', {
       current: cashOf(current),
       previous: previous ? cashOf(previous) : null,
-      parallel: parallel?.cash ?? null,
     }),
     row('ativos', 'Total dos ativos', 'subtotal', {
       current: header.assets,
       previous: prev?.assets ?? null,
-      parallel: parallel ? parallel.assets + parallel.cash : null,
     }),
     row('a_receber', 'A receber', 'item', {
       current: header.receivables,
       previous: prev?.receivables ?? null,
-      parallel: parallel?.receivables ?? null,
     }),
     row('a_pagar', '(−) A pagar', 'item', {
       current: -header.payables,
       previous: prev ? -prev.payables : null,
-      parallel: parallel ? -parallel.payables : null,
     }),
     row('cotas_a_emitir', '(+) Cotas a emitir', 'item', {
       current: header.toIssue,
@@ -337,7 +319,6 @@ export function buildConsolidationStatement(input: {
     row('pl', 'PL informado', 'total', {
       current: header.netAssets,
       previous: prev?.netAssets ?? null,
-      parallel: parallel?.netAssets ?? null,
     }),
     row('pl_diferenca', 'Diferença do PL (informado − conta)', 'check', {
       current: round2(header.netAssets - computedNetAssets(header)),
@@ -350,7 +331,6 @@ export function buildConsolidationStatement(input: {
       {
         current: header.quotas,
         previous: prev?.quotas ?? null,
-        parallel: parallel?.quotas ?? null,
       },
       'cotas',
     ),
@@ -371,7 +351,6 @@ export function buildConsolidationStatement(input: {
       {
         current: header.quotaValue ?? 0,
         previous: prev?.quotaValue ?? null,
-        parallel: parallel?.quotaValue ?? null,
       },
       'cota',
     ),
@@ -525,16 +504,6 @@ export function buildConsolidationStatement(input: {
   } else {
     reading.push(
       'Não há carteira publicada anterior: o demonstrativo mostra só a composição do dia, sem variação.',
-    );
-  }
-  if (parallel) {
-    const diff = header.netAssets - parallel.netAssets;
-    reading.push(
-      `A carteira paralela (livro) estima PL de ${brl(parallel.netAssets)}: ${
-        Math.abs(diff) < 0.01
-          ? 'igual ao informado'
-          : `${signedBrl(diff)} de diferença contra o informado`
-      }.`,
     );
   }
   for (const check of input.checks) {

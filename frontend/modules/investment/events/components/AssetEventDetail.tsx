@@ -4,26 +4,18 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { DataTable } from '@/shared/components/ui/DataTable';
-import { Pill } from '@/shared/components/ui/Pill';
-import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate } from '@/shared/utils/format';
+import { formatDate } from '@/shared/utils/format';
 
 import { useLastReady } from '../hooks/useLastReady';
-import type {
-  AssetEntry,
-  AssetEventDetail as AssetEventDetailData,
-} from '../schemas/assetEvents.schemas';
+import type { AssetEventDetail as AssetEventDetailData } from '../schemas/assetEvents.schemas';
 import { getAssetEvent } from '../services/assetEvents.service';
 import {
-  accountLabel,
   assetEventKey,
   assetOriginLabel,
   assetSituation,
   canAnnulAsset,
-  entryTypeLabel,
-  groupByBook,
   parseAssetEventKey,
 } from '../utils/assetEvents';
 import { APPROVALS_ROUTE, formatInstant, formatPrecise } from '../utils/events';
@@ -55,21 +47,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function legsText(entry: AssetEntry): ReactNode {
-  return (
-    <span className="flex flex-col gap-0.5 py-1">
-      {entry.pernas.map((leg) => (
-        <span key={`${leg.conta}|${leg.quantidade}|${leg.valor}`} className="tnum">
-          {accountLabel(leg.conta)}
-          {leg.quantidade === null ? '' : ` · ${formatPrecise(leg.quantidade)} un.`}
-          {` · ${formatCurrency(leg.valor)}`}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** O evento aberto: campos, quem pediu e aprovou, anulação e os lançamentos por livro. */
+/** O evento aberto: campos, quem pediu e aprovou, anulação. */
 export function AssetEventDetail({
   eventId,
   version,
@@ -139,11 +117,10 @@ function DetailBody({
 }: DetailBodyProps) {
   const fields = { anulado_em: detail.anulado_em, pedido_de_anulacao_id: annulRequestId };
   const situation = assetSituation(fields);
-  const books = groupByBook(detail.lancamentos);
   const isMaturity = detail.tipo === 'vencimento';
   const by = detail.anulado_por ? ` por ${detail.anulado_por}` : '';
   const why = detail.motivo_da_anulacao ? ` Motivo: ${detail.motivo_da_anulacao}.` : '';
-  const annulledText = `Anulado em ${formatInstant(detail.anulado_em)}${by}.${why} Os lançamentos abaixo foram estornados.`;
+  const annulledText = `Anulado em ${formatInstant(detail.anulado_em)}${by}.${why}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -189,43 +166,6 @@ function DetailBody({
           {annulledText}
         </p>
       ) : null}
-
-      <section aria-label="Lançamentos por livro" className="flex flex-col gap-4">
-        <h3 className="text-heading-md text-ink-heading">Lançamentos por livro</h3>
-        {books.length === 0 ? (
-          <EmptyState title="Sem lançamentos no livro">
-            Este evento ainda não gerou lançamentos.
-          </EmptyState>
-        ) : (
-          books.map((book) => (
-            <div key={book.classId} className="flex flex-col gap-2">
-              <h4 className="text-body-md font-medium text-ink-secondary">{book.label}</h4>
-              <DataTable<AssetEntry>
-                caption={`Lançamentos de ${book.label}`}
-                rows={book.entries}
-                getRowKey={(row) => row.id}
-                maxHeight={320}
-                columns={[
-                  {
-                    key: 'data',
-                    header: 'Data',
-                    numeric: true,
-                    render: (row) => formatDate(row.data),
-                  },
-                  { key: 'tipo', header: 'Tipo', render: (row) => entryTypeLabel(row.tipo) },
-                  { key: 'descricao', header: 'Descrição', render: (row) => row.descricao },
-                  { key: 'pernas', header: 'Pernas', render: legsText },
-                  {
-                    key: 'estorno',
-                    header: '',
-                    render: (row) => (row.estornado ? <Pill tone="gold">Estornado</Pill> : null),
-                  },
-                ]}
-              />
-            </div>
-          ))
-        )}
-      </section>
 
       {annulling ? (
         <AssetAnnulModal

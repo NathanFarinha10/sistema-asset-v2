@@ -2,7 +2,7 @@ import { prisma } from '@shared/database/prisma';
 
 /**
  * O que o Dia da operação lê, só leitura e sem importar outros módulos: as carteiras do
- * administrador (com o arquivo de origem), o cadastro, o livro e a cota gerencial.
+ * administrador (com o arquivo de origem), o cadastro e as boletas com liquidação no dia.
  */
 
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
@@ -172,53 +172,13 @@ export async function names(fundIds: string[], classIds: string[]) {
   };
 }
 
-/** As classes com livro aberto e o cálculo mais recente da cota gerencial no dia. */
-export async function books(date: string) {
-  const [cutoffs, valuations] = await Promise.all([
-    prisma.ledgerCutoff.findMany({ select: { classId: true, cutoffDate: true } }),
-    prisma.ledgerValuation.findMany({
-      where: { valuationDate: day(date) },
-      orderBy: [{ classId: 'asc' }, { runAt: 'desc' }],
-      distinct: ['classId'],
-      select: {
-        classId: true,
-        status: true,
-        quotaValue: true,
-        officialQuotaValue: true,
-        differenceBps: true,
-        netAssets: true,
-        officialNetAssets: true,
-        runAt: true,
-      },
-    }),
-  ]);
-  return {
-    withBook: new Map(cutoffs.map((c) => [c.classId, iso(c.cutoffDate)])),
-    valuations: new Map(
-      valuations.map((v) => [
-        v.classId,
-        {
-          status: v.status,
-          quotaValue: num(v.quotaValue),
-          officialQuotaValue: num(v.officialQuotaValue),
-          differenceBps: num(v.differenceBps),
-          netAssets: Number(v.netAssets.toString()),
-          officialNetAssets: num(v.officialNetAssets),
-          runAt: v.runAt,
-        },
-      ]),
-    ),
-  };
-}
-
-/** As liquidações do dia no livro: lançamentos com liquidação na data, não estornados. */
+/**
+ * As liquidações do dia: boletas (compra ou venda) com liquidação na data, não canceladas.
+ * O caixa é o valor líquido com os custos: a compra paga (negativo), a venda recebe (positivo).
+ */
 export async function settlements(date: string) {
-  const rows = await prisma.ledgerEntry.findMany({
-    where: {
-      settlementDate: day(date),
-      kind: { in: ['compra', 'venda', 'aplicacao', 'resgate', 'liquidacao'] },
-      reversedBy: null,
-    },
+  const rows = await prisma.boleta.findMany({
+    where: { settlementDate: day(date), status: { not: 'cancelada' } },
     orderBy: { recordedAt: 'asc' },
     select: {
       id: true,
@@ -226,19 +186,23 @@ export async function settlements(date: string) {
       kind: true,
       tradeDate: true,
       description: true,
-      legs: { select: { account: true, amount: true } },
+      quantity: true,
+      unitPrice: true,
+      costs: true,
     },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    classId: r.classId,
-    kind: r.kind,
-    tradeDate: iso(r.tradeDate),
-    description: r.description,
-    cash: r.legs
-      .filter((l) => l.account === 'caixa')
-      .reduce((s, l) => s + Number(l.amount.toString()), 0),
-  }));
+  return rows.map((r) => {
+    const gross = Number(r.quantity.toString()) * Number(r.unitPrice.toString());
+    const costs = Number(r.costs.toString());
+    return {
+      id: r.id,
+      classId: r.classId,
+      kind: r.kind,
+      tradeDate: iso(r.tradeDate),
+      description: r.description,
+      cash: r.kind === 'compra' ? -(gross + costs) : gross - costs,
+    };
+  });
 }
 
 /* ------------------------------------ eventos próximos ------------------------------------ */

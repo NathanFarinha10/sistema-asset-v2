@@ -152,7 +152,7 @@ export const METRICS: Metric[] = [
     ],
     notes: [
       'Não é a receita apropriada: não tem período, não inclui performance e não divide entre gestoras.',
-      'A receita apropriada dia a dia sai do motor de taxas do livro.',
+      'A receita apropriada dia a dia sai do motor de taxas (feeEngine).',
     ],
   },
   {
@@ -234,27 +234,14 @@ export const METRICS: Metric[] = [
     name: 'Fechamento do dia',
     definition: 'Quantas classes já vistas fecharam a data.',
     formula:
-      'Por classe: sem carteira na data = não recebida; não conciliou = divergente; com livro e sem cota gerencial que confere = a validar; o resto = fechada.',
+      'Por classe: sem carteira na data = não recebida; não conciliou = divergente; conciliou = fechada.',
     unit: 'quantidade',
-    source: 'Carteiras do administrador, ingestão e cota gerencial do livro',
+    source: 'Carteiras do administrador e ingestão',
     owner: 'Operações',
     engine: 'investment/closing › closing.buildClosing 1.0.0',
     seal: 'oficial',
     screens: ['Dashboard Geral › Operações'],
     notes: ['Fundo que nunca teve carteira não aparece: não há como saber que falta.'],
-  },
-  {
-    id: 'cota_oficial_vs_gerencial',
-    name: 'Cota oficial contra gerencial',
-    definition: 'A diferença entre a cota do administrador e a do livro no dia.',
-    formula: '(cota gerencial ÷ cota oficial − 1) em pontos-base; tolerância de 1 pb.',
-    unit: 'pct',
-    source: 'Livro de transações e carteira do administrador',
-    owner: 'Operações',
-    engine: 'investment/ledger › pricing 1.0.0',
-    seal: 'gerencial',
-    screens: ['Dashboard Geral › Operações', 'Operação › Backoffice › Livro de transações'],
-    notes: ['Só existe para as classes com livro aberto.'],
   },
   {
     id: 'taxa_diaria_anualizada',
@@ -364,43 +351,6 @@ export const METRICS: Metric[] = [
     screens: ['Dashboard Geral › Mercado'],
     notes: [
       'A ANBIMA guarda só os últimos dias: o histórico começa na primeira coleta (09/11/2026).',
-    ],
-  },
-  {
-    id: 'quebras_abertas',
-    name: 'Quebras abertas',
-    definition:
-      'O que não bate entre o livro da gestora e a carteira do administrador, por classe.',
-    formula:
-      'Contagem das quebras em situação "aberta": posição, preço, caixa, a receber, a pagar, cotas, PL e cota fora da tolerância, mais a quebra de arquivo que não fecha consigo mesmo.',
-    unit: 'quantidade',
-    source:
-      'Livro de transações (cota gerencial do dia) e carteira do administrador (XML ANBIMA ou memória)',
-    owner: 'Operações',
-    engine: 'investment/reconciliation › reconcile 1.0.0',
-    seal: 'gerencial',
-    screens: ['Operação › Backoffice › Reconciliação'],
-    notes: [
-      'Não é o "conciliada" do sistema anterior, que só dizia que o arquivo fechava consigo mesmo.',
-      'A quebra justificada com aprovação não conta; com outro valor, é quebra nova.',
-    ],
-  },
-  {
-    id: 'pl_nao_explicado_por_preco',
-    name: 'Variação do PL não explicada por preço',
-    definition:
-      'Quanto o PL do administrador mudou entre duas carteiras sem ser marcação nem entrada ou saída de cotista.',
-    formula: 'ΔPL − efeito de preço das linhas − (Δ cotas × cota do dia).',
-    unit: 'BRL',
-    source: 'Duas carteiras do administrador da mesma classe (a do dia e a anterior que existe)',
-    owner: 'Operações',
-    engine: 'investment/reconciliation › investigate.bridge 1.0.0',
-    seal: 'gerencial',
-    screens: ['Operação › Backoffice › Reconciliação'],
-    notes: [
-      'Inclui despesa apropriada e a diferença entre preço de execução e de fechamento: é normal ser pequena.',
-      'Grande, aponta dinheiro fora do arquivo (DAMA, 19/08/2026: liquidação em trânsito).',
-      'É ferramenta de investigação: não cria lançamento.',
     ],
   },
   {
@@ -1502,13 +1452,13 @@ export const METRICS: Metric[] = [
   {
     id: 'boletas_no_periodo',
     name: 'Boletas no período',
-    definition: 'Quantas boletas o livro recebeu no período, de todos os fundos.',
+    definition: 'Quantas boletas foram registradas no período, de todos os fundos.',
     formula:
-      'Contagem das boletas (compra, venda, aplicação e resgate) com data de operação no período, sem as estornadas. A liquidação e o estorno não contam como boleta à parte.',
+      'Contagem das boletas (compra e venda) com data de operação no período, sem as canceladas.',
     unit: 'quantidade',
-    source: 'Livro de transações (lançamentos de origem boleta)',
+    source: 'Boletas registradas (tabela boletas)',
     owner: 'Backoffice',
-    engine: 'investment/trading › boletaBoard 1.0.0',
+    engine: 'investment/trading › boletaBoard 2.0.0',
     seal: 'gerencial',
     screens: ['Operação › Trading › Boletas'],
     notes: ['O período abre nos últimos 30 dias; passa de 500 boletas, a tela avisa que cortou.'],
@@ -1517,18 +1467,18 @@ export const METRICS: Metric[] = [
     id: 'boletas_sem_operacao',
     name: 'Boletas sem operação',
     definition:
-      'Quantas compras e vendas do livro nenhuma operação da esteira explica: uma quebra a investigar.',
+      'Quantas compras e vendas registradas nenhuma operação da esteira explica: uma quebra a investigar.',
     formula:
-      'Contagem das compras e vendas vigentes no período que não estão ligadas a uma operação na conferência. Aplicação e resgate de cotista ficam de fora (não passam pela esteira), e a boleta estornada não conta.',
+      'Contagem das boletas vigentes no período que não estão ligadas a uma operação na conferência. A boleta cancelada não conta.',
     unit: 'quantidade',
-    source: 'Livro de transações e conferência da esteira (trade_operation_bookings)',
+    source: 'Boletas registradas e conferência da esteira (trade_operation_bookings)',
     owner: 'Backoffice',
-    engine: 'investment/trading › boletaBoard 1.0.0',
+    engine: 'investment/trading › boletaBoard 2.0.0',
     seal: 'gerencial',
     screens: ['Operação › Trading › Boletas'],
     notes: [
       'Operação nasce de boleta ou de evento, nunca da diferença entre duas carteiras (regra de dado 1); a boleta sem operação é o inverso e vira pendência com dono.',
-      'Boleta lançada antes da esteira existir aparece aqui: ainda não há operação para ela.',
+      'Boleta registrada antes da esteira existir aparece aqui: ainda não há operação para ela.',
     ],
   },
   {
@@ -1538,9 +1488,9 @@ export const METRICS: Metric[] = [
     formula:
       'Contagem das boletas vigentes no período cuja data de liquidação é depois de hoje (dia de Brasília). Na data de liquidação, a boleta já conta como liquidada.',
     unit: 'quantidade',
-    source: 'Livro de transações (data de liquidação da boleta)',
+    source: 'Boletas registradas (data de liquidação da boleta)',
     owner: 'Backoffice',
-    engine: 'investment/trading › boletaBoard 1.0.0',
+    engine: 'investment/trading › boletaBoard 2.0.0',
     seal: 'gerencial',
     screens: ['Operação › Trading › Boletas'],
     notes: [
@@ -1606,6 +1556,42 @@ export const METRICS: Metric[] = [
     seal: 'oficial',
     screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
     notes: ['A posição se casa entre os dois dias pelo instrumento; sem ele, pelo ISIN ou código.'],
+  },
+  {
+    id: 'movimentacao_sugerida_pela_leitura',
+    name: 'Movimentação sugerida pela leitura do XML',
+    definition:
+      'A compra ou venda que a variação de quantidade de um ativo, entre a carteira publicada anterior e a do dia, sugere. É só uma sugestão: o analista decide se foi movimentação ou outro ajuste (vencimento, amortização, bonificação).',
+    formula:
+      'Quantidade movida = |quantidade do dia − quantidade anterior|; compra se subiu, venda se caiu. Valor estimado = quantidade movida × preço de referência (o do dia, ou o da véspera se a posição foi encerrada). O caixa não entra.',
+    unit: 'BRL',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    owner: 'Backoffice',
+    engine: 'investment/ingestion › movementSuggestions 1.0.0',
+    seal: 'estimado',
+    screens: [
+      'Operação › Backoffice › Nova Carteira (Sugestão de Leitura de Movimentação Realizada)',
+    ],
+    notes: [
+      'Sem carteira anterior publicada não há sugestão. O preço do dia nem sempre é o da operação: o valor é estimado, e o preço informado pelo analista ou o da boleta prevalece na movimentação.',
+    ],
+  },
+  {
+    id: 'valor_da_movimentacao_realizada',
+    name: 'Valor da movimentação realizada',
+    definition:
+      'O valor de uma compra ou venda que o analista confirmou ao subir a carteira, guardada no histórico do fundo.',
+    formula:
+      'Quantidade movida × preço da movimentação (o da boleta que ela cumpriu, o informado pelo analista ou o de referência da leitura).',
+    unit: 'BRL',
+    source: 'Movimentação confirmada pelo analista (fund_movements)',
+    owner: 'Backoffice',
+    engine: 'investment/ingestion › movementDecisions',
+    seal: 'manual',
+    screens: ['Operação › Fundos › Carteira › Movimentações'],
+    notes: [
+      'A movimentação não é apagada: a anulação fica registrada, com o motivo. A movimentação anulada não conta.',
+    ],
   },
 ];
 

@@ -24,7 +24,6 @@ export const CARD_PARAMS = {
   variacao_cota: z.object({ gestora: manager }),
   exposicao_por_classe_ativo: z.object({}),
   fechamento_do_dia: z.object({}),
-  cota_oficial_vs_gerencial: z.object({}),
   taxa_diaria_anualizada: z.object({
     serie: z.enum(['CDI', 'SELIC'], { message: 'Série de taxa diária inválida' }),
   }),

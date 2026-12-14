@@ -152,8 +152,6 @@ describe('unir cadastros (pacote, regra 11)', () => {
   });
 
   it('conta o que foi reapontado', () => {
-    expect(repointedCount({ repointed: { ledger_legs: ['1', '2'], trade_operations: [] } })).toBe(
-      2,
-    );
+    expect(repointedCount({ repointed: { boletas: ['1', '2'], trade_operations: [] } })).toBe(2);
   });
 });

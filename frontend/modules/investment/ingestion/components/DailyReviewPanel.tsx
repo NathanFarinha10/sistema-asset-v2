@@ -16,6 +16,8 @@ import {
   searchDailyInstruments,
   validateDailyPortfolio,
   type DailyAdjustment,
+  type DailyMovementDecision,
+  type DailyMovements as Movements,
   type DailyReview,
   type DailySnapshot,
   type DailyStatement,
@@ -23,6 +25,7 @@ import {
 
 import { ConsolidationStatement } from './ConsolidationStatement';
 import { DailyCorrections } from './DailyCorrections';
+import { DailyMovements, decisionsOf, type DecisionMap } from './DailyMovements';
 import { DailySteps } from './DailySteps';
 import { DailyXmlStart } from './DailyXmlStart';
 
@@ -84,93 +87,25 @@ function Snapshot({ portfolio, title }: { portfolio: DailySnapshot; title: strin
   );
 }
 
-const asAmount = (value: number | null, unit: string) =>
-  unit === 'valor' ? formatCurrency(value) : formatNumber(value, 8);
-
-function Comparison({ review }: { review: DailyReview }) {
-  const { paralela, xml } = review;
+function XmlSummary({ review }: { review: DailyReview }) {
+  const { xml } = review;
   const historical = review.origem.tipo === 'historico';
   return (
-    <PanelSection title={historical ? 'XML do administrador' : 'XML e carteira paralela'}>
+    <PanelSection title="XML do administrador">
       <p className="text-body-md text-ink-secondary tnum">
         {review.arquivo} ·{' '}
         {historical
-          ? 'Publicada pelo lote histórico, sem comparação com a carteira paralela.'
+          ? 'Publicada pelo lote histórico, sem ajustes.'
           : review.base
-            ? `Carteira paralela calculada a partir de ${formatDate(review.base)}`
+            ? `Comparada com a carteira publicada de ${formatDate(review.base)}`
             : 'Primeira carteira da classe, sem posição anterior.'}
       </p>
-      <div className="grid gap-3 md:grid-cols-2">
-        <FiguresBand
-          figures={[
-            { label: 'PL informado no XML', value: formatCurrency(xml.pl) },
-            { label: 'Cota no XML', value: formatNumber(xml.cota, 8) },
-          ]}
-        />
-        {paralela ? (
-          <FiguresBand
-            figures={[
-              {
-                label: 'PL da carteira paralela',
-                value:
-                  paralela.missingPrices.length || review.sem_identificacao.length
-                    ? 'Incompleto'
-                    : formatCurrency(paralela.netAssets),
-                status: 'managerial',
-              },
-              {
-                label: 'Cota da carteira paralela',
-                value: review.sem_identificacao.length
-                  ? 'Incompleta'
-                  : formatNumber(paralela.quotaValue, 8),
-              },
-            ]}
-          />
-        ) : null}
-      </div>
-      {review.sem_identificacao.length ? (
-        <p className="text-overdue">
-          Ativos da posição anterior sem identificação no cadastro (ISIN de preenchimento, como
-          BR0000000000, não identifica): {review.sem_identificacao.join(', ')}. Identifique-os em{' '}
-          <Link className="underline" href="/cadastro/instrumentos">
-            Cadastro → Instrumentos
-          </Link>{' '}
-          e atualize a comparação.
-        </p>
-      ) : null}
-      {paralela?.missingPrices.length ? (
-        <p className="text-overdue">Há ativos sem preço na carteira paralela.</p>
-      ) : null}
-      {paralela ? (
-        <DataTable
-          caption="Diferenças entre XML e carteira paralela"
-          rows={review.divergencias}
-          getRowKey={(row) => row.key}
-          density="dense"
-          emptyMessage="Nenhuma diferença acima da tolerância."
-          columns={[
-            { key: 'item', header: 'Item', render: (row) => row.label },
-            {
-              key: 'xml',
-              header: 'XML',
-              numeric: true,
-              render: (row) => asAmount(row.administrator, row.unit),
-            },
-            {
-              key: 'paralela',
-              header: 'Paralela',
-              numeric: true,
-              render: (row) => asAmount(row.book, row.unit),
-            },
-            {
-              key: 'diferenca',
-              header: 'Diferença',
-              numeric: true,
-              render: (row) => asAmount(row.difference, row.unit),
-            },
-          ]}
-        />
-      ) : null}
+      <FiguresBand
+        figures={[
+          { label: 'PL informado no XML', value: formatCurrency(xml.pl) },
+          { label: 'Cota no XML', value: formatNumber(xml.cota, 8) },
+        ]}
+      />
     </PanelSection>
   );
 }
@@ -211,8 +146,6 @@ function AdjustmentForm({
         motivo,
       });
     if (kind === 'retirar' && line) add({ tipo: kind, ordem: line.ordem, motivo });
-    if (kind === 'incluir')
-      add({ tipo: kind, instrumento: String(data.get('instrumento')), motivo });
     if (kind === 'novo' && instrument) {
       add({
         tipo: kind,
@@ -249,9 +182,6 @@ function AdjustmentForm({
             <option value="linha">Alterar posição do XML</option>
             <option value="retirar">Retirar posição do XML</option>
             <option value="novo">Incluir ativo do cadastro</option>
-            <option value="incluir" disabled={!review.inclusoes.length}>
-              Incluir ativo da carteira paralela
-            </option>
             <option value="saldo">Ajustar saldo ou quantidade de cotas</option>
           </Select>
         </Field>
@@ -315,17 +245,6 @@ function AdjustmentForm({
             </Field>
           </>
         ) : null}
-        {kind === 'incluir' ? (
-          <Field label="Ativo da paralela">
-            <Select name="instrumento" required>
-              {review.inclusoes.map((item) => (
-                <option key={item.instrumento} value={item.instrumento ?? ''}>
-                  {item.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ) : null}
         {kind === 'saldo' ? (
           <>
             <Field label="Saldo">
@@ -363,8 +282,6 @@ function describe(adjustment: DailyAdjustment, review: DailyReview) {
       return `Alterar ${name(adjustment.ordem)}`;
     case 'retirar':
       return `Retirar ${name(adjustment.ordem)}`;
-    case 'incluir':
-      return 'Incluir ativo da carteira paralela';
     case 'novo':
       return 'Incluir ativo do cadastro';
     case 'saldo':
@@ -398,9 +315,11 @@ export function DailyReviewPanel({
 }) {
   const [adjustments, setAdjustments] = useState<DailyAdjustment[]>(review.ajustes);
   const [reason, setReason] = useState('');
+  const [decisions, setDecisions] = useState<DecisionMap>(() => decisionsOf(review.movimentacoes));
   const [validated, setValidated] = useState<{
     consolidado: DailySnapshot;
     demonstrativo: DailyStatement;
+    movimentacoes: Movements;
   } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -411,9 +330,16 @@ export function DailyReviewPanel({
     validated &&
     validated.consolidado.cotas > 0 &&
     validated.consolidado.verificacoes.every((check) => check.ok || check.severity === 'aviso');
+  const movements = validated?.movimentacoes ?? review.movimentacoes;
+  const undecided = published
+    ? 0
+    : movements.sugestoes.filter((item) => !decisions[item.chave]).length;
   const step = published ? 5 : validated ? 3 : 2;
   const input = {
     ajustes: adjustments,
+    movimentacoes: movements.sugestoes.flatMap((item) =>
+      decisions[item.chave] ? [decisions[item.chave]] : []
+    ),
     versao: review.versao,
     ...(reason.trim() ? { motivo: reason.trim() } : {}),
   };
@@ -424,6 +350,10 @@ export function DailyReviewPanel({
     setError('');
     try {
       if (valid) {
+        if (undecided > 0) {
+          setError('Decida as movimentações sugeridas antes de publicar.');
+          return;
+        }
         await publishDailyPortfolio(review.id, input);
         refresh();
       } else {
@@ -476,7 +406,21 @@ export function DailyReviewPanel({
             : 'Demonstrativo da carteira · base XML'
         }
       />
-      <Comparison review={review} />
+      <XmlSummary review={review} />
+      <DailyMovements
+        movements={movements}
+        decisions={decisions}
+        editable={!locked && canReview}
+        onDecide={(key: string, decision: DailyMovementDecision | null) => {
+          setDecisions((current) => {
+            const next = { ...current };
+            if (decision) next[key] = decision;
+            else delete next[key];
+            return next;
+          });
+          setError('');
+        }}
+      />
       <Snapshot
         portfolio={validated?.consolidado ?? review.consolidado ?? review.xml}
         title={
@@ -539,6 +483,11 @@ export function DailyReviewPanel({
               de novo.
             </p>
           ) : null}
+          {valid && undecided > 0 ? (
+            <p role="alert" className="text-overdue">
+              Faltam {undecided} decisão(ões) sobre as movimentações sugeridas.
+            </p>
+          ) : null}
           {valid ? (
             <p className="text-body-md text-ink-secondary">
               Ao publicar, a carteira de {formatDate(review.data)} passa a valer no histórico
@@ -554,7 +503,7 @@ export function DailyReviewPanel({
             <Button
               variant="primary"
               onClick={() => void advance()}
-              disabled={busy || Boolean(validated && !valid)}
+              disabled={busy || Boolean(validated && !valid) || Boolean(valid && undecided > 0)}
             >
               {busy ? 'Processando…' : valid ? 'Publicar carteira' : 'Validar carteira e ajustes'}
             </Button>

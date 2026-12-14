@@ -87,14 +87,10 @@ describe('descrição da rota', () => {
   });
 
   it('o verbo segue o método', () => {
-    const base = { pathname: '/investment/ledger/entries/9', routePath: '/entries/:id' };
-    expect(describeRoute({ ...base, method: 'PATCH' }).summary).toBe(
-      'Alterou · Livro de transações',
-    );
-    expect(describeRoute({ ...base, method: 'PUT' }).summary).toBe('Alterou · Livro de transações');
-    expect(describeRoute({ ...base, method: 'DELETE' }).summary).toBe(
-      'Excluiu · Livro de transações',
-    );
+    const base = { pathname: '/investment/trading/operations/9', routePath: '/operations/:id' };
+    expect(describeRoute({ ...base, method: 'PATCH' }).summary).toBe('Alterou · Trading');
+    expect(describeRoute({ ...base, method: 'PUT' }).summary).toBe('Alterou · Trading');
+    expect(describeRoute({ ...base, method: 'DELETE' }).summary).toBe('Excluiu · Trading');
   });
 
   it('rota na raiz do módulo não tem recurso nem id', () => {

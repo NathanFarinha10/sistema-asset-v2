@@ -38,18 +38,11 @@ describe('canAccessDevPanel', () => {
 });
 
 describe('canDo (espelho das capacidades da API)', () => {
-  it('só Operações e Administrador lançam, estornam e enviam arquivo', () => {
+  it('só Operações e Administrador lançam boleta e enviam arquivo', () => {
     expect(canDo('Operações', 'lancar_boleta')).toBe(true);
-    expect(canDo('Administrador', 'estornar_lancamento')).toBe(true);
+    expect(canDo('Administrador', 'lancar_boleta')).toBe(true);
     expect(canDo('Diretor de gestão', 'lancar_boleta')).toBe(false);
     expect(canDo('Trader', 'enviar_arquivo')).toBe(false);
-  });
-
-  it('a cota gerencial também é calculada por gestão, risco e controller', () => {
-    expect(canDo('Diretor de gestão', 'calcular_cota')).toBe(true);
-    expect(canDo('Analista de risco e compliance', 'calcular_cota')).toBe(true);
-    expect(canDo('Controller', 'calcular_cota')).toBe(true);
-    expect(canDo('Analista de investimentos', 'calcular_cota')).toBe(false);
   });
 
   it('a organização é editada pelo Administrador e pelo Diretor de gestão', () => {

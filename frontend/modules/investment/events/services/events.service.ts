@@ -51,9 +51,9 @@ export async function previewList(input: {
   return previewResponseSchema.parse(body);
 }
 
-/** Abre o pedido de lançamento; outra pessoa aprova. */
+/** Abre o pedido do evento; outra pessoa aprova. */
 export async function createEvents(body: CreateBody): Promise<CreateResult> {
-  const result = await post('', body, 'O pedido de lançamento não foi enviado.');
+  const result = await post('', body, 'O pedido do evento não foi enviado.');
   return createResponseSchema.parse(result);
 }
 

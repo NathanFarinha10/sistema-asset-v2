@@ -38,17 +38,6 @@ export type ApprovalList = z.infer<typeof approvalListSchema>;
 export type ApprovalView = 'pendentes' | 'meus' | 'decididos';
 export type ApprovalDecision = 'aprovar' | 'devolver' | 'cancelar';
 
-/** O "antes" do estorno: os lançamentos que serão anulados. */
-export const reversalBeforeSchema = z.object({
-  lancamentos: z.array(
-    z.object({
-      id: z.string(),
-      tipo: z.string(),
-      data_operacao: z.string(),
-      descricao: z.string(),
-    })
-  ),
-});
 export const effectSchema = z.object({ efeito: z.string() });
 
 /** O "antes" genérico: pares de rótulo e valor (a união de cadastros, por exemplo). */

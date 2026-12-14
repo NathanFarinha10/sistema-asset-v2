@@ -17,11 +17,11 @@ const rank = (source: string) => {
 };
 
 /**
- * As classes, com o nome do fundo e o corte do livro. A classe encerrada (zerada no resgate
+ * As classes, com o nome do fundo. A classe encerrada (zerada no resgate
  * total) também entra, com a última versão que teve: ela pode ter evento.
  */
 export async function classes() {
-  const [versions, funds, cutoffs] = await Promise.all([
+  const [versions, funds] = await Promise.all([
     prisma.fundClassVersion.findMany({
       where: { knownTo: null },
       orderBy: { validFrom: 'asc' },
@@ -37,10 +37,8 @@ export async function classes() {
       orderBy: { validFrom: 'asc' },
       select: { fundId: true, name: true },
     }),
-    prisma.ledgerCutoff.findMany({ select: { classId: true, cutoffDate: true } }),
   ]);
   const fundNames = new Map(funds.map((f) => [f.fundId, f.name]));
-  const cutoffOf = new Map(cutoffs.map((c) => [c.classId, iso(c.cutoffDate)]));
   // A versão mais recente de cada classe (a lista vem em ordem de vigência).
   const latest = new Map(versions.map((v) => [v.classId, v]));
   return [...latest.values()]
@@ -49,7 +47,6 @@ export async function classes() {
       className: v.name,
       fundId: v.fundClass.fundId,
       fundName: fundNames.get(v.fundClass.fundId) ?? '—',
-      cutoffDate: cutoffOf.get(v.classId) ?? null,
       ended: v.validTo !== null,
     }))
     .sort((a, b) => a.fundName.localeCompare(b.fundName) || a.className.localeCompare(b.className));

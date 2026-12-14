@@ -8275,7 +8275,7 @@
         ],
         "responses": {
           "200": {
-            "description": "XML, origem (xml, manual ou histórico), carteira paralela, diferenças, ajustes e consolidado já publicados e o demonstrativo da consolidação (balanço, ponte do PL, contas, composição, posições e provisões)"
+            "description": "XML, origem (xml, manual ou histórico), comparação com a carteira publicada anterior, ajustes e consolidado já publicados, o demonstrativo da consolidação (balanço, ponte do PL, contas, composição, posições e provisões) e `movimentacoes`: as boletas registradas do período e as sugestões de leitura de movimentação realizada, com a decisão já salva"
           }
         }
       }
@@ -8363,7 +8363,7 @@
     "/investment/ingestion/daily/historical": {
       "post": {
         "summary": "Lote histórico: publica a carteira do XML como ele a traz",
-        "description": "Um arquivo por chamada (a tela envia o lote um a um). Sem comparação com a carteira paralela e sem ajustes: vale o XML. Cada carteira do arquivo que é da classe é publicada na própria data; a que não fecha consigo mesma, a de data futura, a com dado pendente e a de um dia que já tem carteira publicada pela Nova Carteira ficam de fora, com o motivo. A versão que já estava no histórico oficial do dia fica como anterior (nada é apagado). Não dispara a reavaliação dos controles. Requer `enviar_arquivo` e `reconciliar`.\n\n**Campos obrigatórios:** `classe` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
+        "description": "Um arquivo por chamada (a tela envia o lote um a um). Sem leitura de movimentações e sem ajustes: vale o XML. Cada carteira do arquivo que é da classe é publicada na própria data; a que não fecha consigo mesma, a de data futura, a com dado pendente e a de um dia que já tem carteira publicada pela Nova Carteira ficam de fora, com o motivo. A versão que já estava no histórico oficial do dia fica como anterior (nada é apagado). Não dispara a reavaliação dos controles. Requer `enviar_arquivo` e `reconciliar`.\n\n**Campos obrigatórios:** `classe` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8396,7 +8396,7 @@
     "/investment/ingestion/daily/reviews/{id}/preview": {
       "post": {
         "summary": "Valida a carteira consolidada",
-        "description": "Cada ajuste leva o seu motivo. Os tipos são `linha` (alterar posição), `retirar`, `incluir` (ativo da carteira paralela) e `novo` (ativo do cadastro, com quantidade, preço e valor; carteira manual), e `saldo`.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral).",
+        "description": "Cada ajuste leva o seu motivo. Os tipos são `linha` (alterar posição), `retirar`, `novo` (ativo do cadastro, com quantidade, preço e valor; carteira manual) e `saldo`. Devolve também `movimentacoes`: as sugestões de leitura de movimentação realizada e as boletas do período.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral) e `movimentacoes` (decisões sobre as sugestões; cada uma com `chave`, `decisao` = `movimentacao` ou `ajuste`, e opcionalmente `boleta_id`, `registrar_boleta`, `preco` e `nota`).",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8417,7 +8417,7 @@
     "/investment/ingestion/daily/reviews/{id}/publish": {
       "post": {
         "summary": "Publica a carteira consolidada no histórico oficial",
-        "description": "Quem revisa publica, sem aprovação de outra pessoa (13/12/2026; a anulação da carteira publicada continua passando por aprovação). Confere de novo que a comparação não mudou e que o consolidado fecha; o retrato do que foi revisado (ajustes, consolidado, comparação e demonstrativo) fica guardado com a revisão. Requer `reconciliar`.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados, pode ser vazia) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral).",
+        "description": "Quem revisa publica, sem aprovação de outra pessoa (13/12/2026; a anulação da carteira publicada continua passando por aprovação). Confere de novo que a comparação e as boletas não mudaram e que o consolidado fecha; o retrato do que foi revisado (ajustes, consolidado, comparação, demonstrativo e decisões de movimentação) fica guardado com a revisão. Toda sugestão de leitura de movimentação exige uma decisão (`MOVIMENTACAO_SEM_DECISAO`); as decididas como `movimentacao` entram em Fundos › Movimentações, na mesma transação da publicação, e cumprem (ou registram) a boleta indicada. Requer `reconciliar`.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados, pode ser vazia) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral) e `movimentacoes` (decisões sobre as sugestões; cada uma com `chave`, `decisao` = `movimentacao` ou `ajuste`, e opcionalmente `boleta_id`, `registrar_boleta`, `preco` e `nota`).",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8463,7 +8463,7 @@
     "/investment/ingestion/daily/reviews/{id}/void": {
       "post": {
         "summary": "Anula a carteira do dia e o upload",
-        "description": "Nada é apagado: o upload e a revisão ficam guardados, mas deixam de valer. Antes da publicação a anulação é imediata (200); carteira publicada abre um pedido de anulação que outra pessoa aprova (202).\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "Nada é apagado: o upload e a revisão ficam guardados, mas deixam de valer. Antes da publicação a anulação é imediata (200); carteira publicada abre um pedido de anulação que outra pessoa aprova (202); ao anular a carteira publicada, as movimentações que ela confirmou são anuladas junto.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -9728,669 +9728,10 @@
         }
       }
     },
-    "/investment/ledger/books": {
-      "get": {
-        "summary": "Lista os livros",
-        "description": "Toda classe em vigor, com o fundo e quantos lançamentos tem. A classe com saldo inicial carregado traz o corte dela; a sem corte traz 2026-12-01, o dia em que o livro de todas passou a valer (ADR 0003, adendo de 11/12/2026). Os livros com corte próprio vêm primeiro.",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Livros",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "livros": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/ledger/classes/{classId}/entries": {
-      "get": {
-        "summary": "Extrato da classe",
-        "description": "Os lançamentos, do mais recente para o mais antigo, com as pernas, o documento de origem e o estorno quando houver.",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "classId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da classe do fundo"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Extrato",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "lancamentos": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/ledger/classes/{classId}/book": {
-      "get": {
-        "summary": "O livro num dia",
-        "description": "A carteira da classe vigente em `data`, como o livro sabia em `conhecido`: ativos (quantidade e custo), caixa, a receber, a pagar e cotas. Sem preço: o valor e a cota gerencial vêm do motor de valor.",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "classId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da classe do fundo"
-          },
-          {
-            "name": "data",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            },
-            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
-          },
-          {
-            "name": "conhecido",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            },
-            "description": "Como o livro sabia em (AAAA-MM-DD). Ausente = agora."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Livro",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "livro": {
-                      "type": "object"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Data inválida (REQUEST_VALIDATION_ERROR)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/ledger/classes/{classId}/boletas": {
-      "post": {
-        "summary": "Lança uma boleta",
-        "description": "Compra, venda, aplicação ou resgate, a partir do documento. A quantidade muda na data da operação; o caixa, na de liquidação (até lá, a pagar ou a receber). A venda baixa o custo médio. Recusa operação no dia do corte ou antes, data futura, venda acima do que o livro tem e lançamento que deixaria venda posterior sem posição.\n\n**Campos obrigatórios:** `tipo`, `data_operacao`, `data_liquidacao`, `quantidade`, `preco`, `documento.tipo`; `instrumento_id` na compra e na venda.\n\n**Campos opcionais:** `custos` (padrão 0), `documento.numero`, `documento.observacao`.",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "classId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da classe do fundo"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "tipo",
-                  "data_operacao",
-                  "data_liquidacao",
-                  "quantidade",
-                  "preco",
-                  "documento"
-                ],
-                "properties": {
-                  "tipo": {
-                    "type": "string",
-                    "enum": ["compra", "venda", "aplicacao", "resgate"]
-                  },
-                  "data_operacao": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "data_liquidacao": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "instrumento_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  },
-                  "quantidade": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
-                  },
-                  "preco": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
-                  },
-                  "custos": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "documento": {
-                    "type": "object",
-                    "required": ["tipo"],
-                    "properties": {
-                      "tipo": {
-                        "type": "string",
-                        "enum": [
-                          "nota_de_corretagem",
-                          "boletim_de_subscricao",
-                          "extrato",
-                          "ordem",
-                          "outro"
-                        ]
-                      },
-                      "numero": {
-                        "type": "string",
-                        "nullable": true
-                      },
-                      "observacao": {
-                        "type": "string",
-                        "nullable": true
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Boleta lançada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "boleta": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "lancamentos": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        },
-                        "valor_bruto": {
-                          "type": "number"
-                        },
-                        "valor_liquido": {
-                          "type": "number"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Boleta inválida (REQUEST_VALIDATION_ERROR, BOLETA_INVALIDA, ANTES_DO_CORTE, DATA_FUTURA, ATIVO_INEXISTENTE)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Deixaria posição negativa depois (POSICAO_NEGATIVA)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/ledger/entries/{id}/reverse": {
-      "post": {
-        "summary": "Pede o estorno de um lançamento",
-        "description": "O estorno passa pelo segundo olho (pacote atividades): confere as regras do estorno e abre um pedido em Atividades › Aprovações. Quem estorna é a aprovação de outra pessoa, que confere as regras de novo. Um pedido aberto por boleta (`PEDIDO_JA_ABERTO`). Requer `estornar_lancamento`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 letras).\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id do lançamento"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["motivo"],
-                "properties": {
-                  "motivo": {
-                    "type": "string",
-                    "minLength": 5
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Pedido aberto: `pedido.id` e os lançamentos que serão anulados"
-          },
-          "400": {
-            "description": "Estorno de estorno ou do saldo inicial"
-          },
-          "409": {
-            "description": "Já estornado, posição negativa ou pedido já aberto"
-          }
-        }
-      }
-    },
-    "/investment/ledger/classes/{classId}/valuations": {
-      "post": {
-        "summary": "Calcula a cota gerencial de um dia",
-        "description": "Avalia o livro do dia pela hierarquia de preços e compara com a cota do administrador (XML ANBIMA). Selo: `oficial` (dentro de 1 pb), `quebra`, `estimado` (algum preço com mais de 4 dias), `gerencial` ou `incompleta` (falta preço). Cada cálculo é uma execução gravada, com os preços usados, as versões e a política; recalcular grava outra.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data` (padrão hoje), `conhecido` (padrão agora).",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "classId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da classe do fundo"
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "data": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "conhecido": {
-                    "type": "string",
-                    "format": "date"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Cota calculada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "cota_gerencial": {
-                      "type": "object"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Data inválida, antes do corte ou futura (REQUEST_VALIDATION_ERROR, ANTES_DO_CORTE, DATA_FUTURA)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice, Gestão, Risco e compliance.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "summary": "Histórico da cota gerencial",
-        "description": "O cálculo que vale em cada dia já calculado (o mais recente do dia), do mais novo para o mais antigo.",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "classId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da classe do fundo"
-          },
-          {
-            "name": "limite",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500,
-              "default": 60
-            },
-            "description": "Quantos dias"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Cotas",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "cotas": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/ledger/classes/{classId}/valuation": {
-      "get": {
-        "summary": "A cota gerencial de um dia",
-        "description": "O cálculo que vale no dia: PL, cota, selo, cota oficial e diferença, e cada ativo com preço, fonte, data e se é antigo. `desatualizada` indica lançamento ou carteira de fonte conhecidos depois do cálculo. Sem cálculo no dia, `cota_gerencial` é nulo.",
-        "tags": ["Operação › Backoffice › Livro de transações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "classId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da classe do fundo"
-          },
-          {
-            "name": "data",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            },
-            "description": "O dia (AAAA-MM-DD). Ausente = hoje."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Cota do dia",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "cota_gerencial": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Data inválida (REQUEST_VALIDATION_ERROR)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/investment/funds": {
       "get": {
         "summary": "Fundos no dia",
-        "description": "Cada fundo do cadastro com as classes e, por classe, a última carteira até `data`, há quantos dias, a última do administrador (XML) e o livro, se aberto. O PL do fundo só é somado quando todas as classes vivas estão no mesmo dia; senão vem nulo, com o motivo em `pl_ausente` (`sem_carteira`, `classe_sem_carteira`, `datas_diferentes`).",
+        "description": "Cada fundo do cadastro com as classes e, por classe, a última carteira até `data`, há quantos dias, e a última do administrador (XML). O PL do fundo só é somado quando todas as classes vivas estão no mesmo dia; senão vem nulo, com o motivo em `pl_ausente` (`sem_carteira`, `classe_sem_carteira`, `datas_diferentes`).",
         "tags": ["Operação › Fundos"],
         "security": [
           {
@@ -18813,6 +18154,293 @@
         }
       }
     },
+    "/investment/movements": {
+      "get": {
+        "summary": "Lista as movimentações realizadas do fundo",
+        "description": "Compras e vendas que o analista confirmou ao subir a carteira (leitura do XML), da mais recente para a mais antiga. Sem `anuladas=true`, as anuladas não aparecem. Cada linha traz a boleta que cumpriu, quando há, e a carteira que a confirmou.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `fundo_id`, `classe_id`, `instrumento_id`, `de`, `ate`, `sentido` (`compra` ou `venda`) e `anuladas` (`true` ou `false`).",
+        "tags": ["Operação › Fundos › Movimentações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fundo_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classe_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrumento_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "de",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sentido",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["compra", "venda"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "anuladas",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "default": "false"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`limitado` e `movimentacoes` (id, fundo, classe, instrumento, ativo, sentido, data, quantidade, preço, valor, origem, boleta, carteira_id, sugestao, nota, registro e anulação)"
+          }
+        }
+      }
+    },
+    "/investment/movements/{id}/annul": {
+      "post": {
+        "summary": "Anula uma movimentação realizada",
+        "description": "Nada é apagado: a movimentação fica no histórico como anulada, com o motivo. A boleta que ela cumpriu volta a ficar registrada (ou é cancelada, se nasceu da própria leitura do XML). Requer `reconciliar`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 letras).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Fundos › Movimentações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A movimentação anulada"
+          },
+          "409": {
+            "description": "`JA_ANULADA`"
+          }
+        }
+      }
+    },
+    "/investment/movements/boletas": {
+      "post": {
+        "summary": "Registra uma boleta de compra ou venda",
+        "description": "O backoffice registra o que leu no documento. A boleta não move carteira nem caixa: fica `registrada` até a carteira do XML mostrar a operação e o analista a confirmar. Aplicação e resgate de cotistas seguem pelos fluxos de capital. Requer `lancar_boleta`.\n\n**Campos obrigatórios:** `classe_id`, `tipo` (`compra` ou `venda`), `data_operacao`, `instrumento_id`, `quantidade`, `preco` e `documento` (com `tipo`).\n\n**Campos opcionais:** `data_liquidacao`, `custos` (padrão 0), `contraparte`, `descricao`, `documento.numero` e `documento.observacao`.",
+        "tags": ["Operação › Fundos › Movimentações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "classe_id",
+                  "tipo",
+                  "data_operacao",
+                  "instrumento_id",
+                  "quantidade",
+                  "preco",
+                  "documento"
+                ],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["compra", "venda"]
+                  },
+                  "data_operacao": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "data_liquidacao": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "preco": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "custos": {
+                    "type": "number",
+                    "minimum": 0,
+                    "default": 0
+                  },
+                  "contraparte": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "descricao": {
+                    "type": "string"
+                  },
+                  "documento": {
+                    "type": "object",
+                    "required": ["tipo"],
+                    "properties": {
+                      "tipo": {
+                        "type": "string",
+                        "enum": [
+                          "nota_de_corretagem",
+                          "boletim_de_subscricao",
+                          "extrato",
+                          "ordem",
+                          "outro"
+                        ]
+                      },
+                      "numero": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "observacao": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`id` da boleta"
+          },
+          "404": {
+            "description": "`CLASSE_NAO_ENCONTRADA` ou `ATIVO_NAO_ENCONTRADO`"
+          }
+        }
+      }
+    },
+    "/investment/movements/boletas/{id}/cancel": {
+      "post": {
+        "summary": "Cancela uma boleta registrada",
+        "description": "Nada é apagado: a boleta fica como cancelada, com o motivo. Boleta já cumprida por uma movimentação não se cancela: anule a movimentação. Requer `lancar_boleta`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 letras).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Fundos › Movimentações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A boleta cancelada"
+          },
+          "409": {
+            "description": "`BOLETA_CANCELADA` ou `BOLETA_CUMPRIDA`"
+          }
+        }
+      }
+    },
     "/investment/trading/simulator/context": {
       "get": {
         "summary": "Contexto do Simulador: classe, carteira-base e o que se pode operar",
@@ -19031,7 +18659,7 @@
     "/investment/trading/boletas": {
       "get": {
         "summary": "Quadro de boletas",
-        "description": "As boletas do livro (compra, venda, aplicação e resgate) de todos os fundos num período, só leitura. Cada uma traz a liquidação (liquidada quando a data chegou) e a operação da esteira que a executou; compra ou venda sem operação é o controle \"boleta sem operação\". Sem `de` e `ate`, abre nos últimos 30 dias. O resumo conta o período inteiro, mesmo com o filtro `vinculo`. Passando de 500 boletas, `limitado` vem verdadeiro.",
+        "description": "As boletas registradas (compra e venda) de todos os fundos num período, só leitura. Cada uma traz a quantidade, o preço unitário, os custos, o valor bruto e o líquido (compra soma os custos, venda desconta), a liquidação (liquidada quando a data chegou; sem data de liquidação, vale a da operação), a origem (`manual` ou `leitura_do_xml`) e a operação da esteira que a executou; a boleta sem operação é o controle \"boleta sem operação\", e a cancelada vem à parte, sem pesar nos alertas. Sem `de` e `ate`, abre nos últimos 30 dias. O resumo conta o período inteiro, mesmo com o filtro `vinculo`. Passando de 500 boletas, `limitado` vem verdadeiro.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -19065,13 +18693,13 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["ligada", "sem_operacao", "fora_da_esteira", "estornada"]
+              "enum": ["ligada", "sem_operacao", "cancelada"]
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "O período, o resumo (`boletas`, `sem_operacao`, `a_liquidar`, `estornadas`) e as boletas",
+            "description": "O período, o resumo (`boletas`, `sem_operacao`, `a_liquidar`, `canceladas`) e as boletas",
             "content": {
               "application/json": {
                 "schema": {
@@ -19819,8 +19447,8 @@
     },
     "/investment/trading/operations/{id}/check": {
       "post": {
-        "summary": "Confere com as boletas do livro",
-        "description": "Liga as boletas (mesma classe, mesmo sentido, não estornadas, sem outra operação) e conclui a operação. Sem resultado negativo, pede ao menos uma boleta. Quem registrou a ordem não confere.\n\n**Campos obrigatórios:** `resultado`.\n\n**Campos opcionais:** `parecer`, `lancamentos`.",
+        "summary": "Confere com as boletas",
+        "description": "Liga as boletas (mesma classe, mesmo sentido, não canceladas, sem outra operação, e do mesmo ativo quando a operação tem ativo) e conclui a operação. Sem resultado negativo, pede ao menos uma boleta. Quem registrou a ordem não confere.\n\n**Campos obrigatórios:** `resultado`.\n\n**Campos opcionais:** `parecer`, `boletas` (ids das boletas que executaram a operação).",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
@@ -19855,7 +19483,7 @@
                     "type": "string",
                     "nullable": true
                   },
-                  "lancamentos": {
+                  "boletas": {
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -21639,7 +21267,7 @@
     "/investment/closing/day": {
       "get": {
         "summary": "Dia da operação",
-        "description": "O fechamento por classe já vista (não recebida, não conciliou, a validar, fechada), a cota oficial contra a gerencial das classes com livro e as liquidações do livro na data. Classe encerrada no cadastro não espera carteira.",
+        "description": "O fechamento por classe já vista (não recebida, não conciliou, a validar, fechada), os controles de cada fundo (enquadramento, liquidez e risco) e as liquidações do dia (boletas não canceladas com liquidação na data, com `boleta_id`). Classe encerrada no cadastro não espera carteira.",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -22415,7 +22043,7 @@
     "/task/agenda/overview": {
       "get": {
         "summary": "O que vence ou acontece no intervalo",
-        "description": "Vencimentos do intervalo (com os atrasados de antes na frente), contratos vencidos ou a vencer em 60 dias e liquidações do livro.",
+        "description": "Vencimentos do intervalo (com os atrasados de antes na frente), contratos vencidos ou a vencer em 60 dias e liquidações de boletas.",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23021,7 +22649,7 @@
     "/task/approvals/{id}/decision": {
       "post": {
         "summary": "Aprova, devolve ou cancela um pedido",
-        "description": "Aprovar executa o pedido pelo executor do tipo (o estorno, no livro), que confere as regras de novo; se a execução falhar, o pedido volta a pendente. Quem pediu não aprova nem devolve (`AUTOAPROVACAO`); aprovar e devolver pedem a capacidade do tipo; cancelar é de quem pediu.\n\n**Campos obrigatórios:** `decisao` (`aprovar`, `devolver` ou `cancelar`).\n\n**Campos opcionais:** `observacao` (obrigatória ao devolver).",
+        "description": "Aprovar executa o pedido pelo executor do tipo, que confere as regras de novo; se a execução falhar, o pedido volta a pendente. Quem pediu não aprova nem devolve (`AUTOAPROVACAO`); aprovar e devolver pedem a capacidade do tipo; cancelar é de quem pediu.\n\n**Campos obrigatórios:** `decisao` (`aprovar`, `devolver` ou `cancelar`).\n\n**Campos opcionais:** `observacao` (obrigatória ao devolver).",
         "tags": ["Atividades › Aprovações"],
         "security": [
           {
@@ -23704,7 +23332,7 @@
     "/registration/instruments/{id}/end": {
       "post": {
         "summary": "Encerra um cadastro criado à mão",
-        "description": "Só o instrumento criado à mão e sem uso (carteira, livro, operação, ata). A vigência termina e o histórico fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "description": "Só o instrumento criado à mão e sem uso (carteira, boleta, movimentação, operação, ata). A vigência termina e o histórico fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -27459,412 +27087,6 @@
         }
       }
     },
-    "/investment/reconciliation/overview": {
-      "get": {
-        "summary": "As classes e a situação de cada uma",
-        "description": "Para cada classe com carteira ou livro: desde quando o livro está aberto, a última carteira do administrador, a última execução e as quebras abertas, justificadas e resolvidas. Traz a versão do motor, as tolerâncias, o catálogo de causas e as métricas da tela.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Não autenticado"
-          }
-        }
-      }
-    },
-    "/investment/reconciliation/runs": {
-      "post": {
-        "summary": "Reconcilia o livro de uma classe com o administrador num dia",
-        "description": "Compara posição (por instrumento, com os lotes somados), preço, caixa, a receber, a pagar, cotas, PL e cota. A quebra nova abre com pendência na fila do backoffice; a que continua é atualizada; a que sumiu fecha como resolvida. A diferença já justificada, com o mesmo valor, não reabre. O livro é o da cota gerencial do dia: se ela não foi calculada, ou há lançamento depois dela, a rota recusa. Requer `reconciliar`.\n\n**Campos obrigatórios:** `classe_id`, `data`.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Executada: `execucao_id`, `quebras`, `novas`, `mantidas`, `resolvidas`, `ja_justificadas`"
-          },
-          "400": {
-            "description": "Antes do corte do livro"
-          },
-          "404": {
-            "description": "Classe ou carteira do administrador não encontrada"
-          },
-          "409": {
-            "description": "Livro não aberto, cota gerencial não calculada ou desatualizada, ou arquivo que não fecha"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["classe_id", "data"],
-                "properties": {
-                  "classe_id": {
-                    "type": "string",
-                    "description": "A classe",
-                    "format": "uuid"
-                  },
-                  "data": {
-                    "type": "string",
-                    "description": "O dia (AAAA-MM-DD), no corte do livro ou depois"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/reconciliation/file-checks": {
-      "post": {
-        "summary": "Confere os arquivos que não fecham consigo mesmos",
-        "description": "As carteiras do administrador em que ativos + a receber − a pagar não dá o PL (ou a soma das linhas não dá os ativos) viram **uma quebra por classe**, com quantas carteiras, o período e a diferença refeita pelo cabeçalho. Requer `reconciliar`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "`classes`, `carteiras`, `novas`, `mantidas`"
-          }
-        }
-      }
-    },
-    "/investment/reconciliation/investigation": {
-      "get": {
-        "summary": "A carteira do administrador de um dia contra a anterior que existe",
-        "description": "Ferramenta de investigação: linha a linha por instrumento (lotes somados), com o efeito de quantidade e o de preço; o saldo das provisões por código e sentido; a ponte do PL; a variação do PL que não é preço nem cotista; e sugestões de causa (\"parece venda\", \"troca de código\", \"giro de caixa\", \"valor fora do arquivo\"). Sugestão não é lançamento.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "404": {
-            "description": "Classe sem carteira, ou sem carteira nesse dia"
-          }
-        },
-        "parameters": [
-          {
-            "name": "classe_id",
-            "in": "query",
-            "description": "A classe",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true
-          },
-          {
-            "name": "data",
-            "in": "query",
-            "description": "O dia (AAAA-MM-DD); padrão: a carteira mais recente",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/investment/reconciliation/breaks": {
-      "get": {
-        "summary": "Lista as quebras",
-        "description": "Com o livro, o administrador, a diferença (administrador − livro), o tamanho em reais, desde quando, a causa apontada e se há pedido de justificativa aguardando aprovação.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Não autenticado"
-          }
-        },
-        "parameters": [
-          {
-            "name": "situacao",
-            "in": "query",
-            "description": "Filtra pela situação",
-            "schema": {
-              "type": "string",
-              "enum": ["aberta", "resolvida", "justificada"]
-            }
-          },
-          {
-            "name": "classe_id",
-            "in": "query",
-            "description": "Filtra pela classe",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "fundo_id",
-            "in": "query",
-            "description": "Filtra pelo fundo",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ]
-      }
-    },
-    "/investment/reconciliation/breaks/{id}": {
-      "get": {
-        "summary": "A quebra por inteiro",
-        "description": "Os dois lados, os detalhes (na quebra de arquivo, a conta e as carteiras), a causa, quem apontou e o histórico (abertura, mudança de valor, causa, chamado, pedido de justificativa, justificativa, resolução).",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "404": {
-            "description": "Quebra não encontrada"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ]
-      }
-    },
-    "/investment/reconciliation/breaks/{id}/cause": {
-      "post": {
-        "summary": "Aponta a causa de uma quebra aberta",
-        "description": "A causa é dita por uma pessoa, nunca deduzida. A quebra continua aberta até sumir ou ser justificada. Requer `reconciliar`.\n\n**Campos obrigatórios:** `causa`.\n\n**Campos opcionais:** `observacao`.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Registrada"
-          },
-          "404": {
-            "description": "Quebra não encontrada"
-          },
-          "409": {
-            "description": "Quebra já fechada"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["causa"],
-                "properties": {
-                  "causa": {
-                    "type": "string",
-                    "description": "Causa",
-                    "enum": [
-                      "boleta_faltando",
-                      "boleta_errada",
-                      "evento_nao_lancado",
-                      "liquidacao_em_transito",
-                      "provisao",
-                      "preco_do_administrador",
-                      "preco_da_casa",
-                      "cadastro",
-                      "troca_de_fonte",
-                      "desenho_do_arquivo",
-                      "erro_do_administrador",
-                      "arredondamento",
-                      "outra"
-                    ]
-                  },
-                  "observacao": {
-                    "type": "string",
-                    "description": "Observação"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/reconciliation/breaks/{id}/ticket": {
-      "post": {
-        "summary": "Registra um chamado ao administrador",
-        "description": "Só registra que o chamado foi aberto (protocolo e o que foi perguntado): o envio é fora da plataforma. Requer `reconciliar`.\n\n**Campos obrigatórios:** `texto`.\n\n**Campos opcionais:** `referencia`.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Registrado"
-          },
-          "404": {
-            "description": "Quebra não encontrada"
-          },
-          "409": {
-            "description": "Quebra já fechada"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["texto"],
-                "properties": {
-                  "referencia": {
-                    "type": "string",
-                    "description": "Protocolo ou assunto"
-                  },
-                  "texto": {
-                    "type": "string",
-                    "description": "O que foi perguntado (mínimo 5 caracteres)"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/investment/reconciliation/breaks/{id}/justify": {
-      "post": {
-        "summary": "Pede para aceitar a diferença",
-        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Aprovado, a quebra fecha como justificada e não reabre enquanto a diferença for a mesma. Nenhum lançamento entra no livro. Requer `reconciliar`.\n\n**Campos obrigatórios:** `causa`, `motivo`.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Reconciliação"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Pedido aberto: `pedido_id`"
-          },
-          "404": {
-            "description": "Quebra não encontrada"
-          },
-          "409": {
-            "description": "Quebra já fechada, ou já há pedido aberto"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["causa", "motivo"],
-                "properties": {
-                  "causa": {
-                    "type": "string",
-                    "description": "Causa",
-                    "enum": [
-                      "boleta_faltando",
-                      "boleta_errada",
-                      "evento_nao_lancado",
-                      "liquidacao_em_transito",
-                      "provisao",
-                      "preco_do_administrador",
-                      "preco_da_casa",
-                      "cadastro",
-                      "troca_de_fonte",
-                      "desenho_do_arquivo",
-                      "erro_do_administrador",
-                      "arredondamento",
-                      "outra"
-                    ]
-                  },
-                  "motivo": {
-                    "type": "string",
-                    "description": "Por que a diferença é aceita (mínimo 10 caracteres)"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/investment/events/quota/overview": {
       "get": {
         "summary": "As classes, os eventos de cada uma e o efeito no retorno",
@@ -27972,7 +27194,7 @@
     "/investment/events/quota": {
       "post": {
         "summary": "Pede o lançamento de eventos de cota",
-        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Amortização e rendimento levam o valor total ou o valor por cota (o outro sai da quantidade de cotas da carteira do dia); grupamento leva o fator (20 para 20:1; 0,25 para desdobrar 1:4). Recusa data futura e dia que já tem evento do mesmo tipo. Na classe com livro aberto, o evento depois do corte vai também ao livro (pagamento sai do caixa, e exige o valor total; grupamento muda as cotas). Requer `lancar_evento`.\n\n**Campos obrigatórios:** `classe_id`, `tipo`, `eventos`, `motivo`.\n\n**Campos opcionais:** `nota`; em cada evento, `valor_total`, `valor_por_cota` ou `fator`.",
+        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Amortização e rendimento levam o valor total ou o valor por cota (o outro sai da quantidade de cotas da carteira do dia); grupamento leva o fator (20 para 20:1; 0,25 para desdobrar 1:4). Recusa data futura e dia que já tem evento do mesmo tipo. O evento é só o registro aprovado: nada é lançado em carteira nem em caixa. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `classe_id`, `tipo`, `eventos`, `motivo`.\n\n**Campos opcionais:** `nota`; em cada evento, `valor_total`, `valor_por_cota` ou `fator`.",
         "tags": ["Operação › Eventos"],
         "security": [
           {
@@ -28056,7 +27278,7 @@
     "/investment/events/quota/{id}/annul": {
       "post": {
         "summary": "Pede a anulação de um evento de cota",
-        "description": "Abre um pedido de aprovação. Aprovado, o evento deixa de valer na cota ajustada, o lançamento dele no livro (se houver) recebe um estorno, e o evento fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "Abre um pedido de aprovação. Aprovado, o evento deixa de valer na cota ajustada e fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Eventos"],
         "security": [
           {
@@ -28107,7 +27329,7 @@
     "/investment/events/assets/overview": {
       "get": {
         "summary": "Eventos de ativos lançados e ativos que podem receber evento",
-        "description": "Cada evento (rendimento, juros, amortização, vencimento) com quantos livros recebeu lançamento, o valor lançado, quem pediu e quem aprovou. Os ativos são os que algum livro aberto já teve.",
+        "description": "Cada evento (rendimento, juros, amortização, vencimento) com a data com, o pagamento, o valor por unidade, quem pediu e quem aprovou. Os ativos são os que alguma carteira vigente já trouxe.",
         "tags": ["Operação › Eventos"],
         "security": [{ "cookieAuth": [] }],
         "responses": { "200": { "description": "`eventos_de_ativos`" } }
@@ -28115,7 +27337,7 @@
     },
     "/investment/events/assets/{id}": {
       "get": {
-        "summary": "Um evento de ativo e os lançamentos que ele fez no livro",
+        "summary": "Um evento de ativo",
         "tags": ["Operação › Eventos"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -28127,15 +27349,15 @@
           }
         ],
         "responses": {
-          "200": { "description": "`evento`, com os `lancamentos` de cada livro" },
+          "200": { "description": "`evento`" },
           "404": { "description": "Evento não encontrado" }
         }
       }
     },
     "/investment/events/assets/preview": {
       "post": {
-        "summary": "Mostra o que o evento de ativo lançaria em cada livro",
-        "description": "Não grava nada. Confere o evento e calcula, para cada livro aberto que tinha o ativo no fim da data com, a quantidade, o valor e os lançamentos. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `instrumento_id`, `tipo`, `data_com`, `data_pagamento`, `valor_por_unidade`.\n\n**Campos opcionais:** nenhum.",
+        "summary": "Confere o evento de ativo antes de pedir",
+        "description": "Não grava nada. Confere o evento e devolve o ativo e a data ex (o dia útil seguinte à data com). Requer `lancar_evento`.\n\n**Campos obrigatórios:** `instrumento_id`, `tipo`, `data_com`, `data_pagamento`, `valor_por_unidade`.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Eventos"],
         "security": [{ "cookieAuth": [] }],
         "requestBody": {
@@ -28147,7 +27369,7 @@
           }
         },
         "responses": {
-          "200": { "description": "`livros`, `total` e `data_ex`" },
+          "200": { "description": "`instrumento` e `data_ex`" },
           "400": {
             "description": "Evento inválido (data com futura, pagamento antes da data com, evento repetido, ativo vencido)"
           }
@@ -28157,7 +27379,7 @@
     "/investment/events/assets": {
       "post": {
         "summary": "Pede o lançamento de um evento de ativo",
-        "description": "Abre um pedido de aprovação. Aprovado, cada livro aberto que tinha o ativo no fim da data com recebe os lançamentos (fonte `evento`), com a posição conferida de novo. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `instrumento_id`, `tipo`, `data_com`, `data_pagamento`, `valor_por_unidade`, `motivo`.\n\n**Campos opcionais:** `nota`.",
+        "description": "Abre um pedido de aprovação. Aprovado, o evento fica registrado para o ativo; nada é lançado em carteira nem em caixa. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `instrumento_id`, `tipo`, `data_com`, `data_pagamento`, `valor_por_unidade`, `motivo`.\n\n**Campos opcionais:** `nota`.",
         "tags": ["Operação › Eventos"],
         "security": [{ "cookieAuth": [] }],
         "requestBody": {
@@ -28184,10 +27406,10 @@
           }
         },
         "responses": {
-          "202": { "description": "Pedido aberto: `pedido_id`, `livros`, `total`" },
+          "202": { "description": "Pedido aberto: `pedido_id`" },
           "400": { "description": "Evento inválido" },
           "409": {
-            "description": "Nenhum livro aberto tinha o ativo na data com, ou já há pedido aberto"
+            "description": "Já há pedido aberto para o mesmo evento"
           }
         }
       }
@@ -28195,7 +27417,7 @@
     "/investment/events/assets/{id}/annul": {
       "post": {
         "summary": "Pede a anulação de um evento de ativo",
-        "description": "Abre um pedido de aprovação. Aprovado, cada lançamento do evento recebe um estorno e o evento fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "Abre um pedido de aprovação. Aprovado, o evento fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Eventos"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -30679,12 +29901,8 @@
       "description": "Itens de fila por área: atividades de pessoa e pendências de dado (cadastro, ingestão), com máquina de estados e um evento por mudança."
     },
     {
-      "name": "Operação › Backoffice › Livro de transações",
-      "description": "O livro da gestora (IBOR; ADR 0003): a carteira é calculada a partir dos lançamentos. Só recebe acréscimos: corrigir é estornar e lançar de novo."
-    },
-    {
       "name": "Operação › Fundos",
-      "description": "Como está cada fundo no dia: a última carteira de cada classe (do administrador ou da reconstrução), a última oficial e a cota gerencial do livro. Só leitura."
+      "description": "Como está cada fundo no dia: a última carteira de cada classe (do administrador ou da reconstrução), e a última oficial. Só leitura."
     },
     {
       "name": "Operação › Fundos › Captação registrada",
@@ -30704,7 +29922,7 @@
     },
     {
       "name": "Operação › Trading › Esteira",
-      "description": "A esteira de operações (pacote esteira-e-comite; ADR 0012, fase 3): solicitação, análise (de toda operação), pré-trade no servidor, aprovação (com o item da ata quando a solicitação leva ao comitê), ordem e conferência com as boletas do livro. A trilha só recebe acréscimos; cancelar é um evento. Cada etapa pede a sua capacidade, e a segregação de funções é conferida no serviço."
+      "description": "A esteira de operações (pacote esteira-e-comite; ADR 0012, fase 3): solicitação, análise (de toda operação), pré-trade no servidor, aprovação (com o item da ata quando a solicitação leva ao comitê), ordem e conferência com as boletas registradas. A trilha só recebe acréscimos; cancelar é um evento. Cada etapa pede a sua capacidade, e a segregação de funções é conferida no serviço."
     },
     {
       "name": "Operação › Trading › Comitê",
@@ -30732,7 +29950,7 @@
     },
     {
       "name": "Atividades › Aprovações",
-      "description": "O segundo olho: o módulo dono do dado abre o pedido, outra pessoa aprova ou devolve. Quem pede nunca aprova o próprio pedido. Primeiro corte: estorno do livro."
+      "description": "O segundo olho: o módulo dono do dado abre o pedido, outra pessoa aprova ou devolve. Quem pede nunca aprova o próprio pedido. Executam, por exemplo, a união de cadastros, a publicação de carteira e o evento de cota."
     },
     {
       "name": "Atividades › Solicitações",
@@ -30747,12 +29965,8 @@
       "description": "PF e PJ com papéis para a gestora (cotista, devedor, contraparte, prestador, contato), KYC e documentos. O CPF vai mascarado para quem não edita o cadastro. Nada se apaga."
     },
     {
-      "name": "Operação › Reconciliação",
-      "description": "O livro da gestora contra a carteira do administrador, no mesmo dia. O que não bate é quebra, com causa, dono e histórico; nenhuma operação nasce da diferença. Justificar pede a aprovação de outra pessoa."
-    },
-    {
       "name": "Operação › Eventos",
-      "description": "Eventos de cota (fase A): amortização, rendimento distribuído e grupamento de uma classe. O evento é registrado e aprovado, nunca inferido de uma queda de cota; a série só sugere candidatos. Na classe com livro aberto, o evento aprovado depois do corte também lança no livro de transações e a anulação o estorna."
+      "description": "Eventos de cota (fase A): amortização, rendimento distribuído e grupamento de uma classe. O evento é registrado e aprovado, nunca inferido de uma queda de cota; a série só sugere candidatos. Nada é lançado em carteira nem em caixa: o livro de transações saiu do sistema."
     },
     {
       "name": "Operação › Performance",

@@ -214,7 +214,7 @@ export const priceService = {
       },
       after: {
         efeito:
-          'O preço manual vence as fontes no dia em todo fundo que tem o ativo, a partir da aprovação. A carteira do administrador não muda; a cota gerencial calculada depois usa este preço.',
+          'O preço manual vence as fontes no dia em todo fundo que tem o ativo, a partir da aprovação. A carteira do administrador não muda.',
       },
       reason: input.reason,
       requestedBy: by,

@@ -41,7 +41,6 @@ const adjustment = z.discriminatedUnion('tipo', [
     motivo: z.string(),
   }),
   z.object({ tipo: z.literal('retirar'), ordem: z.number(), motivo: z.string() }),
-  z.object({ tipo: z.literal('incluir'), instrumento: z.string(), motivo: z.string() }),
   z.object({
     tipo: z.literal('novo'),
     instrumento: z.string(),
@@ -72,7 +71,6 @@ const statement = z.object({
       unidade: z.enum(['valor', 'cotas', 'cota']),
       anterior: nullableNumber,
       atual: z.number(),
-      paralela: nullableNumber,
       variacao: nullableNumber,
       peso: nullableNumber,
     })
@@ -142,6 +140,44 @@ const statement = z.object({
   }),
 });
 
+/** A leitura de movimentações: o que a quantidade dos ativos sugere e as boletas do período. */
+const movementDecision = z.object({
+  tipo: z.enum(['movimentacao', 'ajuste']),
+  boleta_id: z.string().nullable(),
+  registrar_boleta: z.boolean(),
+  nota: z.string().nullable(),
+});
+const movementSuggestion = z.object({
+  chave: z.string(),
+  nome: z.string(),
+  bloco: z.string(),
+  instrumento: z.string().nullable(),
+  situacao: z.enum(['nova', 'encerrada', 'quantidade']),
+  sentido: z.enum(['compra', 'venda']),
+  quantidade_anterior: z.number(),
+  quantidade: z.number(),
+  quantidade_movimentada: z.number(),
+  preco: nullableNumber,
+  valor_estimado: nullableNumber,
+  boletas: z.array(z.string()),
+  decisao: movementDecision.nullable(),
+});
+const movementBoleta = z.object({
+  id: z.string(),
+  tipo: z.enum(['compra', 'venda']),
+  data: z.iso.date(),
+  instrumento: z.string(),
+  ativo: z.string().nullable(),
+  quantidade: z.number(),
+  preco: z.number(),
+  descricao: z.string(),
+  situacao: z.enum(['confere', 'quantidade_diferente', 'sem_movimentacao']),
+});
+const movements = z.object({
+  sugestoes: z.array(movementSuggestion),
+  boletas: z.array(movementBoleta),
+});
+
 const review = z.object({
   id: z.string(),
   data: z.iso.date(),
@@ -155,28 +191,7 @@ const review = z.object({
   publicado_em: z.string().nullable(),
   pedido: z.object({ id: z.string(), status: z.string(), nota: z.string().nullable() }).nullable(),
   xml: portfolio,
-  paralela: z
-    .object({
-      netAssets: z.number(),
-      quotaValue: nullableNumber,
-      quotas: z.number(),
-      cash: z.number(),
-      missingPrices: z.array(z.string()),
-    })
-    .nullable(),
-  divergencias: z.array(
-    z.object({
-      key: z.string(),
-      label: z.string(),
-      unit: z.string(),
-      book: nullableNumber,
-      administrator: nullableNumber,
-      difference: nullableNumber,
-      kind: z.string(),
-    })
-  ),
-  sem_identificacao: z.array(z.string()),
-  inclusoes: z.array(line),
+  movimentacoes: movements,
   consolidado: portfolio.nullable(),
   ajustes: z.array(adjustment),
   demonstrativo: statement,
@@ -245,7 +260,24 @@ export type DailyStatement = z.infer<typeof statement>;
 export type DailyQueueClass = z.infer<typeof queue>['classes'][number];
 export type DailyXmlReading = z.infer<typeof xmlReading>;
 export type DailyHistoricalResult = z.infer<typeof historicalResult>['resultados'][number];
-export type DailySubmission = { ajustes: DailyAdjustment[]; motivo?: string; versao: string };
+export type DailyMovements = z.infer<typeof movements>;
+export type DailyMovementSuggestion = z.infer<typeof movementSuggestion>;
+export type DailyMovementBoleta = z.infer<typeof movementBoleta>;
+/** A decisão do analista sobre uma movimentação sugerida (vai junto da validação e da publicação). */
+export type DailyMovementDecision = {
+  chave: string;
+  decisao: 'movimentacao' | 'ajuste';
+  boleta_id?: string;
+  registrar_boleta?: boolean;
+  preco?: number;
+  nota?: string;
+};
+export type DailySubmission = {
+  ajustes: DailyAdjustment[];
+  movimentacoes?: DailyMovementDecision[];
+  motivo?: string;
+  versao: string;
+};
 export type DailyValidation = Awaited<ReturnType<typeof validateDailyPortfolio>>;
 
 export async function loadDailyQueue() {
@@ -292,7 +324,7 @@ export async function uploadDailyXml(
     .parse(await apiFetch(`${base}/xml?${query}`, { method: 'POST', body: fileBody(file) }));
 }
 
-/** Lote histórico: um arquivo por chamada, publicado como o XML traz, sem carteira paralela. */
+/** Lote histórico: um arquivo por chamada, publicado como o XML traz, sem ajustes. */
 export async function uploadHistoricalXml(classe: string, file: File) {
   return historicalResult.parse(
     await apiFetch(`${base}/historical?${new URLSearchParams({ classe })}`, {
@@ -303,12 +335,14 @@ export async function uploadHistoricalXml(classe: string, file: File) {
 }
 
 export async function validateDailyPortfolio(id: string, input: DailySubmission) {
-  return z.object({ consolidado: portfolio, demonstrativo: statement }).parse(
-    await apiFetch(`${base}/reviews/${id}/preview`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-    })
-  );
+  return z
+    .object({ consolidado: portfolio, demonstrativo: statement, movimentacoes: movements })
+    .parse(
+      await apiFetch(`${base}/reviews/${id}/preview`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+    );
 }
 
 /** Cancela o pedido de aprovação pendente (fluxo antigo) e devolve a carteira para a revisão. */

@@ -31,7 +31,6 @@ const klass = (fonte: string | null, encerrada = false) => ({
   ultima_carteira: fonte ? position(fonte) : null,
   dias_desde: 0,
   ultima_oficial: null,
-  livro: null,
 });
 const fund = (classes: FundOverview['classes'], pl: number | null = 10): FundOverview => ({
   id: 'f',

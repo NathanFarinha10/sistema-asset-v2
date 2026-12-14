@@ -33,19 +33,6 @@ export const dayResponseSchema = z.object({
         recebido_em: z.string().nullable(),
       })
     ),
-    livros: z.array(
-      z.object({
-        classe_id: z.string(),
-        fundo_nome: z.string(),
-        classe_nome: z.string().nullable(),
-        corte: z.string(),
-        cota_oficial: z.number().nullable(),
-        cota_gerencial: z.number().nullable(),
-        diferenca_pb: z.number().nullable(),
-        selo: z.string().nullable(),
-        calculada_em: z.string().nullable(),
-      })
-    ),
     controles: z
       .object({
         resumo: z.object({
@@ -82,7 +69,7 @@ export const dayResponseSchema = z.object({
       .default(null),
     liquidacoes: z.array(
       z.object({
-        lancamento_id: z.string(),
+        boleta_id: z.string(),
         fundo_nome: z.string(),
         classe_nome: z.string().nullable(),
         tipo: z.string(),

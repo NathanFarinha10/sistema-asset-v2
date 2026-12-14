@@ -252,14 +252,6 @@
               "acoes": ["Ler XML", "Validar carteira", "Enviar para aprovação"]
             },
             {
-              "id": "livro",
-              "label": "Livro de Transações",
-              "rota": "/operacao/backoffice/lancamentos",
-              "pergunta": "Consulte os lançamentos por fundo e data.",
-              "conteudo": "A carteira que o livro calcula numa data, a cota gerencial e o extrato, com o detalhe de cada lançamento (pernas e estorno)",
-              "acoes": ["Lançar boleta", "Estornar lançamento", "Calcular cota"]
-            },
-            {
               "id": "esteira",
               "label": "Esteira",
               "rotuloNaFaixa": "Trading",
@@ -284,8 +276,8 @@
               "label": "Boletas",
               "rota": "/operacao/trading/boletas",
               "pergunta": "O que foi executado, e para qual fundo?",
-              "conteudo": "As boletas do livro de todos os fundos, com a liquidação e a operação da esteira que cada uma executou; compra ou venda sem operação aparece como quebra",
-              "acoes": ["Lançar boleta"]
+              "conteudo": "As boletas registradas de todos os fundos, com a liquidação e a operação da esteira que cada uma executou; compra ou venda sem operação aparece como quebra",
+              "acoes": ["Registrar boleta"]
             },
             {
               "id": "comite",

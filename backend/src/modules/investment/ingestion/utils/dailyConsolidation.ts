@@ -5,14 +5,13 @@ import type { DailySubmission } from '../schemas/dailyPortfolioSchemas';
 import { reconcilePosition } from './anbima/checks';
 import type { LineDraft, PositionDraft } from './positionDraft';
 
-export const DAILY_CONSOLIDATION_VERSION = '1.0.0';
+export const DAILY_CONSOLIDATION_VERSION = '2.0.0';
 
 const cents = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
 
 export function consolidateDailyPortfolio(
   draft: PositionDraft,
   adjustments: DailySubmission['ajustes'],
-  additions: ReadonlyMap<string, LineDraft>,
   extras: ReadonlyMap<string, LineDraft> = new Map(),
 ): PositionDraft {
   if (adjustments.length === 0) return draft;
@@ -24,7 +23,7 @@ export function consolidateDailyPortfolio(
     const key =
       adjustment.tipo === 'saldo'
         ? adjustment.campo
-        : adjustment.tipo === 'incluir' || adjustment.tipo === 'novo'
+        : adjustment.tipo === 'novo'
           ? adjustment.instrumento
           : String(adjustment.ordem);
     if (adjusted.has(key)) {
@@ -35,19 +34,6 @@ export function consolidateDailyPortfolio(
     adjusted.add(key);
     if (adjustment.tipo === 'saldo') {
       header[adjustment.campo] = adjustment.valor;
-      continue;
-    }
-    if (adjustment.tipo === 'incluir') {
-      const line = additions.get(adjustment.instrumento);
-      if (!line || draft.lines.some((item) => item.instrumentId === adjustment.instrumento)) {
-        throw new AppError(
-          'Selecione um ativo da carteira paralela que ainda não está no XML.',
-          422,
-          { code: 'ATIVO_INDISPONIVEL' },
-        );
-      }
-      lines.set(nextOrder, { ...line, order: nextOrder });
-      nextOrder += 1;
       continue;
     }
     if (adjustment.tipo === 'novo') {

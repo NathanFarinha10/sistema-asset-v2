@@ -9,7 +9,7 @@ import { CLOSING_STATUS_LABELS, CLOSING_VERSION } from '../utils/closing';
 import { CONTROL_LABELS, CONTROL_STATUS_LABELS } from '../utils/controls';
 import { AGENDA_CATEGORY_LABELS, ASSET_EVENT_LABELS } from '../utils/upcoming';
 
-const METRICS = ['fechamento_do_dia', 'cota_oficial_vs_gerencial'];
+const METRICS = ['fechamento_do_dia'];
 
 /** Dashboard Geral › Dia da operação: o dia fechou? */
 export const getDay: RequestHandler = async (req, res, next) => {
@@ -46,17 +46,6 @@ export const getDay: RequestHandler = async (req, res, next) => {
             recebido_em: p?.receivedAt.toISOString() ?? null,
           };
         }),
-        livros: d.books.map((b) => ({
-          classe_id: b.classId,
-          fundo_nome: b.fundName,
-          classe_nome: b.className,
-          corte: b.cutoffDate,
-          cota_oficial: b.valuation?.officialQuotaValue ?? b.officialQuota,
-          cota_gerencial: b.valuation?.quotaValue ?? null,
-          diferenca_pb: b.valuation?.differenceBps ?? null,
-          selo: b.valuation?.status ?? null,
-          calculada_em: b.valuation?.runAt.toISOString() ?? null,
-        })),
         controles: {
           resumo: {
             fundos: d.controlsSummary.funds,
@@ -85,7 +74,7 @@ export const getDay: RequestHandler = async (req, res, next) => {
           })),
         },
         liquidacoes: d.settlements.map((s) => ({
-          lancamento_id: s.id,
+          boleta_id: s.id,
           fundo_nome: s.fundName,
           classe_nome: s.className,
           tipo: s.kind,

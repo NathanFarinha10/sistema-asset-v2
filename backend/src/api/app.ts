@@ -33,13 +33,9 @@ import {
 } from '@modules/investment/prices/routes';
 import { liquidityRouter } from '@modules/investment/liquidity/routes';
 import { riskRouter } from '@modules/investment/risk/routes';
+import { movementsRouter } from '@modules/investment/movements/routes';
 import { statementsRouter } from '@modules/investment/statements/routes';
-import { ledgerRouter, reversalExecutor } from '@modules/investment/ledger/routes';
 import { performanceRouter } from '@modules/investment/performance/routes';
-import {
-  breakJustificationExecutor,
-  reconciliationRouter,
-} from '@modules/investment/reconciliation/routes';
 import { tradingRouter } from '@modules/investment/trading/routes';
 import { underlyingsRouter } from '@modules/investment/underlyings/routes';
 import {
@@ -86,12 +82,10 @@ import { corsMiddleware, csrfOriginGuard, errorHandler, notFoundHandler } from '
 import swaggerDocument from './swagger/swagger.json';
 
 // Cada módulo dono de dado registra quem executa o seu pedido aprovado (segundo olho).
-registerApprovalExecutor(reversalExecutor);
 registerApprovalExecutor(mergeExecutor);
 registerApprovalExecutor(splitExecutor);
 registerApprovalExecutor(classKindExecutor);
 registerApprovalExecutor(quoteCorrectionExecutor);
-registerApprovalExecutor(breakJustificationExecutor);
 registerApprovalExecutor(dailyPublicationExecutor);
 registerApprovalExecutor(dailyVoidExecutor);
 registerApprovalExecutor(quotaEventExecutor);
@@ -156,15 +150,14 @@ app.use('/registration/classifications', classificationRouter);
 app.use('/registration/market', marketRouter);
 app.use('/registration/sources', sourceRouter);
 app.use('/investment/ingestion', ingestionRouter);
-app.use('/investment/ledger', ledgerRouter);
 app.use('/investment/funds', fundOverviewRouter);
 app.use('/investment/assets', assetRouter);
 app.use('/investment/real-estate', realEstateRouter);
 app.use('/investment/real-estate-equity', realEstateEquityRouter);
 app.use('/investment/underlyings', underlyingsRouter);
 app.use('/investment/trading', tradingRouter);
+app.use('/investment/movements', movementsRouter);
 app.use('/investment/closing', closingRouter);
-app.use('/investment/reconciliation', reconciliationRouter);
 app.use('/investment/events', eventRouter);
 app.use('/investment/performance', performanceRouter);
 app.use('/investment/compliance', complianceRouter);

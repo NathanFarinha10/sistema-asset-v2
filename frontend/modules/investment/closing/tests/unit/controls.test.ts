@@ -69,7 +69,6 @@ describe('enquadramento nas carteiras do dia', () => {
         por_situacao: { ausente: 0, divergente: 0, a_validar: 0, validada: 0 },
         pl_recebido: 0,
         classes: [],
-        livros: [],
         liquidacoes: [],
         metricas: [],
       },

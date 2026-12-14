@@ -313,13 +313,14 @@ export async function openIdentifiers(instrumentId: string) {
 /** Onde o instrumento é usado: quantas linhas de cada lugar apontam para ele. */
 export async function usage(instrumentId: string) {
   const where = { instrumentId };
-  const [adminLines, ledgerLegs, operations, committeeItems] = await Promise.all([
+  const [adminLines, boletas, fundMovements, operations, committeeItems] = await Promise.all([
     prisma.adminPositionLine.count({ where }),
-    prisma.ledgerLeg.count({ where }),
+    prisma.boleta.count({ where }),
+    prisma.fundMovement.count({ where }),
     prisma.tradeOperation.count({ where }),
     prisma.committeeItem.count({ where }),
   ]);
-  return { adminLines, ledgerLegs, operations, committeeItems };
+  return { adminLines, boletas, fundMovements, operations, committeeItems };
 }
 
 export async function userNames(ids: (string | null)[]) {
@@ -449,7 +450,7 @@ export async function referenceCounts(instrumentIds: string[]) {
   const counts = new Map<string, number>();
   for (const id of instrumentIds) {
     const u = await usage(id);
-    counts.set(id, u.adminLines + u.ledgerLegs + u.operations + u.committeeItems);
+    counts.set(id, u.adminLines + u.boletas + u.fundMovements + u.operations + u.committeeItems);
   }
   return counts;
 }
@@ -459,14 +460,16 @@ async function repoint(tx: Tx, originId: string, targetId: string) {
   const ids = async (rows: Promise<{ id: string }[]>) => (await rows).map((r) => r.id);
   const moved: Record<string, string[]> = {
     admin_position_lines: await ids(tx.adminPositionLine.findMany({ where, select: { id: true } })),
-    ledger_legs: await ids(tx.ledgerLeg.findMany({ where, select: { id: true } })),
+    boletas: await ids(tx.boleta.findMany({ where, select: { id: true } })),
+    fund_movements: await ids(tx.fundMovement.findMany({ where, select: { id: true } })),
     trade_operations: await ids(tx.tradeOperation.findMany({ where, select: { id: true } })),
     committee_items: await ids(tx.committeeItem.findMany({ where, select: { id: true } })),
     instrument_classifications: [],
   };
   const data = { instrumentId: targetId };
   await tx.adminPositionLine.updateMany({ where, data });
-  await tx.ledgerLeg.updateMany({ where, data });
+  await tx.boleta.updateMany({ where, data });
+  await tx.fundMovement.updateMany({ where, data });
   await tx.tradeOperation.updateMany({ where, data });
   await tx.committeeItem.updateMany({ where, data });
 
@@ -662,7 +665,8 @@ export async function undoMerge(params: {
       const data = { instrumentId: originId };
       const r = record.repointed;
       await tx.adminPositionLine.updateMany({ where: back(r.admin_position_lines ?? []), data });
-      await tx.ledgerLeg.updateMany({ where: back(r.ledger_legs ?? []), data });
+      await tx.boleta.updateMany({ where: back(r.boletas ?? []), data });
+      await tx.fundMovement.updateMany({ where: back(r.fund_movements ?? []), data });
       await tx.tradeOperation.updateMany({ where: back(r.trade_operations ?? []), data });
       await tx.committeeItem.updateMany({ where: back(r.committee_items ?? []), data });
       await tx.instrumentClassification.updateMany({

@@ -6,11 +6,9 @@ import {
   assetDetailResponseSchema,
   assetOverviewResponseSchema,
   assetPreviewResponseSchema,
-  type AssetEntry,
 } from '../../schemas/assetEvents.schemas';
 import {
   TAB_PARAMS_RESET,
-  accountLabel,
   assetEventKey,
   assetOriginLabel,
   assetPreviewKey,
@@ -20,8 +18,6 @@ import {
   canAnnulAsset,
   dataComLabel,
   emptyAssetForm,
-  entryTypeLabel,
-  groupByBook,
   parseAssetEventKey,
   parseTab,
   pendingRequestsText,
@@ -51,8 +47,6 @@ const OVERVIEW = {
         data_pagamento: '2026-11-13',
         valor_por_unidade: 0.11,
         nota: 'TESTE (desenvolvimento): conferência do fluxo',
-        livros: 1,
-        valor_lancado: 5913.05,
         pedido_por: 'Fulano',
         aprovado_por: null,
         registrado_em: '2026-11-15T15:50:00.000Z',
@@ -82,54 +76,10 @@ const DETAIL = {
     anulado_em: null,
     anulado_por: null,
     motivo_da_anulacao: null,
-    lancamentos: [
-      {
-        id: 'l1',
-        classe_id: 'c1',
-        fundo: 'DAMA FUNDO',
-        classe: 'Classe única',
-        tipo: 'evento',
-        data: '2026-11-03',
-        descricao: 'Rendimento de TGAR11 (data com 30/10/2026)',
-        estornado: false,
-        pernas: [{ conta: 'a_receber', quantidade: null, valor: 5913.05 }],
-      },
-      {
-        id: 'l2',
-        classe_id: 'c1',
-        fundo: 'DAMA FUNDO',
-        classe: 'Classe única',
-        tipo: 'liquidacao',
-        data: '2026-11-13',
-        descricao: 'Pagamento: TGAR11',
-        estornado: true,
-        pernas: [
-          { conta: 'a_receber', quantidade: null, valor: -5913.05 },
-          { conta: 'caixa', quantidade: null, valor: 5913.05 },
-        ],
-      },
-    ],
   },
 };
 
-const PREVIEW = {
-  instrumento: 'TGAR11',
-  data_ex: '2026-11-03',
-  total: 5913.05,
-  livros: [
-    {
-      classe_id: 'c1',
-      fundo: 'DAMA FUNDO',
-      classe: 'Classe única',
-      quantidade: 53755,
-      valor: 5913.05,
-      lancamentos: [
-        { tipo: 'evento', data: '2026-11-03', descricao: 'Rendimento' },
-        { tipo: 'liquidacao', data: '2026-11-13', descricao: 'Pagamento: TGAR11' },
-      ],
-    },
-  ],
-};
+const PREVIEW = { instrumento: 'TGAR11', data_ex: '2026-11-03' };
 
 function makeForm(overrides: Partial<AssetEventForm> = {}): AssetEventForm {
   return {
@@ -149,7 +99,7 @@ describe('schemas das respostas de eventos de ativos', () => {
     const parsed = assetOverviewResponseSchema.parse(OVERVIEW).eventos_de_ativos;
     expect(parsed.tipos).toHaveLength(4);
     expect(parsed.eventos[0]?.aprovado_por).toBeNull();
-    expect(parsed.eventos[0]?.valor_lancado).toBe(5913.05);
+    expect(parsed.eventos[0]?.instrumento).toBe('TGAR11');
   });
 
   it('recusa tipo de evento desconhecido', () => {
@@ -165,25 +115,30 @@ describe('schemas das respostas de eventos de ativos', () => {
 
   it('lê o detalhe, que não traz o pedido de anulação', () => {
     const parsed = assetDetailResponseSchema.parse(DETAIL).evento;
-    expect(parsed.lancamentos).toHaveLength(2);
+    expect(parsed.instrumento).toBe('TGAR11');
+    expect(parsed.aprovado_por).toBe('Beltrano');
     expect(parsed.pedido_de_anulacao_id).toBeUndefined();
-    expect(parsed.lancamentos[1]?.estornado).toBe(true);
   });
 
-  it('lê a conferência, com e sem livros', () => {
-    expect(assetPreviewResponseSchema.parse(PREVIEW).livros[0]?.quantidade).toBe(53755);
-    const empty = assetPreviewResponseSchema.parse({ ...PREVIEW, livros: [], total: 0 });
-    expect(empty.livros).toEqual([]);
+  it('lê a conferência, com e sem data ex', () => {
+    expect(assetPreviewResponseSchema.parse(PREVIEW)).toEqual({
+      instrumento: 'TGAR11',
+      data_ex: '2026-11-03',
+    });
+    const withoutExDate = assetPreviewResponseSchema.parse({
+      instrumento: 'TGAR11',
+      data_ex: null,
+    });
+    expect(withoutExDate.data_ex).toBeNull();
+    expect(assetPreviewResponseSchema.safeParse({ data_ex: '2026-11-03' }).success).toBe(false);
   });
 
   it('lê as respostas de pedido', () => {
-    const created = assetCreateResponseSchema.parse({ pedido_id: 'p1', livros: 1, total: 10 });
-    expect(created.livros).toBe(1);
+    expect(assetCreateResponseSchema.parse({ pedido_id: 'p1' })).toEqual({ pedido_id: 'p1' });
     expect(assetAnnulResponseSchema.parse({ pedido_id: 'p2' }).pedido_id).toBe('p2');
-    expect(assetCreateResponseSchema.safeParse({ pedido_id: 'p1' }).success).toBe(false);
+    expect(assetCreateResponseSchema.safeParse({}).success).toBe(false);
   });
 });
-
 describe('parseTab e a troca de aba', () => {
   it('cai em "cota" sem parâmetro ou com valor desconhecido', () => {
     expect(parseTab(null)).toBe('cota');
@@ -207,15 +162,6 @@ describe('parseTab e a troca de aba', () => {
 });
 
 describe('rótulos', () => {
-  it('nomeia contas e tipos de lançamento; desconhecido volta como veio', () => {
-    expect(accountLabel('a_receber')).toBe('A receber');
-    expect(accountLabel('caixa')).toBe('Caixa');
-    expect(accountLabel('outra')).toBe('outra');
-    expect(entryTypeLabel('evento')).toBe('Evento');
-    expect(entryTypeLabel('liquidacao')).toBe('Pagamento');
-    expect(entryTypeLabel('x')).toBe('x');
-  });
-
   it('troca "Data com" por "Vencimento" no vencimento', () => {
     expect(dataComLabel('vencimento')).toBe('Vencimento');
     expect(dataComLabel('juros')).toBe('Data com');
@@ -254,33 +200,12 @@ describe('situação e anulação', () => {
   });
 });
 
-describe('chaves e agrupamento', () => {
+describe('chaves', () => {
   it('leva o id e a versão na chave do detalhe', () => {
     const key = assetEventKey('abc-1', 3);
     expect(key).toBe('asset:abc-1#3');
     expect(parseAssetEventKey(key)).toBe('abc-1');
     expect(parseAssetEventKey('outra')).toBe('');
-  });
-
-  it('agrupa os lançamentos por livro, na ordem', () => {
-    const entry = (id: string, classId: string, className: string | null): AssetEntry => ({
-      id,
-      classe_id: classId,
-      fundo: 'Fundo',
-      classe: className,
-      tipo: 'evento',
-      data: '2026-11-03',
-      descricao: 'x',
-      estornado: false,
-      pernas: [],
-    });
-    const books = groupByBook([
-      entry('1', 'a', 'Sênior'),
-      entry('2', 'b', null),
-      entry('3', 'a', 'Sênior'),
-    ]);
-    expect(books.map((book) => book.label)).toEqual(['Fundo › Sênior', 'Fundo']);
-    expect(books[0]?.entries.map((item) => item.id)).toEqual(['1', '3']);
   });
 });
 

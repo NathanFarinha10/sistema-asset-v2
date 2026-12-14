@@ -72,12 +72,12 @@ liga ao Cadastro nem à esteira de Trading: aprovar o ativo é o fim do processo
 
 ## `investment` — Operação (o quinto domínio)
 
-O livro da gestora e tudo que lê dele: posições, fundos, ativos, lastros, portfólios,
+O registro da gestora e tudo que lê dele: posições, fundos, ativos, lastros, portfólios,
 trading, controle e backoffice. Os **motores de cálculo** são módulos daqui, puros e
 versionados (ADR 0008).
 
 Módulos previstos: `positions`, `funds`, `assets`, `underlyings` (lastros), `portfolios`,
-`desks`, `trading`, `control`, `ingestion`, `reconciliation`, `ledger`, `events`, `prices`,
+`desks`, `trading`, `control`, `ingestion`, `movements`, `events`, `prices`,
 `liabilities`, `closing`.
 
 **Especialidade não é domínio.** CCI, incorporação e derivativo estendem os módulos de

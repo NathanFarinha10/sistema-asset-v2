@@ -245,9 +245,15 @@ export const instrumentWriteService = {
       );
     }
     const usage = await repository.usage(id);
-    if (usage.adminLines + usage.ledgerLegs + usage.operations + usage.committeeItems > 0) {
+    const references =
+      usage.adminLines +
+      usage.boletas +
+      usage.fundMovements +
+      usage.operations +
+      usage.committeeItems;
+    if (references > 0) {
       throw new AppError(
-        'Há carteiras, lançamentos ou operações apontando para este cadastro: una-o a outro.',
+        'Há carteiras, boletas, movimentações ou operações apontando para este cadastro: una-o a outro.',
         409,
         { code: 'CADASTRO_EM_USO' },
       );
@@ -310,7 +316,7 @@ export const instrumentWriteService = {
       },
       after: {
         efeito:
-          'Os identificadores e as referências (carteiras do administrador, lançamentos do livro, operações) passam para o cadastro que fica, que mantém nome e categoria. O que sai deixa de valer, e a união pode ser desfeita.',
+          'Os identificadores e as referências (carteiras do administrador, boletas, movimentações, operações) passam para o cadastro que fica, que mantém nome e categoria. O que sai deixa de valer, e a união pode ser desfeita.',
       },
       reason: input.reason,
       requestedBy: by,

@@ -284,17 +284,8 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/operacao/carteiras/gestao-diaria',
               question: 'Escolha o fundo e a data para conferir e publicar a carteira.',
               content:
-                'Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação',
-              actions: ['Ler XML', 'Validar carteira', 'Enviar para aprovação'],
-            },
-            {
-              id: 'livro',
-              label: 'Livro de Transações',
-              route: '/operacao/backoffice/lancamentos',
-              question: 'Consulte os lançamentos por fundo e data.',
-              content:
-                'A carteira que o livro calcula numa data, a cota gerencial e o extrato, com o detalhe de cada lançamento (pernas e estorno)',
-              actions: ['Lançar boleta', 'Estornar lançamento', 'Calcular cota'],
+                'Dias pendentes, XML, ajustes do consolidado, leitura de movimentações e boletas, validação e publicação',
+              actions: ['Ler XML', 'Validar carteira', 'Publicar carteira'],
             },
             {
               id: 'esteira',
@@ -322,8 +313,8 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/operacao/trading/boletas',
               question: 'O que foi executado, e para qual fundo?',
               content:
-                'As boletas do livro de todos os fundos, com a liquidação e a operação da esteira que cada uma executou; compra ou venda sem operação aparece como quebra',
-              actions: ['Lançar boleta'],
+                'As boletas registradas de todos os fundos, com a liquidação e a operação da esteira que cada uma executou; compra ou venda sem operação aparece como quebra',
+              actions: ['Registrar boleta'],
               parent: 'esteira',
             },
             {

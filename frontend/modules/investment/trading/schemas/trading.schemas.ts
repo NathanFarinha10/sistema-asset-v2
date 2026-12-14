@@ -92,10 +92,11 @@ export const impactSchema = z.object({
 export type FrozenImpact = z.infer<typeof impactSchema>;
 
 const bookingSchema = z.object({
-  lancamento_id: z.string(),
+  boleta_id: z.string(),
   data_operacao: z.string().nullable(),
   descricao: z.string(),
   quantidade: z.number().nullable(),
+  /** O valor bruto da boleta: quantidade × preço. */
   valor: z.number(),
 });
 
@@ -139,7 +140,7 @@ export const operationDetailSchema = z.object({
             contraparte: z.string().nullable(),
           })
           .nullable(),
-        boletas: z.array(bookingSchema.extend({ estornada: z.boolean() })),
+        boletas: z.array(bookingSchema.extend({ cancelada: z.boolean() })),
         situacao_depois: z.string(),
         registrado_por: z.string().nullable(),
         registrado_em: z.string(),
@@ -377,7 +378,7 @@ export interface MinutePatch {
 
 const boletaSchema = z.object({
   id: z.string(),
-  tipo: z.enum(['compra', 'venda', 'aplicacao', 'resgate']),
+  tipo: z.enum(['compra', 'venda']),
   tipo_nome: z.string(),
   data_operacao: z.string(),
   data_liquidacao: z.string(),
@@ -386,12 +387,20 @@ const boletaSchema = z.object({
   fundo_id: z.string(),
   fundo_nome: z.string(),
   classe_nome: z.string().nullable(),
+  instrumento_id: z.string().nullable(),
   instrumento_nome: z.string().nullable(),
   descricao: z.string(),
-  quantidade: z.number().nullable(),
-  valor: z.number().nullable(),
+  quantidade: z.number(),
+  preco_unitario: z.number(),
+  custos: z.number(),
+  valor_bruto: z.number(),
+  /** O líquido: bruto + custos na compra, bruto − custos na venda. */
+  valor: z.number(),
+  contraparte: z.string().nullable(),
+  origem: z.enum(['manual', 'leitura_do_xml']),
+  origem_nome: z.string(),
   documento: z.object({ tipo_nome: z.string(), numero: z.string().nullable() }).nullable(),
-  vinculo: z.enum(['ligada', 'sem_operacao', 'fora_da_esteira', 'estornada']),
+  vinculo: z.enum(['ligada', 'sem_operacao', 'cancelada']),
   vinculo_nome: z.string(),
   operacao: z
     .object({
@@ -411,7 +420,7 @@ export const boletaBoardSchema = z.object({
     boletas: z.number(),
     sem_operacao: z.number(),
     a_liquidar: z.number(),
-    estornadas: z.number(),
+    canceladas: z.number(),
   }),
   boletas: z.array(boletaSchema),
 });

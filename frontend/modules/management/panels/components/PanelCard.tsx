@@ -142,34 +142,17 @@ function AssetClassesBody() {
   );
 }
 
-function DayBody({ metric }: { metric: string }) {
+function DayBody() {
   const remote = useRemote('dia', loadDay);
   if (!remote || remote.status === 'loading') return <Loading />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const d = remote.data;
-  if (metric === 'fechamento_do_dia') {
-    return (
-      <Big
-        value={`${formatNumber(d.por_situacao.validada)} de ${formatNumber(d.total)}`}
-        context={`fechadas em ${formatDate(d.data)} · ${formatNumber(d.por_situacao.ausente)} não recebidas`}
-      />
-    );
-  }
-  return d.livros.length === 0 ? (
-    <p className="text-body-md text-ink-mute">Nenhum livro aberto.</p>
-  ) : (
-    <ul className="flex flex-col gap-1 text-body-md">
-      {d.livros.map((b) => (
-        <li key={b.classe_id} className="flex flex-col">
-          <span>{b.fundo_nome}</span>
-          <span className="tnum text-caption text-ink-mute">
-            oficial {b.cota_oficial === null ? '—' : formatNumber(b.cota_oficial, 8)} · gerencial{' '}
-            {b.cota_gerencial === null ? '—' : formatNumber(b.cota_gerencial, 8)}
-          </span>
-        </li>
-      ))}
-    </ul>
+  return (
+    <Big
+      value={`${formatNumber(d.por_situacao.validada)} de ${formatNumber(d.total)}`}
+      context={`fechadas em ${formatDate(d.data)} · ${formatNumber(d.por_situacao.ausente)} não recebidas`}
+    />
   );
 }
 
@@ -232,7 +215,7 @@ const HOUSE = [
   'captacao_liquida_estimada',
   'variacao_cota',
 ];
-const DAY = ['fechamento_do_dia', 'cota_oficial_vs_gerencial'];
+const DAY = ['fechamento_do_dia'];
 const MARKET = ['taxa_diaria_anualizada', 'acumulado_indice', 'focus_mediana', 'curva_ettj'];
 
 /** Um cartão do painel: a métrica do catálogo, lida do módulo que a calcula. */
@@ -250,7 +233,7 @@ export function PanelCard({
   const body = HOUSE.includes(metric) ? (
     <HouseBody metric={metric} params={params} />
   ) : DAY.includes(metric) ? (
-    <DayBody metric={metric} />
+    <DayBody />
   ) : MARKET.includes(metric) ? (
     <MarketBody metric={metric} params={params} />
   ) : metric === 'exposicao_por_classe_ativo' ? (

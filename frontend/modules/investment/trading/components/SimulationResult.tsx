@@ -125,7 +125,7 @@ export function SimulationResult({ simulation }: { simulation: Simulation }) {
         </span>
         <StatusSeal status="estimated" />
         <span className="text-caption text-ink-mute">
-          Motor {simulation.versao}. Nada foi para o livro.
+          Motor {simulation.versao}. Nada foi para a carteira.
         </span>
       </div>
 

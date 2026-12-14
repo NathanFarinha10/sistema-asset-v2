@@ -4,22 +4,21 @@
 
 Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs/migracao/protocolo.md`) quando tiver equivalente no sistema anterior, em `src/modules/investment/<módulo>/`, com `routes.ts` registrado em `src/api/app.ts`.
 
-| Módulo           | O que guarda ou faz                                   | Tela                             |
-| ---------------- | ----------------------------------------------------- | -------------------------------- |
-| `positions`      | Posição e valor (motor) e modelo de leitura           | Carteiras; abas Carteira         |
-| `funds`          | Fundos e classes como entidade de operação            | Operação › Fundos                |
-| `assets`         | Ativos detidos pelos fundos                           | Operação › Ativos                |
-| `underlyings`    | Lastros: CCI, CCB, imóvel, unidade                    | Operação › Lastros               |
-| `portfolios`     | Teses e books                                         | Operação › Portfólios            |
-| `trading`        | Esteira, boletas, simulador, comitê                   | Operação › Trading               |
-| `control`        | Risco, enquadramento, liquidez, performance (motores) | Operação › Controle              |
-| `ingestion`      | Pipeline de arquivos com bruto imutável (ADR 0007)    | Backoffice › Ingestão            |
-| `reconciliation` | IBOR × ABOR e quebras                                 | Backoffice › Reconciliação       |
-| `ledger`         | Livro de transações, só de acréscimo (ADR 0003)       | Backoffice › Livro de transações |
-| `events`         | Eventos registrados e aprovados                       | Backoffice › Eventos             |
-| `prices`         | Hierarquia de preços                                  | Backoffice › Preços              |
-| `liabilities`    | Passivo: aplicações e resgates                        | Backoffice › Passivo             |
-| `closing`        | Fechamento do dia (e Dashboard › Dia da operação)     | Backoffice › Fechamento do dia   |
+| Módulo        | O que guarda ou faz                                   | Tela                                                 |
+| ------------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| `positions`   | Posição e valor (motor) e modelo de leitura           | Carteiras; abas Carteira                             |
+| `funds`       | Fundos e classes como entidade de operação            | Operação › Fundos                                    |
+| `assets`      | Ativos detidos pelos fundos                           | Operação › Ativos                                    |
+| `underlyings` | Lastros: CCI, CCB, imóvel, unidade                    | Operação › Lastros                                   |
+| `portfolios`  | Teses e books                                         | Operação › Portfólios                                |
+| `trading`     | Esteira, boletas, simulador, comitê                   | Operação › Trading                                   |
+| `control`     | Risco, enquadramento, liquidez, performance (motores) | Operação › Controle                                  |
+| `ingestion`   | Pipeline de arquivos com bruto imutável (ADR 0007)    | Backoffice › Ingestão                                |
+| `movements`   | Boletas e movimentações realizadas (ADR 0003, adendo) | Trading › Boletas; Fundos › Carteira › Movimentações |
+| `events`      | Eventos registrados e aprovados                       | Backoffice › Eventos                                 |
+| `prices`      | Hierarquia de preços                                  | Backoffice › Preços                                  |
+| `liabilities` | Passivo: aplicações e resgates                        | Backoffice › Passivo                                 |
+| `closing`     | Fechamento do dia (e Dashboard › Dia da operação)     | Backoffice › Fechamento do dia                       |
 
 Os motores de cálculo são funções puras, com metodologia versionada e execução gravada (ADR 0008). Especialidade (CCI, incorporação, derivativo) estende estes módulos, nunca cria um núcleo paralelo.
 
@@ -41,7 +40,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - a última carteira até a data (XML do administrador ou memória da reconstrução);
   - há quantos dias ela chegou;
   - a última carteira do administrador;
-  - o livro e a cota gerencial, quando o livro existe.
+  - (o livro e a cota gerencial saíram em 14/12/2026).
 
   O PL do fundo só soma as classes quando todas estão no mesmo dia (`utils/fundSummary.ts`).
   A página do fundo tem Panorama, Carteira e Cadastro; as outras abas entram quando tiverem
@@ -60,6 +59,15 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   analista (`reviews/:id/publish`, sem aprovação de terceiro; só a anulação da publicada passa por
   aprovação) e aceita o lote histórico (`historical`, um XML por chamada, vale o XML). O motor
   `utils/consolidationStatement.ts` monta o demonstrativo (balanço, ponte do PL, posições).
+
+  Sem livro nem carteira paralela (adendo de 14/12/2026 ao ADR 0003): o consolidado compara o XML
+  só com a carteira publicada anterior. O motor puro `utils/movementSuggestions.ts` (v1.0.0) lê a
+  diferença de quantidade como **Sugestão de Leitura de Movimentação Realizada** e cruza as
+  boletas registradas do período (`matchBoletas`); `utils/movementDecisions.ts` valida a decisão
+  do analista para cada sugestão (`movimentacao` ou `ajuste`, `MOVIMENTACAO_SEM_DECISAO` se faltar)
+  e a publicação grava as movimentações (`fund_movements`) e cumpre ou registra as boletas na mesma
+  transação da carteira. Anular a carteira publicada anula as movimentações dela
+  (`shared/database/fundMovements.ts`).
 
   Para carregar XMLs no banco local:
 
@@ -83,43 +91,17 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   ```n
   ````
 
-- `ledger`: o livro de transações (ADR 0003 e adendo de 04/11/2026), com tabelas e o DAMA FII
-  aberto com corte em 24/09/2026 (`npm run ledger:open-cutoff`). O núcleo é de funções puras e
-  testadas:
-  - lançamentos com pernas sobre ativo, caixa, a receber, a pagar e cotas;
-  - estorno;
-  - o livro num dia, "como sabíamos em";
-  - o saldo inicial a partir da carteira do corte;
-  - valor e cota gerencial;
-  - reconciliação contra o administrador, que vira quebras.
-
-  O piloto é o DAMA FII. O ensaio, só de leitura:
-
-  ```bash
-  npm run ledger:plan-cutoff -- 53866872000101 2026-09-24 memoria_de_calculo
-  ```
-
-  O motor de taxa (`feeEngine`) foi portado do sistema anterior.
-
-  Para lançar boletas, a API tem `POST /investment/ledger/classes/:classId/boletas`. Ela
-  aceita compra, venda, aplicação e resgate, com liquidação própria e documento. O estorno
-  da boleta inteira é `POST /investment/ledger/entries/:id/reverse`.
-
-  A cota gerencial (`utils/pricing.ts`, ADR 0008) avalia o livro de um dia pela hierarquia de
-  preços:
-  - o preço mais recente até o dia;
-  - no mesmo dia, o XML do administrador vence a memória;
-  - para fundo da casa, a memória vence o XML.
-
-  Ela compara o resultado com a cota do XML, com tolerância de 1 pb. Cada cálculo é gravado
-  em `ledger_valuations`, e a tela lê o mais recente. As rotas:
-
-  - `POST /investment/ledger/classes/:classId/valuations` calcula;
-  - `GET .../valuation?data=` lê o cálculo do dia;
-  - `GET .../valuations` lê o histórico.
-
-  A provisão automática e os eventos esperam as decisões pendentes do pacote
-  `livro-e-cota-gerencial`.
+- `movements`: boletas e movimentações realizadas (`/investment/movements`; ADR 0003, adendo de
+  14/12/2026). O livro de transações, a carteira paralela, a cota gerencial e a Reconciliação
+  saíram do sistema.
+  - `POST /boletas` registra uma boleta de compra ou venda de ativo do cadastro, com documento
+    (`lancar_boleta`); ela não move carteira nem caixa. `POST /boletas/:id/cancel` a cancela, com
+    motivo. Aplicação e resgate de cotistas seguem pelos fluxos de `capital-flows`;
+  - `GET /` lista as movimentações realizadas por fundo, classe, ativo, período e sentido;
+  - `POST /:id/annul` anula a movimentação, com motivo (`reconciliar`): ela fica no histórico, e a
+    boleta que cumpriu volta a ficar `registrada`;
+  - a movimentação nasce da decisão do analista na Nova Carteira (módulo `ingestion`), nunca
+    sozinha.
 
 - `trading`: a esteira de operações e o comitê (pacote `docs/migracao/pacotes/esteira-e-comite.md`;
   ADR 0012, fase 3), com API em `/investment/trading` e as telas Operação › Trading › Esteira,
@@ -132,7 +114,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     alçada aplicada. O pré-trade roda no servidor sobre essa carteira.
   - **Aprovação acima da alçada** só com o item de uma ata fechada que nomeia a operação; o
     item é consumido.
-  - **Conferência** liga as boletas do livro à operação; a boleta anterior à aprovação vira
+  - **Conferência** liga as boletas registradas à operação; a boleta anterior à aprovação vira
     ressalva.
   - **A fila** de cada etapa é gravada na mesma transação (`shared/database/workQueue.ts`), em
     dias úteis.
@@ -169,20 +151,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - `assets`, `GET /investment/assets/asset-classes`: a exposição própria por classe de ativo
     (catálogo: `exposicao_por_classe_ativo`).
   - `closing`, `GET /investment/closing/day`: o fechamento por classe já vista
-    (`utils/closing.ts`), a cota oficial contra a gerencial e as liquidações do livro na data.
-
-- `reconciliation`: Operação › Backoffice › Reconciliação (`/investment/reconciliation`; pacote
-  `docs/migracao/pacotes/reconciliacao.md`). Os motores são funções puras, versão `1.0.0`, com
-  a política de tolerâncias gravada em cada execução:
-  - `utils/reconcile.ts`: o livro (a cota gerencial do dia, já gravada) contra a carteira do
-    administrador, por instrumento e com os lotes somados: posição, preço, caixa, a receber, a
-    pagar, cotas, PL e cota;
-  - `utils/investigate.ts`: a carteira do administrador de um dia contra a anterior que
-    existe, com o efeito de quantidade e o de preço, o saldo das provisões por código, a ponte
-    do PL e as sugestões de causa. Sugestão não é lançamento;
-  - a quebra tem causa, histórico e pendência na fila do backoffice; fecha sozinha quando some
-    e, para aceitar a diferença, pede aprovação (`justificativa_de_quebra`);
-  - o arquivo que não fecha consigo mesmo é uma quebra só por classe.
+    (`utils/closing.ts`) e as liquidações das boletas na data.
 
 - `events`: Operação › Backoffice › Eventos, fase A, eventos de cota (`/investment/events`;
   pacote `docs/migracao/pacotes/carteiras-reconstrucao.md`, regras 16 e 17). O motor é
@@ -193,10 +162,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     inteira da classe;
   - os 87 eventos do sistema anterior entram por `npm run events:load-legacy`, marcados como
     "sem segundo olho";
-  - o evento aprovado depois do corte de uma classe com livro aberto também lança no livro
-    (`utils/quotaLedger.ts`, versão `1.0.0`, fonte `evento_de_cota`): rendimento e amortização
-    saem do caixa, grupamento muda as cotas, e a anulação estorna o lançamento. Antes do corte
-    o saldo inicial já tem o pagamento; classe sem livro só ajusta a cota;
+  - o evento aprovado só ajusta a cota e o retorno: não há livro onde lançá-lo (14/12/2026);
   - os eventos de ativos (fase B) vivem no mesmo módulo, em `assetEventService`.
 
 - `performance`: Operação › Controle › Performance (`/investment/performance`; pacote

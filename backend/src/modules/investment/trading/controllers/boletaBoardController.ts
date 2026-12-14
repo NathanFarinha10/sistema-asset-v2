@@ -12,6 +12,11 @@ import {
 
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
 
+const SOURCE_LABELS: Record<string, string> = {
+  manual: 'Lançada à mão',
+  leitura_do_xml: 'Leitura do XML',
+};
+
 const DOCUMENT_LABELS: Record<string, string> = {
   nota_de_corretagem: 'Nota de corretagem',
   boletim_de_subscricao: 'Boletim de subscrição',
@@ -35,7 +40,7 @@ export const getBoletaBoard: RequestHandler = async (req, res, next) => {
         boletas: board.summary.total,
         sem_operacao: board.summary.withoutOperation,
         a_liquidar: board.summary.toSettle,
-        estornadas: board.summary.reversed,
+        canceladas: board.summary.cancelled,
       },
       boletas: board.items.map((item) => {
         const ref = (item.row.sourceRef ?? {}) as {
@@ -59,7 +64,13 @@ export const getBoletaBoard: RequestHandler = async (req, res, next) => {
           instrumento_nome: item.instrument?.versions[0]?.name ?? null,
           descricao: item.row.description,
           quantidade: item.quantity,
-          valor: item.amount,
+          preco_unitario: Number(item.row.unitPrice),
+          custos: Number(item.row.costs),
+          valor_bruto: item.grossAmount,
+          valor: item.netAmount,
+          contraparte: item.row.counterparty,
+          origem: item.row.source,
+          origem_nome: SOURCE_LABELS[item.row.source] ?? item.row.source,
           documento: ref.documento?.tipo
             ? {
                 tipo_nome: DOCUMENT_LABELS[ref.documento.tipo] ?? ref.documento.tipo,

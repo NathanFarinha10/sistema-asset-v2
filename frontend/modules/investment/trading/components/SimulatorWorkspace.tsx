@@ -95,7 +95,7 @@ export interface SimulatorWorkspaceProps {
 
 /**
  * Operação › Trading › Simulador: operações hipotéticas sobre a carteira de uma classe, com o
- * antes e o depois. É o mesmo motor da etapa de pré-trade; nada vai para o livro.
+ * antes e o depois. É o mesmo motor da etapa de pré-trade; nada vai para a carteira.
  */
 export function SimulatorWorkspace({ title, question, canSave, asOf }: SimulatorWorkspaceProps) {
   const router = useRouter();
@@ -275,7 +275,7 @@ export function SimulatorWorkspace({ title, question, canSave, asOf }: Simulator
         <EmptyState title="Escolha uma classe para simular">
           O simulador testa compras, vendas, captações e resgates hipotéticos sobre a carteira da
           classe e mostra o antes e o depois do enquadramento, da liquidez e do risco. Nada vai para
-          o livro; você pode salvar o cenário para reabrir depois.
+          a carteira; você pode salvar o cenário para reabrir depois.
         </EmptyState>
       ) : null}
 

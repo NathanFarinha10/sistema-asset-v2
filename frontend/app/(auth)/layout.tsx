@@ -9,7 +9,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <span className="text-body-md font-semibold tracking-[0.2em]">HIGHPAR</span>
           <h1 className="text-display-xl">Plataforma de investimentos</h1>
           <p className="max-w-xl text-body-lg opacity-80">
-            O livro da gestora: carteiras, operação, risco e backoffice num lugar só.
+            O registro de investimentos da gestora: carteiras, operação, risco e backoffice num
+            lugar só.
           </p>
         </div>
       </AtmosphericBand>

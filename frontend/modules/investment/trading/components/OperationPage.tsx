@@ -51,7 +51,7 @@ const ACTION_LABELS: Record<string, string> = {
   pretrade: 'Rodar pré-trade',
   aprovacao: 'Registrar aprovação',
   ordem: 'Registrar ordem',
-  conferencia: 'Conferir com o livro',
+  conferencia: 'Conferir com as boletas',
 };
 
 /** Operação › Trading › Operação: as etapas, a alçada congelada, a trilha e a próxima ação. */
@@ -200,10 +200,10 @@ export function OperationPage({
                 {e.boletas.length > 0 ? (
                   <ul className="flex flex-col gap-1 text-caption text-ink-mute">
                     {e.boletas.map((b) => (
-                      <li key={b.lancamento_id} className="tnum">
+                      <li key={b.boleta_id} className="tnum">
                         Boleta de {formatDate(b.data_operacao)} · {formatNumber(b.quantidade, 6)} ·{' '}
                         {formatCurrency(b.valor)}
-                        {b.estornada ? ' · estornada depois' : ''}
+                        {b.cancelada ? ' · cancelada depois' : ''}
                       </li>
                     ))}
                   </ul>

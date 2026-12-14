@@ -397,11 +397,11 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
           ) : null}
           {agenda.liquidacoes.length > 0 ? (
             <Card
-              title="Liquidações do livro"
-              description="As boletas do livro de transações que liquidam neste mês."
+              title="Liquidações de boletas"
+              description="As boletas registradas que liquidam neste mês."
             >
               <DataTable
-                caption="Liquidações do livro"
+                caption="Liquidações de boletas"
                 rows={agenda.liquidacoes}
                 getRowKey={(row) => row.id}
                 maxHeight={280}

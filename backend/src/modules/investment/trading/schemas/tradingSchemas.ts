@@ -97,7 +97,7 @@ export type OrderBody = z.output<typeof orderBodySchema>;
 export const checkBodySchema = z.object({
   resultado: result,
   parecer: optionalText(2000),
-  lancamentos: z.array(z.uuid('Informe um lançamento válido')).max(50).default([]),
+  boletas: z.array(z.uuid('Informe uma boleta válida')).max(50).default([]),
 });
 export type CheckBody = z.output<typeof checkBodySchema>;
 

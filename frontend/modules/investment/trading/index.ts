@@ -7,4 +7,3 @@ export { MinutePage } from './components/MinutePage';
 export { SimulatorWorkspace } from './components/SimulatorWorkspace';
 export { PipelineSnapshot } from './components/PipelineSnapshot';
 export { BoletaBoard } from './components/BoletaBoard';
-export { PostBoletaLink } from './components/PostBoletaLink';

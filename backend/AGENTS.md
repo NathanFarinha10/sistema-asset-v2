@@ -33,7 +33,8 @@ tem um `README.md` com os módulos previstos. Fluxo único:
 - **Contrato externo** em português `snake_case`; paths em inglês; conversão no controller.
 - **`PUT`/`PATCH` são merge parcial.** Ausente não muda, `null` limpa, lista substitui.
 - **Corrigir não apaga.** Tabela de negócio é bitemporal (ADR 0004) e usa
-  `shared/database/bitemporal`; o livro só recebe acréscimos (ADR 0003). O soft delete com
+  `shared/database/bitemporal`; boleta e movimentação só se acrescentam: cancela-se e anula-se,
+  com motivo (ADR 0003, adendo de 14/12/2026). O soft delete com
   `deletedAt` existe só nas tabelas de configuração herdadas (usuários, permissões, status).
 - **Motor de cálculo é função pura** (ADR 0008), sem Prisma nem `req/res`.
 - **Swagger** (`src/api/swagger/swagger.json`) atualizado na mesma entrega de qualquer rota,

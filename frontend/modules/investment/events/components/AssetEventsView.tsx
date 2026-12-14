@@ -13,7 +13,7 @@ import {
   PartialDataBanner,
 } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatDate } from '@/shared/utils/format';
 
 import { useLastReady } from '../hooks/useLastReady';
 import type { AssetEvent } from '../schemas/assetEvents.schemas';
@@ -35,8 +35,7 @@ export interface AssetEventsViewProps {
 
 /**
  * Aba "Eventos de ativos" (fase B): rendimento, juros, amortização e vencimento, um evento por
- * ativo. Na aprovação, cada livro aberto que tinha o ativo no fim da data com recebe os
- * lançamentos; a tela só lê o resultado.
+ * ativo. Depois de aprovado, o evento fica registrado; a tela só lê o resultado.
  */
 export function AssetEventsView({ canWrite }: AssetEventsViewProps) {
   const router = useRouter();
@@ -65,9 +64,8 @@ export function AssetEventsView({ canWrite }: AssetEventsViewProps) {
       ) : null}
 
       <p className="rounded-lg border border-hairline bg-canvas-soft px-4 py-3 text-body-md text-ink-secondary">
-        O evento de ativo é registrado e aprovado, nunca inferido da queda do preço. Na aprovação,
-        cada livro aberto que tinha o ativo no fim da data com recebe os lançamentos no livro de
-        transações. Anular um evento também pede aprovação e estorna esses lançamentos.
+        O evento de ativo é registrado e aprovado, nunca inferido da queda do preço. Anular um
+        evento também pede aprovação, e ele continua no histórico, marcado como anulado.
       </p>
 
       {!overview && remote?.status === 'loading' ? (
@@ -158,18 +156,6 @@ function AssetEventsTable({
             render: (row) => formatPrecise(row.valor_por_unidade),
           },
           {
-            key: 'livros',
-            header: 'Livros',
-            numeric: true,
-            render: (row) => formatNumber(row.livros),
-          },
-          {
-            key: 'valor_lancado',
-            header: 'Valor lançado',
-            numeric: true,
-            render: (row) => formatCurrency(row.valor_lancado),
-          },
-          {
             key: 'situacao',
             header: 'Situação',
             render: (row) => <AssetSituationPill event={row} />,
@@ -177,10 +163,7 @@ function AssetEventsTable({
           { key: 'origem', header: 'Pedido e aprovação', render: (row) => assetOriginLabel(row) },
         ]}
       />
-      <p className="text-caption text-ink-mute">
-        Clique num evento para ver os lançamentos por livro. O valor lançado soma caixa e a receber,
-        inclusive dos lançamentos já estornados.
-      </p>
+      <p className="text-caption text-ink-mute">Clique num evento para ver o detalhe.</p>
     </div>
   );
 }

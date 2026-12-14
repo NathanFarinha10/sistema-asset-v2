@@ -90,3 +90,26 @@ No Sistema Asset, cada fonte entrava do seu jeito: o XML por uma action, a memó
 - **Demonstrativo da consolidação**: motor puro `consolidationStatement` (ADR 0008), com a ponte
   `PL1 − PL0 = q0·(c1 − c0) + (q1 − q0)·c1` (resultado do dia e captação líquida implícita). As
   métricas estão no catálogo.
+
+## Adendo de 14/12/2026 — sem carteira paralela; leitura de movimentações e boletas na análise
+
+O livro de transações e a carteira paralela saíram do sistema (ADR 0003, adendo de 14/12/2026).
+A análise da carteira do dia compara o XML **só com a carteira publicada anterior**: o
+demonstrativo perde a coluna "Paralela", e a revisão perde as diferenças com o livro, a lista de
+ativos sem identificação para a paralela e o ajuste "incluir da paralela". Ficam a validação do
+XML, os ajustes justificados (`linha`, `retirar`, `novo`, `saldo`), a carteira manual, o lote
+histórico e a publicação direta.
+
+Entram duas leituras na análise, sem mexer na carteira:
+
+- **Sugestão de Leitura de Movimentação Realizada.** Para cada ativo (fora o caixa) cuja
+  quantidade mudou desde a carteira anterior, o motor puro `movementSuggestions` (v1.0.0) sugere
+  compra (a quantidade subiu) ou venda (caiu), com o preço de referência e o valor estimado.
+  Sem carteira anterior não há sugestão. O analista decide cada uma: **movimentação** (vai para o
+  histórico do fundo e pode cumprir uma boleta ou registrar a que faltava) ou **ajuste**. A
+  publicação exige uma decisão para toda sugestão (`MOVIMENTACAO_SEM_DECISAO`), grava as
+  movimentações na mesma transação que a carteira e guarda as decisões no retrato da publicação.
+  O lote histórico e o executor do pedido antigo não leem movimentações.
+- **Aviso de boletas.** As boletas `registrada` da classe entre a carteira anterior e o dia
+  aparecem com o cruzamento (mesmo ativo e sentido): confere, quantidade diferente ou sem
+  movimentação no XML. A versão que trava a submissão passa a incluir essas boletas.

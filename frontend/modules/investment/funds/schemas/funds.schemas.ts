@@ -24,19 +24,6 @@ const classSchema = z.object({
   ultima_carteira: positionSchema.nullable(),
   dias_desde: z.number().nullable(),
   ultima_oficial: positionSchema.nullable(),
-  livro: z
-    .object({
-      corte: z.string(),
-      cota_gerencial: z
-        .object({
-          data: z.string(),
-          cota: z.number().nullable(),
-          pl: z.number(),
-          selo: z.string(),
-        })
-        .nullable(),
-    })
-    .nullable(),
 });
 
 const fundSchema = z.object({

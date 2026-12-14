@@ -83,7 +83,6 @@ const build = (over: Partial<Parameters<typeof buildConsolidationStatement>[0]> 
   buildConsolidationStatement({
     current: today,
     previous: yesterday,
-    parallel: null,
     provisions: [],
     checks: [],
     ...over,
@@ -156,25 +155,6 @@ describe('demonstrativo da consolidação — balanço', () => {
     expect(row('pl_diferenca').current).toBe(0);
     expect(row('cota')).toMatchObject({ previous: 2, current: 2.1, unit: 'cota' });
     expect(row('bloco_titprivado').weight).toBeCloseTo(510_000 / 1_050_000, 10);
-  });
-
-  it('põe a carteira paralela do livro só onde o livro tem o total', () => {
-    const { balance } = build({
-      parallel: {
-        netAssets: 1_049_000,
-        quotaValue: 2.098,
-        quotas: 500_000,
-        assets: 1_049_000,
-        cash: 89_000,
-        receivables: 0,
-        payables: 0,
-      },
-    });
-    const row = (id: string) => balance.find((item) => item.id === id)!;
-    expect(row('pl').parallel).toBe(1_049_000);
-    expect(row('caixa').parallel).toBe(89_000);
-    expect(row('ativos').parallel).toBe(1_138_000);
-    expect(row('bloco_acoes').parallel).toBeNull();
   });
 
   it('o PL pela conta soma o a receber e as cotas em trânsito e subtrai o a pagar', () => {
@@ -289,22 +269,12 @@ describe('demonstrativo da consolidação — leitura e provisões', () => {
     expect(text).toContain('O caixa foi de');
   });
 
-  it('avisa quando uma conferência não fecha e compara com a paralela', () => {
+  it('avisa quando uma conferência não fecha', () => {
     const { reading } = build({
       checks: [{ label: 'PL × cota × quantidade', ok: false, severity: 'erro', diff: 12.5 }],
-      parallel: {
-        netAssets: 1_040_000,
-        quotaValue: 2.08,
-        quotas: 500_000,
-        assets: 1_040_000,
-        cash: 80_000,
-        receivables: 0,
-        payables: 0,
-      },
     });
     const text = reading.join('\n');
     expect(text).toContain('Atenção: PL × cota × quantidade não fecha');
-    expect(text).toContain('A carteira paralela (livro) estima PL de');
   });
 
   it('resume as provisões por sentido e ordena pelas maiores', () => {

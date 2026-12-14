@@ -35,6 +35,10 @@ const iso = (date: Date | null): string | null => (date ? date.toISOString().sli
 const num = (value: { toString(): string } | null | undefined): number | null =>
   value === null || value === undefined ? null : Number(value.toString());
 
+/** O valor bruto da boleta: quantidade × preço unitário, em centavos. */
+const boletaGross = (quantity: { toString(): string }, unitPrice: { toString(): string }): number =>
+  Math.round(Number(quantity.toString()) * Number(unitPrice.toString()) * 100) / 100;
+
 /** Dias corridos entre a data-base e hoje: a carteira velha é avisada (armadilha 9). */
 const ageInDays = (from: string | null, today: string): number | null =>
   from
@@ -213,14 +217,12 @@ export const getOperation: RequestHandler<{ id: string }> = async (req, res, nex
               }
             : null,
           boletas: e.bookings.map((b) => ({
-            lancamento_id: b.ledgerEntry.id,
-            data_operacao: iso(b.ledgerEntry.tradeDate),
-            descricao: b.ledgerEntry.description,
-            estornada: !!b.ledgerEntry.reversedBy,
-            quantidade: num(b.ledgerEntry.legs.find((l) => l.account === 'ativo')?.quantity),
-            valor: Math.abs(
-              num(b.ledgerEntry.legs.find((l) => l.account === 'ativo')?.amount) ?? 0,
-            ),
+            boleta_id: b.boleta.id,
+            data_operacao: iso(b.boleta.tradeDate),
+            descricao: b.boleta.description,
+            cancelada: b.boleta.status === 'cancelada',
+            quantidade: num(b.boleta.quantity),
+            valor: boletaGross(b.boleta.quantity, b.boleta.unitPrice),
           })),
           situacao_depois: e.statusAfter,
           registrado_por: name(e.recordedBy),
@@ -236,19 +238,14 @@ export const getOperation: RequestHandler<{ id: string }> = async (req, res, nex
           instrumento_id: i.instrumentId,
           valor_maximo: Number(i.maxAmount.toString()),
         })),
-        boletas_candidatas: d.candidates.map((c) => {
-          const leg = c.legs.find((l) => l.account === 'ativo');
-          return {
-            lancamento_id: c.id,
-            data_operacao: iso(c.tradeDate),
-            descricao: c.description,
-            instrumento_nome: leg?.instrumentId
-              ? (d.instruments.get(leg.instrumentId) ?? null)
-              : null,
-            quantidade: num(leg?.quantity),
-            valor: Math.abs(num(leg?.amount) ?? 0),
-          };
-        }),
+        boletas_candidatas: d.candidates.map((c) => ({
+          boleta_id: c.id,
+          data_operacao: iso(c.tradeDate),
+          descricao: c.description,
+          instrumento_nome: d.instruments.get(c.instrumentId) ?? null,
+          quantidade: num(c.quantity),
+          valor: boletaGross(c.quantity, c.unitPrice),
+        })),
       },
     });
   } catch (error) {
@@ -366,7 +363,7 @@ export const postCheck: RequestHandler<{ id: string }> = async (req, res, next) 
     const r = await tradingService.record(
       req.params.id,
       'conferencia',
-      { result: body.resultado, note: body.parecer, ledgerEntryIds: body.lancamentos },
+      { result: body.resultado, note: body.parecer, boletaIds: body.boletas },
       req.auth?.userId ?? null,
       new Date(),
     );

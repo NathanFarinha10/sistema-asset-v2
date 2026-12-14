@@ -1,9 +1,8 @@
 /**
- * Hierarquia de preços e selo da cota gerencial (pacote livro-e-cota-gerencial, seção
- * "Preços"; ADR 0008). Função pura: recebe as observações de preço, a política e o dia, e
- * devolve o preço escolhido de cada ativo. A política é metodologia versionada: cada
- * execução grava a versão que usou. Promovido a `shared/`: a cota gerencial (livro) e
- * Backoffice › Preços leem a mesma hierarquia.
+ * Hierarquia de preços (pacote livro-e-cota-gerencial, seção "Preços"; ADR 0008). Função pura:
+ * recebe as observações de preço, a política e o dia, e devolve o preço escolhido de cada ativo.
+ * A política é metodologia versionada: cada execução grava a versão que usou. A cota gerencial do
+ * livro, que também lia esta hierarquia, saiu do sistema em 14/12/2026.
  *
  * As observações são os PUs das carteiras de fonte (XML do administrador e memória de cálculo)
  * e o preço manual aprovado (Backoffice › Preços, decisão do usuário de 16/11/2026: no dia em
@@ -43,12 +42,8 @@ export interface PricingPolicy {
    * PU da Senior V veio com a cota da Mezanino I (armadilha 2).
    */
   houseFundPrecedence: string[];
-  /** Preço mais velho que isso, em dias corridos, ainda vale, mas deixa a cota estimada. */
+  /** Preço mais velho que isso, em dias corridos, ainda vale, mas é marcado como antigo. */
   staleAfterDays: number;
-  /** Fontes cuja cota é a oficial (a do administrador). */
-  officialSources: string[];
-  /** Diferença máxima da cota gerencial para a oficial, em pontos-base (decisão de 05/11/2026). */
-  toleranceBps: number;
   /**
    * Variação contra o preço anterior, em %, acima da qual o preço fica "fora do padrão" em
    * Backoffice › Preços. Marca a linha, não bloqueia nada (decisão de 16/11/2026, a confirmar).
@@ -62,8 +57,6 @@ export const PRICING_POLICY: PricingPolicy = {
   houseFundPrecedence: [MANUAL_PRICE_SOURCE, 'memoria_de_calculo', 'xml_anbima'],
   // Sexta-feira usada na terça depois de um feriado na segunda: 4 dias, ainda atual.
   staleAfterDays: 4,
-  officialSources: ['xml_anbima'],
-  toleranceBps: 1,
   jumpPct: 5,
 };
 
@@ -86,7 +79,7 @@ const daysBetween = (from: string, to: string): number =>
 /**
  * O preço de cada ativo no dia: a observação mais recente até o dia; no mesmo dia, a fonte
  * mais forte da precedência (fonte fora da lista fica por último). Preço negativo ou não
- * numérico é descartado. Ativo sem observação não aparece no mapa: a cota sai incompleta.
+ * numérico é descartado. Ativo sem observação não aparece no mapa.
  */
 export function choosePrices(
   observations: PriceObservation[],
@@ -163,62 +156,4 @@ export function checkPrice(
   }
   if (chosen.source === MANUAL_PRICE_SOURCE) flags.push('manual');
   return { chosen, previous, changePct, flags };
-}
-
-/* ------------------------------ selo da cota ------------------------------ */
-
-/**
- * - `oficial`: confere com a cota do administrador dentro da tolerância;
- * - `quebra`: há cota oficial no dia e ela diverge;
- * - `estimado`: sem cota oficial, e algum preço é antigo;
- * - `gerencial`: sem cota oficial, com todos os preços atuais;
- * - `incompleta`: falta preço de algum ativo; não há cota.
- */
-export const VALUATION_STATUSES = [
-  'oficial',
-  'quebra',
-  'estimado',
-  'gerencial',
-  'incompleta',
-] as const;
-export type ValuationStatus = (typeof VALUATION_STATUSES)[number];
-
-export interface OfficialQuota {
-  source: string;
-  date: string;
-  quotaValue: number;
-  netAssets: number;
-  ref: string | null;
-}
-
-export interface QuotaCheck {
-  status: ValuationStatus;
-  /** (gerencial ÷ oficial − 1) em pontos-base; nulo sem cota oficial ou sem cota gerencial. */
-  differenceBps: number | null;
-  /** PL gerencial − PL oficial. */
-  netAssetsDifference: number | null;
-}
-
-export function checkQuota(
-  valuation: { quotaValue: number | null; netAssets: number },
-  stalePrices: number,
-  official: OfficialQuota | null,
-  policy: PricingPolicy = PRICING_POLICY,
-): QuotaCheck {
-  if (valuation.quotaValue === null) {
-    return { status: 'incompleta', differenceBps: null, netAssetsDifference: null };
-  }
-  if (official && official.quotaValue > 0) {
-    const differenceBps = (valuation.quotaValue / official.quotaValue - 1) * 10_000;
-    return {
-      status: Math.abs(differenceBps) <= policy.toleranceBps + 1e-9 ? 'oficial' : 'quebra',
-      differenceBps,
-      netAssetsDifference: valuation.netAssets - official.netAssets,
-    };
-  }
-  return {
-    status: stalePrices > 0 ? 'estimado' : 'gerencial',
-    differenceBps: null,
-    netAssetsDifference: null,
-  };
 }

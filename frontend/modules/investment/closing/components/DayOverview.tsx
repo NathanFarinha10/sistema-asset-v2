@@ -128,11 +128,6 @@ function DayBody({ d }: { d: DayView }) {
             value: formatNumber(d.por_situacao.divergente),
             context: 'carteira com achado de erro',
           },
-          {
-            label: 'A validar',
-            value: formatNumber(d.por_situacao.a_validar),
-            context: 'livro sem cota gerencial que confere',
-          },
         ]}
       />
 
@@ -202,7 +197,7 @@ function DayBody({ d }: { d: DayView }) {
       <div>
         <Card
           title="Liquidações do dia"
-          description="Boletas do livro com liquidação na data. Eventos e resgates entram quando houver passivo e eventos."
+          description="Boletas registradas com liquidação na data. Eventos e resgates entram quando houver passivo e eventos."
         >
           {d.liquidacoes.length === 0 ? (
             <p className="text-body-md text-ink-mute">
@@ -211,7 +206,7 @@ function DayBody({ d }: { d: DayView }) {
           ) : (
             <ul className="flex flex-col gap-2 text-body-md">
               {d.liquidacoes.map((s) => (
-                <li key={s.lancamento_id} className="flex justify-between gap-3">
+                <li key={s.boleta_id} className="flex justify-between gap-3">
                   <span>
                     {s.fundo_nome} · {s.descricao}
                   </span>

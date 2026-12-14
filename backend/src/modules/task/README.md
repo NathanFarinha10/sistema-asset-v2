@@ -48,7 +48,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 - `approvals`: o segundo olho (`/task/approvals`). O módulo dono do dado abre o pedido
   (`shared/database/approvalRequests.ts`) e registra quem o executa
   (`shared/domain/approvals.ts`, no `app.ts`); Aprovações decide sem importar o dono. Quem pede
-  nunca aprova o próprio pedido. Primeiro corte: o estorno do livro.
+  nunca aprova o próprio pedido. Primeiro corte: o estorno do livro (retirado em 14/12/2026 com o livro; hoje o pedido típico é a anulação da carteira publicada).
 - `alerts`: o sino do cabeçalho (`/task/alerts`). Não grava nada: lê o que está em aberto e é da
   pessoa (com ela ou criado por ela): tarefas e vencimentos da Agenda com prazo vencido, hoje ou
   chegando, pedidos que esperam a decisão dela e pedidos dela já decididos. O alerta some quando a

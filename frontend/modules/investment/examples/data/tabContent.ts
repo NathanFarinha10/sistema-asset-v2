@@ -9,7 +9,7 @@ type TabContent = Partial<Record<TabId, string>>;
 const FUND: TabContent = {
   panorama:
     'PL, cota oficial e gerencial, retorno no mês, no ano e em 12 meses, liquidez e alertas.',
-  carteira: 'Posição do dia (IBOR e oficial); extrato do livro de transações; passivo.',
+  carteira: 'Posição do dia (oficial); movimentações realizadas e boletas; passivo.',
   analise: 'Composição, vencimentos, concentração por emissor; look-through.',
   resultados:
     'Performance contra o benchmark na janela comum; atribuição; visões contábil e gerencial.',

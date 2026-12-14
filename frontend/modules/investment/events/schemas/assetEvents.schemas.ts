@@ -21,8 +21,6 @@ const assetEvent = z.object({
   data_pagamento: z.string(),
   valor_por_unidade: z.number(),
   nota: z.string().nullable(),
-  livros: z.number(),
-  valor_lancado: z.number(),
   pedido_por: z.string().nullable(),
   aprovado_por: z.string().nullable(),
   registrado_em: z.string(),
@@ -44,61 +42,21 @@ export const assetOverviewResponseSchema = z.object({
 });
 export type AssetEventsOverview = z.infer<typeof assetOverviewResponseSchema>['eventos_de_ativos'];
 
-const leg = z.object({
-  conta: z.string(),
-  quantidade: z.number().nullable(),
-  valor: z.number(),
+const assetEventDetail = assetEvent.omit({ pedido_de_anulacao_id: true }).extend({
+  pedido_de_anulacao_id: z.string().nullable().optional(),
 });
-export type AssetEntryLeg = z.infer<typeof leg>;
-
-const entry = z.object({
-  id: z.string(),
-  classe_id: z.string(),
-  fundo: z.string(),
-  classe: z.string().nullable(),
-  tipo: z.string(),
-  data: z.string(),
-  descricao: z.string(),
-  estornado: z.boolean(),
-  pernas: z.array(leg),
-});
-export type AssetEntry = z.infer<typeof entry>;
-
-const assetEventDetail = assetEvent
-  .omit({ livros: true, valor_lancado: true, pedido_de_anulacao_id: true })
-  .extend({
-    pedido_de_anulacao_id: z.string().nullable().optional(),
-    lancamentos: z.array(entry),
-  });
 export type AssetEventDetail = z.infer<typeof assetEventDetail>;
 
 export const assetDetailResponseSchema = z.object({ evento: assetEventDetail });
 
-const previewBook = z.object({
-  classe_id: z.string(),
-  fundo: z.string(),
-  classe: z.string().nullable(),
-  quantidade: z.number().nullable(),
-  valor: z.number(),
-  lancamentos: z.array(z.object({ tipo: z.string(), data: z.string(), descricao: z.string() })),
-});
-export type AssetPreviewBook = z.infer<typeof previewBook>;
-
 export const assetPreviewResponseSchema = z.object({
   instrumento: z.string(),
   data_ex: z.string().nullable().optional(),
-  total: z.number(),
-  livros: z.array(previewBook),
 });
 export type AssetPreviewResult = z.infer<typeof assetPreviewResponseSchema>;
 
-export const assetCreateResponseSchema = z.object({
-  pedido_id: z.string(),
-  livros: z.number(),
-  total: z.number(),
-});
+export const assetCreateResponseSchema = z.object({ pedido_id: z.string() });
 export type AssetCreateResult = z.infer<typeof assetCreateResponseSchema>;
-
 export const assetAnnulResponseSchema = z.object({ pedido_id: z.string() });
 
 /** Corpos de `POST /preview` e `POST /`: validam o que a tela monta antes de enviar. */

@@ -26,7 +26,7 @@ interface AnnulState {
   done: boolean;
 }
 
-/** Pede a anulação de um evento de ativo; outra pessoa aprova e os lançamentos são estornados. */
+/** Pede a anulação de um evento de ativo; outra pessoa aprova e o evento fica marcado como anulado. */
 export function AssetAnnulModal({ event, onClose, onDone }: AssetAnnulModalProps) {
   const [reason, setReason] = useState('');
   const [state, setState] = useState<AnnulState>({ busy: false, error: null, done: false });
@@ -77,8 +77,7 @@ export function AssetAnnulModal({ event, onClose, onDone }: AssetAnnulModalProps
       <div className="flex flex-col gap-4">
         <p className="text-body-md text-ink-mute">
           Anular é um pedido: outra pessoa aprova em Atividades › Aprovações, e quem pede não
-          aprova. Na aprovação, os lançamentos de todos os livros são estornados. O evento continua
-          no histórico, marcado como anulado.
+          aprova. Na aprovação, o evento é marcado como anulado e continua no histórico.
         </p>
         <Field label="Motivo" hint="Pelo menos 10 caracteres.">
           <TextArea

@@ -223,15 +223,16 @@ export async function fundUsage(fundId: string) {
   const fund = await prisma.fund.findUnique({ where: { id: fundId }, select: { createdBy: true } });
   if (!fund) return null;
   const where = { fundId };
-  const [positions, entries, operations, obligations] = await Promise.all([
+  const [positions, boletas, movements, operations, obligations] = await Promise.all([
     prisma.adminPosition.count({ where }),
-    prisma.ledgerEntry.count({ where }),
+    prisma.boleta.count({ where }),
+    prisma.fundMovement.count({ where }),
     prisma.tradeOperation.count({ where }),
     prisma.obligationSeries.count({ where }),
   ]);
   return {
     manual: fund.createdBy !== null,
-    references: positions + entries + operations + obligations,
+    references: positions + boletas + movements + operations + obligations,
   };
 }
 

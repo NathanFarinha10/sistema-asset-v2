@@ -19,7 +19,7 @@ Para mexer em interface: `docs/design/DESIGN.md` por completo.
 
 Para estruturar uma funcionalidade nova: `docs/migracao/protocolo.md` e a skill `migrar-modulo`.
 
-Para mexer no banco: o ADR 0004 (bitemporalidade) e o ADR 0003 (livro de transações).
+Para mexer no banco: o ADR 0004 (bitemporalidade) e o ADR 0003 (boletas e movimentações; o livro de transações saiu em 14/12/2026).
 
 Sem essas leituras, nenhuma alteração.
 
@@ -27,19 +27,22 @@ Sem essas leituras, nenhuma alteração.
 
 ## 🧭 O que este sistema é
 
-O **livro de investimentos da própria gestora**:
+O **registro de investimentos da própria gestora**:
 
-- **A verdade nasce de transações e eventos.** O arquivo do administrador é fonte de
-  **reconciliação**, não de posição (ADR 0003).
+- **A posição é a carteira do administrador**, que sobe pelo XML com a validação e os ajustes
+  justificados do analista. Não há livro de transações nem carteira paralela (ADR 0003, adendo de
+  14/12/2026). A **movimentação** (compra ou venda) é confirmada pelo analista ao subir a
+  carteira, sobre a sugestão que a leitura do XML faz, e as **boletas** registradas servem para
+  conferir se a operação aconteceu.
 - **Uma identidade por coisa** no cadastro mestre (ADR 0005).
 - **Tudo que muda tem duas datas:** quando valeu e quando soubemos (ADR 0004).
 - **Uma definição por número** (ADR 0008).
 - **Todo número sabe de onde veio.**
 
-Na **Gestão Diária**, a posição anterior e os lançamentos do livro formam a carteira
-paralela. O XML é a base do consolidado, com ajustes justificados. A aprovação de outra
-pessoa publica a carteira da classe. As fontes e versões anteriores ficam guardadas
-(adendo do ADR 0007).
+Na **Gestão Diária**, o XML é a base do consolidado, comparado com a carteira publicada
+anterior, com ajustes justificados. O analista decide as movimentações sugeridas e publica a
+carteira da classe; só a anulação da carteira publicada passa por outra pessoa. As fontes e
+versões anteriores ficam guardadas (adendos do ADR 0007).
 
 ---
 
@@ -87,8 +90,11 @@ só do papel Desenvolvimento, aberto pelo menu do círculo do usuário, no canto
 
 ## 📏 Regras de dado (aprendidas no sistema anterior — não negociáveis)
 
-1. **Nunca deduzir operação da diferença entre duas fotos de carteira.** Operação nasce de
-   boleta ou de evento. A diferença entre fotos é, no máximo, uma **quebra** a investigar.
+1. **Nunca deduzir operação da diferença entre duas fotos de carteira, em silêncio.** A
+   diferença de quantidade entre duas carteiras é só uma **sugestão** ("Sugestão de Leitura de
+   Movimentação Realizada"): a movimentação nasce da decisão registrada do analista (com autor,
+   data e, quando há, a boleta que cumpre), e toda sugestão exige uma decisão. Vencimento,
+   amortização e bonificação não são compra nem venda: o analista os marca como ajuste.
 2. **Identificador de preenchimento não identifica.** `BR0000000000`, o código de tipo de
    título público (210100 é toda LFT) e o nome igual de dois fundos são ausência de
    identificador.
@@ -96,7 +102,7 @@ só do papel Desenvolvimento, aberto pelo menu do círculo do usuário, no canto
    campo e por fonte.
 4. **Coluna se acha pelo nome, nunca pela posição.** Leiaute desconhecido é exceção, não
    tentativa.
-5. **Corrigir não apaga.** O livro só recebe acréscimos (estorno + lançamento certo); o
+5. **Corrigir não apaga.** Boleta se cancela e movimentação se anula, com motivo; o
    cadastro tem vigência. Nada de exclusão física de dado de negócio.
 6. **Arquivo bruto é imutável** e guardado com hash (ADR 0007). Reprocessar é rodar de novo
    sobre o mesmo arquivo.

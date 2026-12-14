@@ -13,7 +13,7 @@ export const DATA_STATUS_LABELS: Record<DataStatus, string> = {
 
 export const DATA_STATUS_DESCRIPTIONS: Record<DataStatus, string> = {
   official: 'Reconciliado com o administrador',
-  managerial: 'Só no livro da gestora, ainda sem confirmação',
+  managerial: 'Só no registro da gestora, ainda sem confirmação',
   estimated: 'Calculado por modelo ou com premissa',
   manual: 'Lançado ou corrigido à mão, com autor',
   break: 'Diverge da fonte e tem pendência aberta',

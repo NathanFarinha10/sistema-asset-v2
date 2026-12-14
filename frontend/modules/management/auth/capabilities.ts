@@ -7,15 +7,6 @@ import type { Role } from './types/auth.types';
  */
 export const CAPABILITIES = {
   lancar_boleta: ['Administrador', 'Operações'],
-  estornar_lancamento: ['Administrador', 'Operações'],
-  calcular_cota: [
-    'Administrador',
-    'Operações',
-    'Controller',
-    'Diretor de gestão',
-    'Diretor de risco e compliance',
-    'Analista de risco e compliance',
-  ],
   enviar_arquivo: ['Administrador', 'Operações'],
   sincronizar_pendencias: ['Administrador', 'Operações'],
   editar_organizacao: ['Administrador', 'Diretor de gestão'],

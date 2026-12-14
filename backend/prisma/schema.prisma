@@ -156,7 +156,6 @@ model Instrument {
   mergesAsOrigin    InstrumentMerge[]            @relation("MergeOrigin")
   mergesAsTarget    InstrumentMerge[]            @relation("MergeTarget")
   adminLines        AdminPositionLine[]
-  ledgerLegs        LedgerLeg[]
   tradeOperations   TradeOperation[]
   committeeItems    CommitteeItem[]
   classifications   InstrumentClassification[]
@@ -180,6 +179,8 @@ model Instrument {
   creditAnalysis    CreditAnalysisEntry[]
   creditCollaterals CreditCollateral[]
   creditTransfers   CreditCollateralTransfer[]
+  boletas           Boleta[]
+  movements         FundMovement[]
 
   @@map("instruments")
 }
@@ -416,9 +417,6 @@ model Fund {
   issuerOf             IssuerVersion[]
   adminPositions       AdminPosition[]
   queueItems           QueueItem[]
-  ledgerEntries        LedgerEntry[]
-  ledgerCutoffs        LedgerCutoff[]
-  ledgerValues         LedgerValuation[]
   deskAssignments      DeskFundAssignment[]
   classifications      FundClassification[]
   deskOverrides        DeskPositionOverride[]
@@ -429,8 +427,6 @@ model Fund {
   fundDocuments        FundDocument[]
   serviceRequests      ServiceRequest[]
   personRoles          PersonRole[]
-  reconciliationRuns   ReconciliationRun[]
-  reconciliationBreaks ReconciliationBreak[]
   quotaEvents          FundQuotaEvent[]
   complianceSettings   ComplianceSetting[]
   complianceRules      ComplianceRule[]
@@ -454,6 +450,8 @@ model Fund {
   provisionAliases     FundProvisionAlias[]
   extraProviders       FundExtraProvider[]
   providerContracts    ProviderContract[]
+  boletas              Boleta[]
+  movements            FundMovement[]
 
   @@map("funds")
 }
@@ -725,16 +723,11 @@ model FundClass {
   versions             FundClassVersion[]
   identifiers          FundClassIdentifier[]
   adminPositions       AdminPosition[]
-  ledgerEntries        LedgerEntry[]
-  ledgerCutoff         LedgerCutoff?
-  ledgerValues         LedgerValuation[]
   deskAssignments      DeskFundAssignment[]
   fundClassifications  FundClassification[]
   tradeOperations      TradeOperation[]
   obligationSeries     ObligationSeries[]
   fundDocuments        FundDocument[]
-  reconciliationRuns   ReconciliationRun[]
-  reconciliationBreaks ReconciliationBreak[]
   quotaEvents          FundQuotaEvent[]
   benchmarks           ClassBenchmark[]
   complianceRules      ComplianceRule[]
@@ -749,6 +742,8 @@ model FundClass {
   captureTargets       CaptureTarget[]
   pretradeScenarios    PretradeScenario[]
   fees                 FundFee[]
+  boletas              Boleta[]
+  movements            FundMovement[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -1039,10 +1034,11 @@ model AdminPosition {
   knownTo                   DateTime?             @map("known_to")
   recordedBy                String?               @map("recorded_by")
 
-  lines      AdminPositionLine[]
-  provisions AdminPositionProvision[]
-  cutoffs    LedgerCutoff[]
-  tradeBases TradeOperation[]
+  lines               AdminPositionLine[]
+  provisions          AdminPositionProvision[]
+  tradeBases          TradeOperation[]
+  movementsAsEvidence FundMovement[]           @relation("MovementEvidence")
+  movementsAsPrevious FundMovement[]           @relation("MovementPrevious")
 
   @@unique([runId, fundIndex])
   @@index([fundCnpj, positionDate, knownTo])
@@ -1287,148 +1283,106 @@ model QueueItemEvent {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// investment · livro de transações (IBOR)
+// investment · boletas e movimentações (adendo de 14/12/2026 ao ADR 0003)
 //
-// ADR 0003 e adendo de 04/11/2026; pacote `docs/migracao/pacotes/livro-e-cota-gerencial.md`.
-// A carteira da gestora é calculada a partir dos lançamentos, nunca digitada nem deduzida
-// de duas fotos. O livro só recebe acréscimos: corrigir é estornar (um lançamento que anula
-// outro) e lançar de novo. Por isso não há `known_to`: o conhecimento é `recorded_at`, e o
-// estorno registra quando o original deixou de valer.
+// O livro de transações saiu do sistema: a carteira do fundo é a que sobe pelo XML do
+// administrador, com os ajustes justificados do analista. A boleta é o registro do que se
+// pretendia ou fez (compra ou venda), e a movimentação é o que o analista confirmou, ao subir a
+// carteira, que aconteceu: a leitura do XML sugere, a pessoa decide. Nada move carteira nem
+// caixa. Tudo só se acrescenta: cancelar ou anular fica registrado, com autor e motivo.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Um lançamento do livro: o fato (boleta, evento, provisão, aplicação, resgate, ajuste,
-/// saldo inicial) e quando o livro passou a saber dele.
-model LedgerEntry {
-  id             String                 @id @default(uuid())
-  fundId         String                 @map("fund_id")
-  fund           Fund                   @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId        String                 @map("class_id")
-  fundClass      FundClass              @relation(fields: [classId], references: [id], onDelete: Restrict)
-  /// `LEDGER_KINDS`: saldo_inicial, compra, venda, aplicacao, resgate, provisao, liquidacao,
-  /// evento, ajuste, estorno.
+/// Uma boleta: o que o backoffice leu no documento (nota de corretagem, boletim) ou registrou ao
+/// ver a operação na carteira. Não move a carteira; serve para conferir se a operação aconteceu.
+model Boleta {
+  id             String     @id @default(uuid())
+  fundId         String     @map("fund_id")
+  fund           Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String     @map("class_id")
+  fundClass      FundClass  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// `BOLETA_KINDS`: compra ou venda.
   kind           String
   /// Quando valeu (data da operação).
-  tradeDate      DateTime               @map("trade_date") @db.Date
-  settlementDate DateTime?              @map("settlement_date") @db.Date
+  tradeDate      DateTime   @map("trade_date") @db.Date
+  settlementDate DateTime?  @map("settlement_date") @db.Date
+  instrumentId   String     @map("instrument_id")
+  instrument     Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// Quantidade do ativo, sempre positiva.
+  quantity       Decimal    @db.Decimal(30, 10)
+  unitPrice      Decimal    @map("unit_price") @db.Decimal(30, 10)
+  /// Corretagem, emolumentos e taxas.
+  costs          Decimal    @default(0) @db.Decimal(30, 10)
   description    String
-  /// No estorno, o lançamento que ele anula. Um lançamento é anulado uma vez só.
-  reversesId     String?                @unique @map("reverses_id")
-  reverses       LedgerEntry?           @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
-  reversedBy     LedgerEntry?           @relation("Reversal")
-  tradeBooking   TradeOperationBooking?
-  /// De onde veio: `boleta`, `evento`, `provisao_automatica`, `reconstrucao`, `ajuste_aprovado`.
+  counterparty   String?
+  /// De onde veio: `manual` (lançada aqui) ou `leitura_do_xml` (registrada ao confirmar a
+  /// movimentação que o XML sugeriu).
   source         String
-  /// Saldo inicial vindo da reconstrução do sistema anterior.
-  reconstruction Boolean                @default(false)
-  /// O documento ou a carteira de origem (nota de corretagem, boletim, carteira do corte).
-  sourceRef      Json?                  @map("source_ref")
-  /// Quando o livro passou a saber (o conhecimento).
-  recordedAt     DateTime               @default(now()) @map("recorded_at")
-  recordedBy     String?                @map("recorded_by")
+  /// O documento de origem (nota de corretagem, boletim).
+  sourceRef      Json?      @map("source_ref")
+  /// `registrada` (esperando ser vista na carteira), `cumprida` (uma movimentação a confirmou) ou
+  /// `cancelada`.
+  status         String     @default("registrada")
+  cancelledAt    DateTime?  @map("cancelled_at")
+  cancelledBy    String?    @map("cancelled_by")
+  cancelReason   String?    @map("cancel_reason")
+  /// Quando o sistema passou a saber (o conhecimento).
+  recordedAt     DateTime   @default(now()) @map("recorded_at")
+  recordedBy     String?    @map("recorded_by")
 
-  legs            LedgerLeg[]
-  openingOfCutoff LedgerCutoff?
+  movements FundMovement[]
+  booking   TradeOperationBooking?
 
   @@index([classId, tradeDate])
   @@index([fundId, tradeDate])
-  @@map("ledger_entries")
+  @@index([status, tradeDate])
+  @@map("boletas")
 }
 
-/// Uma perna do lançamento: o efeito numa conta do fundo (ativo, caixa, a receber, a pagar,
-/// cotas). O PL é ativo + caixa + a receber − a pagar.
-model LedgerLeg {
-  id           String      @id @default(uuid())
-  entryId      String      @map("entry_id")
-  entry        LedgerEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  legOrder     Int         @map("leg_order")
-  /// `LEDGER_ACCOUNTS`: ativo, caixa, a_receber, a_pagar, cotas.
-  account      String
-  instrumentId String?     @map("instrument_id")
-  instrument   Instrument? @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
-  /// Quantidade do ativo (ou de cotas do fundo), com sinal.
-  quantity     Decimal?    @db.Decimal(30, 10)
-  /// Valor financeiro, com sinal (na perna de ativo, o custo).
-  amount       Decimal     @db.Decimal(30, 10)
-  /// O que a perna é, para quem lê o extrato (ex.: "diferença da memória, a investigar").
-  note         String?
+/// Uma movimentação realizada do fundo: a compra ou a venda de um ativo que o analista confirmou,
+/// ao subir a carteira, a partir da sugestão de leitura do XML. É o histórico de movimentações do
+/// fundo (Fundos › Movimentações). Não se apaga: anula-se, com motivo.
+model FundMovement {
+  id                 String         @id @default(uuid())
+  fundId             String         @map("fund_id")
+  fund               Fund           @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId            String         @map("class_id")
+  fundClass          FundClass      @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// O ativo do cadastro; nulo quando a linha do XML ainda não tem identificação.
+  instrumentId       String?        @map("instrument_id")
+  instrument         Instrument?    @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+  /// O nome da posição como a carteira trouxe.
+  assetLabel         String         @map("asset_label")
+  /// `compra` ou `venda`.
+  kind               String
+  /// O dia da carteira que mostrou a movimentação (vigência).
+  movementDate       DateTime       @map("movement_date") @db.Date
+  /// Quantidade movimentada, sempre positiva.
+  quantity           Decimal        @db.Decimal(30, 10)
+  unitPrice          Decimal?       @map("unit_price") @db.Decimal(30, 10)
+  amount             Decimal?       @db.Decimal(30, 10)
+  /// `leitura_do_xml`: confirmada pelo analista sobre a sugestão da carteira.
+  origin             String
+  boletaId           String?        @map("boleta_id")
+  boleta             Boleta?        @relation(fields: [boletaId], references: [id], onDelete: Restrict)
+  /// A carteira publicada que mostrou a movimentação e a anterior com que foi comparada.
+  evidencePositionId String?        @map("evidence_position_id")
+  evidencePosition   AdminPosition? @relation("MovementEvidence", fields: [evidencePositionId], references: [id], onDelete: SetNull)
+  previousPositionId String?        @map("previous_position_id")
+  previousPosition   AdminPosition? @relation("MovementPrevious", fields: [previousPositionId], references: [id], onDelete: SetNull)
+  /// A sugestão como foi lida: quantidade anterior e atual, preço de referência.
+  suggestion         Json?
+  note               String?
+  recordedAt         DateTime       @default(now()) @map("recorded_at")
+  recordedBy         String?        @map("recorded_by")
+  annulledAt         DateTime?      @map("annulled_at")
+  annulledBy         String?        @map("annulled_by")
+  annulReason        String?        @map("annul_reason")
 
-  @@index([entryId, legOrder])
+  @@index([classId, movementDate])
+  @@index([fundId, movementDate])
   @@index([instrumentId])
-  @@map("ledger_legs")
-}
-
-/// O dia de corte de uma classe: a partir dele, a carteira é o livro; antes, a reconstrução.
-/// O saldo inicial é a única foto permitida (ADR 0003, adendo).
-model LedgerCutoff {
-  id               String        @id @default(uuid())
-  fundId           String        @map("fund_id")
-  fund             Fund          @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId          String        @unique @map("class_id")
-  fundClass        FundClass     @relation(fields: [classId], references: [id], onDelete: Restrict)
-  cutoffDate       DateTime      @map("cutoff_date") @db.Date
-  /// A carteira de fonte de onde saiu o saldo inicial.
-  sourcePositionId String        @map("source_position_id")
-  sourcePosition   AdminPosition @relation(fields: [sourcePositionId], references: [id], onDelete: Restrict)
-  openingEntryId   String        @unique @map("opening_entry_id")
-  openingEntry     LedgerEntry   @relation(fields: [openingEntryId], references: [id], onDelete: Restrict)
-  reason           String
-  decidedBy        String?       @map("decided_by")
-  createdAt        DateTime      @default(now()) @map("created_at")
-
-  @@index([fundId])
-  @@map("ledger_cutoffs")
-}
-
-/// Uma execução da cota gerencial (ADR 0008): o livro de um dia avaliado com a hierarquia de
-/// preços e comparado com a cota oficial. Só se acrescenta: recalcular grava outra execução, e
-/// vale a mais recente do dia. Guarda as entradas (preços com fonte e data), as versões dos
-/// métodos e a saída.
-model LedgerValuation {
-  id                  String    @id @default(uuid())
-  fundId              String    @map("fund_id")
-  fund                Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId             String    @map("class_id")
-  fundClass           FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
-  /// O dia avaliado (vigência).
-  valuationDate       DateTime  @map("valuation_date") @db.Date
-  /// "Como sabíamos em": o conhecimento usado para o livro e para os preços.
-  knownAt             DateTime  @map("known_at")
-  /// O que pediu a execução: `sob_demanda`, `boleta`, `estorno`, `preco`, `rotina`.
-  trigger             String
-  positionVersion     String    @map("position_version")
-  pricingVersion      String    @map("pricing_version")
-  /// A política de preço usada: precedência, prazo de preço antigo, tolerância.
-  pricingPolicy       Json      @map("pricing_policy")
-  /// Lançamentos que entraram no livro e o último registrado até `known_at`.
-  entryCount          Int       @map("entry_count")
-  lastEntryAt         DateTime? @map("last_entry_at")
-  /// Cada ativo: quantidade, preço, fonte, data e referência do preço, valor, se é antigo.
-  lines               Json
-  assets              Decimal   @db.Decimal(30, 10)
-  cash                Decimal   @db.Decimal(30, 10)
-  receivables         Decimal   @db.Decimal(30, 10)
-  payables            Decimal   @db.Decimal(30, 10)
-  netAssets           Decimal   @map("net_assets") @db.Decimal(30, 10)
-  quotas              Decimal   @db.Decimal(30, 10)
-  /// Nula quando falta preço de algum ativo (`incompleta`).
-  quotaValue          Decimal?  @map("quota_value") @db.Decimal(30, 12)
-  missingPrices       Int       @map("missing_prices")
-  stalePrices         Int       @map("stale_prices")
-  /// `oficial`, `quebra`, `estimado`, `gerencial` ou `incompleta` (o selo).
-  status              String
-  /// A cota oficial do dia, quando há: fonte, carteira, cota e PL.
-  officialSource      String?   @map("official_source")
-  officialPositionId  String?   @map("official_position_id")
-  officialQuotaValue  Decimal?  @map("official_quota_value") @db.Decimal(30, 12)
-  officialNetAssets   Decimal?  @map("official_net_assets") @db.Decimal(30, 10)
-  differenceBps       Decimal?  @map("difference_bps") @db.Decimal(20, 8)
-  netAssetsDifference Decimal?  @map("net_assets_difference") @db.Decimal(30, 10)
-  runAt               DateTime  @default(now()) @map("run_at")
-  runBy               String?   @map("run_by")
-
-  @@index([classId, valuationDate, runAt])
-  @@index([fundId, valuationDate])
-  @@map("ledger_valuations")
+  @@index([boletaId])
+  @@map("fund_movements")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1806,18 +1760,17 @@ model TradeOperationEvent {
   @@map("trade_operation_events")
 }
 
-/// A boleta do livro que executou a operação, ligada na conferência. Uma boleta explica uma
-/// operação só.
+/// A boleta que executou a operação, ligada na conferência. Uma boleta explica uma operação só.
 model TradeOperationBooking {
-  id            String              @id @default(uuid())
-  operationId   String              @map("operation_id")
-  operation     TradeOperation      @relation(fields: [operationId], references: [id], onDelete: Cascade)
-  eventId       String              @map("event_id")
-  event         TradeOperationEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  ledgerEntryId String              @unique @map("ledger_entry_id")
-  ledgerEntry   LedgerEntry         @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
-  linkedBy      String?             @map("linked_by")
-  linkedAt      DateTime            @default(now()) @map("linked_at")
+  id          String              @id @default(uuid())
+  operationId String              @map("operation_id")
+  operation   TradeOperation      @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  eventId     String              @map("event_id")
+  event       TradeOperationEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  boletaId    String              @unique @map("boleta_id")
+  boleta      Boleta              @relation(fields: [boletaId], references: [id], onDelete: Restrict)
+  linkedBy    String?             @map("linked_by")
+  linkedAt    DateTime            @default(now()) @map("linked_at")
 
   @@index([operationId])
   @@map("trade_operation_bookings")
@@ -2711,101 +2664,6 @@ model ProviderDocument {
 
   @@index([providerId])
   @@map("provider_documents")
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// investment · reconciliação (Backoffice › Reconciliação; pacote reconciliacao). O livro da
-// gestora contra a carteira do administrador, no mesmo dia. A execução é gravada (ADR 0008), a
-// quebra tem causa, dono e histórico, e nenhuma operação nasce daqui (regra de dado 1).
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Uma execução da reconciliação de uma classe num dia: o que foi comparado, com que política e
-/// o resultado.
-model ReconciliationRun {
-  id              String    @id @default(uuid())
-  fundId          String    @map("fund_id")
-  fund            Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId         String    @map("class_id")
-  fundClass       FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
-  date            DateTime  @db.Date
-  /// A carteira do administrador comparada e a avaliação do livro usada (cota gerencial).
-  adminPositionId String?   @map("admin_position_id")
-  valuationId     String?   @map("valuation_id")
-  methodVersion   String    @map("method_version")
-  /// As tolerâncias que valeram nesta execução.
-  policy          Json
-  /// Os totais dos dois lados e as quebras calculadas.
-  result          Json
-  breakCount      Int       @map("break_count")
-  runAt           DateTime  @default(now()) @map("run_at")
-  runBy           String?   @map("run_by")
-
-  @@index([classId, date, runAt])
-  @@map("reconciliation_runs")
-}
-
-/// Uma quebra: o que não bate entre o livro e o administrador, numa classe. Fica aberta do
-/// primeiro ao último dia em que apareceu; fecha quando some (resolvida) ou quando a diferença
-/// é aceita com aprovação (justificada). Não se apaga.
-model ReconciliationBreak {
-  id                  String    @id @default(uuid())
-  fundId              String    @map("fund_id")
-  fund                Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId             String    @map("class_id")
-  fundClass           FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
-  /// A identidade da quebra na classe: o tipo e, quando há, o instrumento.
-  key                 String
-  kind                String
-  instrumentId        String?   @map("instrument_id")
-  label               String
-  /// `quantidade`, `preco`, `valor` ou `cota`.
-  unit                String
-  book                Decimal?  @db.Decimal(30, 10)
-  administrator       Decimal?  @db.Decimal(30, 10)
-  difference          Decimal?  @db.Decimal(30, 10)
-  /// O tamanho da quebra em reais, quando dá para dizer.
-  financialImpact     Decimal?  @map("financial_impact") @db.Decimal(30, 10)
-  firstDate           DateTime  @map("first_date") @db.Date
-  lastDate            DateTime  @map("last_date") @db.Date
-  /// Em quantas carteiras apareceu (a quebra de arquivo conta as carteiras que não fecham).
-  occurrences         Int       @default(1)
-  /// `aberta`, `resolvida` ou `justificada`.
-  status              String    @default("aberta")
-  /// A causa apontada por uma pessoa (catálogo no código); nula enquanto ninguém disse.
-  cause               String?
-  causeNote           String?   @map("cause_note")
-  causeBy             String?   @map("cause_by")
-  /// A diferença que foi aceita: a mesma quebra com outro valor é quebra nova.
-  justifiedDifference Decimal?  @map("justified_difference") @db.Decimal(30, 10)
-  details             Json
-  lastRunId           String?   @map("last_run_id")
-  openedAt            DateTime  @default(now()) @map("opened_at")
-  closedAt            DateTime? @map("closed_at")
-  closedBy            String?   @map("closed_by")
-  closeNote           String?   @map("close_note")
-
-  events ReconciliationBreakEvent[]
-
-  @@index([classId, key, status])
-  @@index([status, lastDate])
-  @@index([fundId, status])
-  @@map("reconciliation_breaks")
-}
-
-/// O que aconteceu com a quebra: abriu, mudou de valor, ganhou causa, teve chamado ao
-/// administrador, foi justificada, resolvida ou reaberta.
-model ReconciliationBreakEvent {
-  id      String              @id @default(uuid())
-  breakId String              @map("break_id")
-  break   ReconciliationBreak @relation(fields: [breakId], references: [id], onDelete: Cascade)
-  kind    String
-  note    String?
-  data    Json?
-  actorId String?             @map("actor_id")
-  at      DateTime            @default(now())
-
-  @@index([breakId, at])
-  @@map("reconciliation_break_events")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

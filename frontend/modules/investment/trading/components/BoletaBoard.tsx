@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { CancelBoletaButton } from '@/modules/investment/movements';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { boletaSignal } from '@/shared/lib/boletaSignal';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
@@ -22,7 +24,7 @@ import {
   type BoardState,
 } from '../utils/boletaBoardView';
 
-const loadBoard = (key: string) => listBoletas(key);
+const loadBoard = (key: string) => listBoletas(key.split('#')[0]);
 const NO_CLASSES = () => Promise.resolve([]);
 const loadClasses = () => listClasses();
 
@@ -48,25 +50,39 @@ function EsteiraCell({ row }: { row: BoardBoleta }) {
       </span>
     );
   }
-  return <span className="text-ink-mute">{row.vinculo_nome}</span>;
+  return (
+    <span className="flex flex-col">
+      <span className="text-ink-mute">{row.vinculo_nome}</span>
+      <span className="text-caption text-ink-mute">Não conta nos alertas</span>
+    </span>
+  );
 }
 
 /**
- * Operação › Trading › Boletas: o que o livro recebeu, de todos os fundos, com a liquidação e a
- * operação da esteira de cada boleta. Só leitura: a boleta nasce no Livro de transações e a
- * operação a liga na conferência. Compra ou venda sem operação é o controle "boleta sem operação".
+ * Operação › Trading › Boletas: as boletas registradas, de todos os fundos, com a liquidação e a
+ * operação da esteira de cada boleta. Só leitura: a boleta é registrada pelo backoffice e não move
+ * carteira nem caixa; a operação a liga na conferência. Compra ou venda sem operação é o controle
+ * "boleta sem operação".
  *
  * Com `fundId`, é o quadro de um fundo só (Fundo › Carteira › Movimentações): o fundo é fixo, e o
  * período e o vínculo ficam no estado local, sem tocar na URL da página do fundo.
  */
-export function BoletaBoard({ fundId }: { fundId?: string }) {
+export function BoletaBoard({
+  fundId,
+  canCancel = false,
+}: {
+  fundId?: string;
+  /** Cancelar boleta registrada (`lancar_boleta`). */
+  canCancel?: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [local, setLocal] = useState<BoardState>({ from: '', to: '', fundId: '', link: 'todas' });
   const fixed = fundId !== undefined;
   const state: BoardState = fixed ? { ...local, fundId } : parseBoardState(params);
-  const remote = useRemote(boardQuery(state), loadBoard);
+  const signal = boletaSignal.useVersion();
+  const remote = useRemote(`${boardQuery(state)}#${signal}`, loadBoard);
   // O seletor de fundo só existe no quadro da casa; no do fundo, não há o que listar.
   const classes = useRemote(fixed ? 'sem-fundos' : 'classes', fixed ? NO_CLASSES : loadClasses);
 
@@ -88,7 +104,7 @@ export function BoletaBoard({ fundId }: { fundId?: string }) {
   const board = remote?.status === 'ready' ? remote.data : null;
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Boletas do livro">
+    <section className="flex flex-col gap-4" aria-label="Boletas registradas">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="De">
           <DateInput
@@ -139,6 +155,7 @@ export function BoletaBoard({ fundId }: { fundId?: string }) {
               },
               { label: 'Sem operação', value: formatNumber(board.resumo.sem_operacao) },
               { label: 'A liquidar', value: formatNumber(board.resumo.a_liquidar) },
+              { label: 'Canceladas', value: formatNumber(board.resumo.canceladas) },
             ]}
           />
           {board.limitado ? (
@@ -148,7 +165,8 @@ export function BoletaBoard({ fundId }: { fundId?: string }) {
           ) : null}
           {board.boletas.length === 0 ? (
             <EmptyState title="Nenhuma boleta neste filtro">
-              Boleta se lança no Livro de transações. Mude o período ou o vínculo para ver outras.
+              Mude o período ou o vínculo para ver outras. A boleta é registrada em Operação ›
+              Trading › Boletas.
             </EmptyState>
           ) : (
             <DataTable
@@ -198,6 +216,10 @@ export function BoletaBoard({ fundId }: { fundId?: string }) {
                           {row.documento.numero ? ` nº ${row.documento.numero}` : ''}
                         </span>
                       ) : null}
+                      <span className="text-caption text-ink-mute">
+                        {row.origem_nome}
+                        {row.contraparte ? ` · ${row.contraparte}` : ''}
+                      </span>
                     </span>
                   ),
                 },
@@ -205,13 +227,29 @@ export function BoletaBoard({ fundId }: { fundId?: string }) {
                   key: 'quantidade',
                   header: 'Quantidade',
                   numeric: true,
-                  render: (row) => (row.quantidade === null ? '—' : formatNumber(row.quantidade)),
+                  render: (row) => (
+                    <span className="flex flex-col items-end">
+                      <span>{formatNumber(row.quantidade)}</span>
+                      <span className="text-caption text-ink-mute">
+                        a {formatCurrency(row.preco_unitario)}
+                      </span>
+                    </span>
+                  ),
                 },
                 {
                   key: 'valor',
                   header: 'Valor líquido',
                   numeric: true,
-                  render: (row) => (row.valor === null ? '—' : formatCurrency(row.valor)),
+                  render: (row) => (
+                    <span className="flex flex-col items-end">
+                      <span>{formatCurrency(row.valor)}</span>
+                      {row.custos > 0 ? (
+                        <span className="text-caption text-ink-mute">
+                          Custos {formatCurrency(row.custos)}
+                        </span>
+                      ) : null}
+                    </span>
+                  ),
                 },
                 {
                   key: 'liquidacao',
@@ -229,6 +267,21 @@ export function BoletaBoard({ fundId }: { fundId?: string }) {
                   header: 'Esteira',
                   render: (row) => <EsteiraCell row={row} />,
                 },
+                ...(canCancel
+                  ? [
+                      {
+                        key: 'acoes',
+                        header: '',
+                        render: (row: BoardBoleta) =>
+                          row.vinculo === 'cancelada' ? null : (
+                            <CancelBoletaButton
+                              boletaId={row.id}
+                              subject={`${row.tipo_nome} ${row.instrumento_nome ?? ''}`.trim()}
+                            />
+                          ),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )}

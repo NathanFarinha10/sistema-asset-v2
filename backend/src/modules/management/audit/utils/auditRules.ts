@@ -55,6 +55,7 @@ export const AREA_LABELS: Record<string, string> = {
   'registration/market': 'Mercado',
   'registration/sources': 'Fontes',
   'investment/ingestion': 'Ingestão',
+  // Módulo removido em 14/12/2026; o rótulo fica para a trilha de auditoria histórica.
   'investment/ledger': 'Livro de transações',
   'investment/funds': 'Fundos da casa',
   'investment/assets': 'Ativos',
@@ -63,6 +64,7 @@ export const AREA_LABELS: Record<string, string> = {
   'investment/underlyings': 'Crédito e lastros',
   'investment/trading': 'Trading',
   'investment/closing': 'Fechamento',
+  // Módulo removido em 14/12/2026; o rótulo fica para a trilha de auditoria histórica.
   'investment/reconciliation': 'Reconciliação',
   'investment/events': 'Eventos',
   'investment/performance': 'Performance',

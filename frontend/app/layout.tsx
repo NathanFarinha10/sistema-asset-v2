@@ -7,7 +7,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Highpar Investimentos',
-  description: 'Plataforma de investimentos da Highpar: o livro da gestora.',
+  description: 'Plataforma de investimentos da Highpar: o registro de investimentos da gestora.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -33,7 +33,7 @@ import {
 
 /**
  * Operação › Fundos: como está cada fundo no dia, com a última carteira de cada classe (do
- * administrador ou da reconstrução), a última oficial e a cota gerencial do livro. Leitura, com uma
+ * administrador ou da reconstrução) e a última oficial. Leitura, com uma
  * escrita: a identificação que o analista dá ao código de provisão do fundo.
  */
 export const fundOverviewRouter = Router();

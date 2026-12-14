@@ -10,7 +10,7 @@ import {
 
 /**
  * Leitura e escrita da esteira. Lê o cadastro (fundos, classes, ativos), as carteiras do
- * administrador e o livro pelas próprias consultas, sem importar esses módulos. Toda escrita
+ * administrador e as boletas pelas próprias consultas, sem importar esses módulos. Toda escrita
  * grava o evento da trilha, o status da operação e a fila numa transação só.
  */
 
@@ -285,14 +285,17 @@ const operationInclude = {
     include: {
       bookings: {
         include: {
-          ledgerEntry: {
+          boleta: {
             select: {
               id: true,
               kind: true,
               tradeDate: true,
               description: true,
-              reversedBy: { select: { id: true } },
-              legs: { select: { account: true, instrumentId: true, quantity: true, amount: true } },
+              quantity: true,
+              unitPrice: true,
+              status: true,
+              instrumentId: true,
+              cancelledAt: true,
             },
           },
         },
@@ -496,12 +499,12 @@ export async function recordEvent(params: {
           : {}),
       },
     });
-    for (const ledgerEntryId of params.bookingEntryIds ?? []) {
+    for (const boletaId of params.bookingEntryIds ?? []) {
       await tx.tradeOperationBooking.create({
         data: {
           operationId: params.operationId,
           eventId: created.id,
-          ledgerEntryId,
+          boletaId,
           linkedBy: params.actorId,
           linkedAt: now,
         },
@@ -515,8 +518,9 @@ export async function recordEvent(params: {
 /* ------------------------------------ boletas ------------------------------------ */
 
 /**
- * As boletas do livro que podem ter executado a operação: da mesma classe, do mesmo sentido,
- * não estornadas, ainda sem operação, a partir da data da aprovação.
+ * As boletas que podem ter executado a operação: da mesma classe, do mesmo sentido, não
+ * canceladas, ainda sem operação, a partir da data da aprovação (e do mesmo ativo, quando a
+ * operação tem ativo).
  */
 export async function candidateBookings(params: {
   classId: string;
@@ -524,15 +528,14 @@ export async function candidateBookings(params: {
   fromDate: string;
   instrumentId: string | null;
 }) {
-  const rows = await prisma.ledgerEntry.findMany({
+  return prisma.boleta.findMany({
     where: {
       classId: params.classId,
       kind: params.kind,
-      source: 'boleta',
+      status: { not: 'cancelada' },
       tradeDate: { gte: day(params.fromDate) },
-      reversedBy: null,
-      tradeBooking: null,
-      ...(params.instrumentId ? { legs: { some: { instrumentId: params.instrumentId } } } : {}),
+      booking: null,
+      ...(params.instrumentId ? { instrumentId: params.instrumentId } : {}),
     },
     orderBy: { tradeDate: 'asc' },
     select: {
@@ -540,25 +543,25 @@ export async function candidateBookings(params: {
       kind: true,
       tradeDate: true,
       description: true,
-      legs: { select: { account: true, instrumentId: true, quantity: true, amount: true } },
+      quantity: true,
+      unitPrice: true,
+      instrumentId: true,
     },
     take: 100,
   });
-  return rows;
 }
 
+/** As boletas escolhidas na conferência, com o que a validação precisa saber delas. */
 export async function bookingEntries(ids: string[]) {
-  return prisma.ledgerEntry.findMany({
+  return prisma.boleta.findMany({
     where: { id: { in: ids } },
     select: {
       id: true,
       classId: true,
       kind: true,
-      source: true,
-      tradeDate: true,
-      reversedBy: { select: { id: true } },
-      tradeBooking: { select: { operationId: true } },
-      legs: { select: { instrumentId: true } },
+      status: true,
+      instrumentId: true,
+      booking: { select: { operationId: true } },
     },
   });
 }
@@ -568,8 +571,8 @@ export async function bookingEntries(ids: string[]) {
 const BOARD_LIMIT = 500;
 
 /**
- * As boletas do livro (a operação, sem a liquidação nem o estorno) de todos os fundos num
- * período, com a operação da esteira que cada uma executou. Lê o livro pela própria consulta.
+ * As boletas (compra e venda) de todos os fundos num período, com a operação da esteira que
+ * cada uma executou, as canceladas à parte (o quadro as mostra e não as conta).
  */
 export async function listBoletas(filter: {
   from: string;
@@ -577,9 +580,8 @@ export async function listBoletas(filter: {
   fundId?: string;
   kinds: string[];
 }) {
-  const rows = await prisma.ledgerEntry.findMany({
+  const rows = await prisma.boleta.findMany({
     where: {
-      source: 'boleta',
       kind: { in: filter.kinds },
       tradeDate: { gte: day(filter.from), lte: day(filter.to) },
       ...(filter.fundId ? { fundId: filter.fundId } : {}),
@@ -592,7 +594,13 @@ export async function listBoletas(filter: {
       tradeDate: true,
       settlementDate: true,
       description: true,
+      quantity: true,
+      unitPrice: true,
+      costs: true,
+      counterparty: true,
+      source: true,
       sourceRef: true,
+      status: true,
       recordedAt: true,
       fundId: true,
       classId: true,
@@ -609,26 +617,17 @@ export async function listBoletas(filter: {
           },
         },
       },
-      reversedBy: { select: { id: true } },
-      tradeBooking: {
+      booking: {
         select: { operation: { select: { id: true, side: true, assetLabel: true, status: true } } },
       },
-      legs: {
-        orderBy: { legOrder: 'asc' },
+      instrument: {
         select: {
-          account: true,
-          quantity: true,
-          amount: true,
-          instrument: {
-            select: {
-              id: true,
-              versions: {
-                where: { knownTo: null },
-                orderBy: { validFrom: 'desc' },
-                take: 1,
-                select: { name: true },
-              },
-            },
+          id: true,
+          versions: {
+            where: { knownTo: null },
+            orderBy: { validFrom: 'desc' },
+            take: 1,
+            select: { name: true },
           },
         },
       },

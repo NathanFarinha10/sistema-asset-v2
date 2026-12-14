@@ -1,3 +1,4 @@
+import { annulFundMovements } from '@shared/database/fundMovements';
 import { prisma } from '@shared/database/prisma';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -93,6 +94,12 @@ export function voidPublishedReview(id: string, by: string, reason: string, now:
         where: { id: review.publishedPositionId, knownTo: null },
         data: { knownTo: now },
       });
+      // As movimentações que esta carteira confirmou deixam de valer junto com ela.
+      await annulFundMovements(
+        tx,
+        { evidencePositionId: review.publishedPositionId },
+        { by, reason: `Carteira anulada: ${reason}`, now },
+      );
     }
     await tx.dailyPortfolioReview.update({
       where: { id },
@@ -140,6 +147,41 @@ export async function instrumentsByIds(ids: string[]) {
         (i) =>
           i.instrumentId === version.instrumentId && (i.kind === 'ticker' || i.kind === 'cetip'),
       )?.value ?? null,
+  }));
+}
+
+/**
+ * As boletas registradas da classe que a carteira do dia deveria mostrar: as feitas depois da
+ * carteira anterior publicada, até o dia (sem carteira anterior, só as do próprio dia). As mais
+ * antigas continuam visíveis na página de Boletas.
+ */
+export async function boletasInWindow(classId: string, previousDate: string | null, date: string) {
+  const rows = await prisma.boleta.findMany({
+    where: {
+      classId,
+      status: 'registrada',
+      tradeDate: previousDate ? { gt: day(previousDate), lte: day(date) } : day(date),
+    },
+    orderBy: [{ tradeDate: 'asc' }, { recordedAt: 'asc' }],
+  });
+  if (rows.length === 0) return [];
+  const names = await prisma.instrumentVersion.findMany({
+    where: {
+      instrumentId: { in: [...new Set(rows.map((row) => row.instrumentId))] },
+      knownTo: null,
+      validTo: null,
+    },
+    select: { instrumentId: true, name: true },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind as 'compra' | 'venda',
+    tradeDate: row.tradeDate.toISOString().slice(0, 10),
+    instrumentId: row.instrumentId,
+    instrumentName: names.find((item) => item.instrumentId === row.instrumentId)?.name ?? null,
+    quantity: Number(row.quantity),
+    unitPrice: Number(row.unitPrice),
+    description: row.description,
   }));
 }
 

@@ -60,6 +60,8 @@ export interface FundPageProps {
   canWriteCapital?: boolean;
   /** Lançar e anular evento de cota, rendimento e amortização (`lancar_evento`). */
   canLaunchEvent?: boolean;
+  /** Anular movimentação realizada (`reconciliar`). */
+  canAnnulMovement?: boolean;
   /** Dar a identificação ao código de provisão do fundo (editar_cadastro). */
   canEditProvisionAlias?: boolean;
   /** Cadastrar e encerrar o benchmark das classes do fundo (editar_cadastro). */
@@ -83,6 +85,7 @@ export function FundPage({
   canWriteRisk = false,
   canWriteCapital = false,
   canLaunchEvent = false,
+  canAnnulMovement = false,
   canEditProvisionAlias = false,
   canEditBenchmark = false,
   canManageStatements = false,
@@ -214,6 +217,7 @@ export function FundPage({
           sub={activeSub ?? 'posicao'}
           canWriteCapital={canWriteCapital}
           canLaunchEvent={canLaunchEvent}
+          canAnnulMovement={canAnnulMovement}
           canEditAlias={canEditProvisionAlias}
         />
       ) : null}

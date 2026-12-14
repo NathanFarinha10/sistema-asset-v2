@@ -26,18 +26,12 @@ const appFor = (permissions: string[] | null) => {
 };
 
 describe('capacidades por papel', () => {
-  it('lançar boleta e estornar: Operações e Administrador', () => {
+  it('lançar boleta: Operações e Administrador', () => {
     expect(hasCapability(['Operações'], 'lancar_boleta')).toBe(true);
-    expect(hasCapability(['Administrador'], 'estornar_lancamento')).toBe(true);
+    expect(hasCapability(['Administrador'], 'lancar_boleta')).toBe(true);
     expect(hasCapability(['Diretor de gestão', 'Gestor de portfólio'], 'lancar_boleta')).toBe(
       false,
     );
-  });
-
-  it('calcular a cota: também gestão, risco e controller; não investimentos', () => {
-    expect(hasCapability(['Diretor de gestão'], 'calcular_cota')).toBe(true);
-    expect(hasCapability(['Analista de risco e compliance'], 'calcular_cota')).toBe(true);
-    expect(hasCapability(['Analista de investimentos'], 'calcular_cota')).toBe(false);
   });
 
   it('editar a organização: Administrador e Diretor de gestão', () => {

@@ -103,10 +103,9 @@ const matches = (fund: repository.FundRow, search: string | undefined): boolean 
 
 async function overview(rows: repository.FundRow[], date: string, asOf: AsOf) {
   const classIds = rows.flatMap((fund) => fund.classes.map((c) => c.id));
-  const [latest, official, books] = await Promise.all([
+  const [latest, official] = await Promise.all([
     repository.latestPositions(classIds, date, asOf.knownAt),
     repository.latestPositions(classIds, date, asOf.knownAt, OFFICIAL_SOURCES),
-    repository.books(classIds, date),
   ]);
   return rows.map((fund) => {
     // Classe encerrada sem carteira não pesa no total; a que ainda existe pesa.
@@ -119,7 +118,6 @@ async function overview(rows: repository.FundRow[], date: string, asOf: AsOf) {
           latest: position,
           daysBehind: position ? daysBehind(position.date, date) : null,
           official: official.get(c.id) ?? null,
-          book: books.get(c.id) ?? null,
         };
       });
     return {

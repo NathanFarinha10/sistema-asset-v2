@@ -4,7 +4,7 @@ import { prisma } from '@shared/database/prisma';
 import { closeWorkItems, openWorkItem, type WorkItemDraft } from '@shared/database/workQueue';
 
 /**
- * As obrigações, as ocorrências e os documentos do fundo. Lê o cadastro e o livro sem importar
+ * As obrigações, as ocorrências e os documentos do fundo. Lê o cadastro e as boletas sem importar
  * esses módulos. A ocorrência e o item de fila mudam juntos, na mesma transação.
  */
 
@@ -313,13 +313,12 @@ export async function contractsUntil(until: string) {
   });
 }
 
-/** As liquidações do livro na janela (boletas com liquidação), para a Agenda. */
+/** As liquidações na janela (boletas não canceladas com liquidação), para a Agenda. */
 export async function settlementsBetween(from: string, to: string) {
-  const rows = await prisma.ledgerEntry.findMany({
+  const rows = await prisma.boleta.findMany({
     where: {
       settlementDate: { gte: day(from), lte: day(to) },
-      kind: { in: ['compra', 'venda', 'aplicacao', 'resgate'] },
-      reversedBy: null,
+      status: { not: 'cancelada' },
     },
     select: { id: true, fundId: true, kind: true, settlementDate: true, description: true },
     orderBy: { settlementDate: 'asc' },

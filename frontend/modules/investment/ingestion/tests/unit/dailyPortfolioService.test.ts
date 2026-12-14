@@ -26,7 +26,6 @@ const statement = {
       unidade: 'valor',
       anterior: null,
       atual: 100,
-      paralela: null,
       variacao: null,
       peso: 1,
     },
@@ -110,7 +109,11 @@ describe('serviço da Nova Carteira', () => {
   });
 
   it('valida e devolve o demonstrativo junto do consolidado', async () => {
-    apiFetch.mockResolvedValue({ consolidado: snapshot, demonstrativo: statement });
+    apiFetch.mockResolvedValue({
+      consolidado: snapshot,
+      demonstrativo: statement,
+      movimentacoes: { sugestoes: [], boletas: [] },
+    });
     const result = await validateDailyPortfolio('revisao', { ajustes: [], versao: 'v1' });
     expect(result.demonstrativo.balanco[0].atual).toBe(100);
     expect(apiFetch.mock.calls[0][0]).toBe('/investment/ingestion/daily/reviews/revisao/preview');

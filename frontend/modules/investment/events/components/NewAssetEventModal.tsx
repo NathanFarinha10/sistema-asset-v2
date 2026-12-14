@@ -4,16 +4,14 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { DataTable } from '@/shared/components/ui/DataTable';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
-import { formatCurrency, formatDate } from '@/shared/utils/format';
+import { formatDate } from '@/shared/utils/format';
 
 import type {
   AssetEventTypeId,
   AssetEventTypeOption,
   AssetOption,
-  AssetPreviewBook,
   AssetPreviewResult,
 } from '../schemas/assetEvents.schemas';
 import { createAssetEvent, previewAssetEvent } from '../services/assetEvents.service';
@@ -23,10 +21,9 @@ import {
   buildAssetPreviewBody,
   dataComLabel,
   emptyAssetForm,
-  entryTypeLabel,
   type AssetEventForm,
 } from '../utils/assetEvents';
-import { APPROVALS_ROUTE, classLabel, formatPrecise } from '../utils/events';
+import { APPROVALS_ROUTE } from '../utils/events';
 
 export interface NewAssetEventModalProps {
   assets: AssetOption[];
@@ -52,7 +49,7 @@ interface SubmitState {
 
 const NO_PREVIEW: PreviewState = { busy: false, error: null, forKey: null, result: null };
 
-/** Lançar evento de ativo: confere os livros que receberiam e pede a aprovação. */
+/** Lançar evento de ativo: confere o ativo e a data ex e pede a aprovação. */
 export function NewAssetEventModal({ assets, types, onClose, onDone }: NewAssetEventModalProps) {
   const [form, setForm] = useState<AssetEventForm>(emptyAssetForm);
   const [preview, setPreview] = useState<PreviewState>(NO_PREVIEW);
@@ -63,7 +60,7 @@ export function NewAssetEventModal({ assets, types, onClose, onDone }: NewAssetE
 
   const locked = state.done !== null;
   const checked = preview.forKey === assetPreviewKey(form) ? preview.result : null;
-  const canRequest = checked !== null && checked.livros.length > 0;
+  const canRequest = checked !== null;
 
   const runPreview = async () => {
     const built = buildAssetPreviewBody(form);
@@ -92,19 +89,18 @@ export function NewAssetEventModal({ assets, types, onClose, onDone }: NewAssetE
     }
     setState({ busy: true, error: null, done: null });
     try {
-      const result = await createAssetEvent(built.body);
-      const books = `${result.livros} ${result.livros === 1 ? 'livro' : 'livros'}`;
+      await createAssetEvent(built.body);
       setState({
         busy: false,
         error: null,
-        done: `Pedido aberto para ${books}, no total de ${formatCurrency(result.total)}. Ele aguarda a aprovação de outra pessoa.`,
+        done: 'Pedido aberto. Ele aguarda a aprovação de outra pessoa.',
       });
       onDone();
     } catch (error) {
       setState({
         busy: false,
         done: null,
-        error: error instanceof Error ? error.message : 'O pedido de lançamento não foi enviado.',
+        error: error instanceof Error ? error.message : 'O pedido do evento não foi enviado.',
       });
     }
   };
@@ -131,8 +127,8 @@ export function NewAssetEventModal({ assets, types, onClose, onDone }: NewAssetE
     >
       <div className="flex flex-col gap-4">
         <p className="text-body-md text-ink-mute">
-          Confira antes de pedir: a plataforma mostra quais livros tinham o ativo no fim da data
-          com. Outra pessoa aprova em Atividades › Aprovações; quem pede não aprova.
+          Confira antes de pedir: a plataforma mostra o ativo e a data ex do evento. Outra pessoa
+          aprova em Atividades › Aprovações; quem pede não aprova.
         </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -254,64 +250,11 @@ function PreviewBlock({
   result: AssetPreviewResult;
   type: AssetEventTypeId | '';
 }) {
-  if (result.livros.length === 0) {
-    return (
-      <p role="status" className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
-        Nenhum livro aberto tinha {result.instrumento} no fim da data com. Não há o que lançar, e o
-        pedido não pode ser aberto.
-      </p>
-    );
-  }
   const showExDate = type !== 'vencimento' && Boolean(result.data_ex);
   return (
-    <div className="flex flex-col gap-3">
-      <p role="status" className="tnum text-body-md text-ink-secondary">
-        {result.livros.length} {result.livros.length === 1 ? 'livro recebe' : 'livros recebem'}{' '}
-        {result.instrumento}, no total de {formatCurrency(result.total)}.
-        {showExDate ? ` Data ex: ${formatDate(result.data_ex)}.` : ''}
-      </p>
-      <DataTable<AssetPreviewBook>
-        caption="Livros que receberiam os lançamentos"
-        rows={result.livros}
-        getRowKey={(row) => row.classe_id}
-        maxHeight={240}
-        columns={[
-          {
-            key: 'livro',
-            header: 'Livro',
-            render: (row) => classLabel(row.fundo, row.classe),
-            total: 'Total',
-          },
-          {
-            key: 'quantidade',
-            header: 'Quantidade',
-            numeric: true,
-            render: (row) => formatPrecise(row.quantidade),
-          },
-          {
-            key: 'valor',
-            header: 'Valor',
-            numeric: true,
-            render: (row) => formatCurrency(row.valor),
-            total: formatCurrency(result.total),
-          },
-        ]}
-      />
-      <div className="flex flex-col gap-1">
-        <p className="micro-cap text-ink-mute">Lançamentos previstos</p>
-        <ul className="flex list-disc flex-col gap-0.5 pl-5 text-body-md text-ink-secondary">
-          {result.livros[0]?.lancamentos.map((entry) => (
-            <li key={`${entry.tipo}|${entry.data}`} className="tnum">
-              {formatDate(entry.data)} · {entryTypeLabel(entry.tipo)} · {entry.descricao}
-            </li>
-          ))}
-        </ul>
-        {result.livros.length > 1 ? (
-          <p className="text-caption text-ink-mute">
-            Os mesmos lançamentos valem para cada livro, com a quantidade e o valor da tabela.
-          </p>
-        ) : null}
-      </div>
-    </div>
+    <p role="status" className="tnum text-body-md text-ink-secondary">
+      Ativo conferido: {result.instrumento}.
+      {showExDate ? ' Data ex: ' + formatDate(result.data_ex) + '.' : ''}
+    </p>
   );
 }

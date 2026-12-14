@@ -2,6 +2,16 @@
 
 Nov 3, 2026 · @Nathan
 
+> **Revisão de 14/12/2026 — o livro de transações saiu.** O usuário decidiu tirar do sistema o livro
+> (IBOR), a carteira paralela, a cota gerencial e a Reconciliação: eram complicados demais para um
+> sistema que ainda se opera à mão. Onde este documento fala de _livro_, _IBOR_, _ABOR × IBOR_,
+> _cota gerencial_, _quebra de reconciliação_ ou _data de corte_, vale o ADR 0003 (adendo de
+> 14/12/2026): **a posição é a carteira do administrador**, com a validação e os ajustes
+> justificados do analista; a **movimentação** (compra ou venda) é a sugestão que a leitura do XML
+> faz e o analista confirma ao subir a carteira; e a **boleta** é um registro de conferência, sem
+> efeito na carteira nem no caixa. Os demais pilares (cadastro mestre, tempo duplo, uma definição
+> por número, motores puros) seguem valendo. O restante do texto fica como história da decisão.
+
 ## Resumo
 
 A plataforma deixa de ser um leitor de arquivos do administrador e passa a ser o **livro de investimentos da própria gestora**. A verdade nasce das transações e dos eventos que a gestora conhece. O XML do administrador vira o que ele é no mercado, uma fonte de **reconciliação**.
@@ -66,9 +76,10 @@ O núcleo é a única camada que guarda verdade. Abaixo dele, tudo é transporte
 
 ## Ingestão
 
-A Gestão Diária recebe e valida o XML em revisão. O comparativo usa a posição anterior
-e as movimentações registradas no livro. O consolidado parte do XML e só entra na
-carteira do fundo após aprovação. O histórico preserva suas fontes e versões
+A Gestão Diária recebe e valida o XML em revisão. O comparativo usa a carteira publicada
+anterior; a diferença de quantidade vira a Sugestão de Leitura de Movimentação Realizada, e as
+boletas registradas do período aparecem para conferência. O consolidado parte do XML e o
+analista o publica na carteira da classe (só a anulação da publicada passa por outra pessoa). O histórico preserva suas fontes e versões
 (adendo do ADR 0007).
 
 Toda fonte entra pelo mesmo caminho, e cada fonte tem um **contrato**: o que traz, quando deve chegar, quem responde por ela e quais campos manda. A fonte é tratada como fornecedora, não como verdade.

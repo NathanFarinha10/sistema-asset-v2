@@ -34,7 +34,7 @@ export { assetEventAnnulmentExecutor, assetEventExecutor } from './services/asse
 
 /**
  * Operação › Backoffice › Eventos. Fase A: eventos de cota (pacote carteiras-reconstrucao,
- * regras 16 e 17). Fase B: eventos de ativos, lançados no livro na aprovação. Todos leem;
+ * regras 16 e 17). Fase B: eventos de ativos, registrados na aprovação. Todos leem;
  * lançar e anular pedem `lancar_evento` e abrem um pedido de aprovação (202): quem pede não
  * aprova.
  */

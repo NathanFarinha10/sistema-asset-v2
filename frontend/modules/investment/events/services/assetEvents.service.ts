@@ -37,15 +37,15 @@ export async function getAssetEvent(id: string): Promise<AssetEventDetail> {
   return assetDetailResponseSchema.parse(body).evento;
 }
 
-/** Mostra quais livros receberiam os lançamentos, sem gravar nada. */
+/** Confere o ativo e a data ex do evento, sem gravar nada. */
 export async function previewAssetEvent(body: AssetPreviewBody): Promise<AssetPreviewResult> {
   const result = await post('/preview', body, 'Não foi possível conferir o evento.');
   return assetPreviewResponseSchema.parse(result);
 }
 
-/** Abre o pedido de lançamento; outra pessoa aprova. */
+/** Abre o pedido do evento de ativo; outra pessoa aprova. */
 export async function createAssetEvent(body: AssetCreateBody): Promise<AssetCreateResult> {
-  const result = await post('', body, 'O pedido de lançamento não foi enviado.');
+  const result = await post('', body, 'O pedido do evento não foi enviado.');
   return assetCreateResponseSchema.parse(result);
 }
 

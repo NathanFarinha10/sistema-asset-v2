@@ -51,19 +51,6 @@ const present = (fund: Overview) => ({
     ultima_carteira: position(c.latest),
     dias_desde: c.daysBehind,
     ultima_oficial: position(c.official),
-    livro: c.book
-      ? {
-          corte: c.book.cutoffDate,
-          cota_gerencial: c.book.valuation
-            ? {
-                data: c.book.valuation.date,
-                cota: c.book.valuation.quotaValue,
-                pl: c.book.valuation.netAssets,
-                selo: c.book.valuation.status,
-              }
-            : null,
-        }
-      : null,
   })),
 });
 

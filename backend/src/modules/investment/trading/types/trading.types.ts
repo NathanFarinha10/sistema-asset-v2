@@ -38,7 +38,7 @@ export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
     'Simulação de enquadramento sobre a carteira da data-base; desenquadramento bloqueante impede seguir.',
   aprovacao: 'Aprovação dentro da alçada; acima dela, o item da ata do comitê que a aprova.',
   ordem: 'A ordem enviada: data, quantidade, preço e contraparte.',
-  conferencia: 'As boletas do livro que executaram a operação.',
+  conferencia: 'As boletas que executaram a operação.',
 };
 
 /**

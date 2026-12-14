@@ -39,7 +39,7 @@ export function SaveScenarioModal({
     <Modal
       open
       title="Salvar cenário"
-      subtitle="Guarda as operações e os fluxos do editor. Nada vai para o livro."
+      subtitle="Guarda as operações e os fluxos do editor. Nada vai para a carteira."
       onClose={onClose}
       footer={
         <>

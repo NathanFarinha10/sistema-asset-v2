@@ -7,7 +7,7 @@ import { controlsSummary, controlState, sortFundControls } from '../utils/contro
 
 /**
  * O Dia da operação (Dashboard Geral; Backoffice › Fechamento do dia): o fechamento por classe,
- * a cota oficial contra a gerencial e as liquidações do dia.
+ * os controles de cada fundo e as liquidações do dia (boletas).
  */
 export const closingService = {
   /** Os eventos agendados dos fundos e dos ativos entre a data e `days` dias depois. */
@@ -32,11 +32,10 @@ export const closingService = {
   },
 
   async day(date: string) {
-    const [seen, ofDay, lastSystemDate, books, settlements] = await Promise.all([
+    const [seen, ofDay, lastSystemDate, settlements] = await Promise.all([
       repository.knownClasses(date),
       repository.positionsOfDay(date),
       repository.lastSystemDate(),
-      repository.books(date),
       repository.settlements(date),
     ]);
     const { funds, classes, closedOn } = await repository.names(
@@ -49,16 +48,13 @@ export const closingService = {
       return !closed || closed > date;
     });
 
-    // Com livro, fecha quando a cota gerencial do dia confere com a oficial; sem livro, quando
-    // a carteira conciliou (o sistema anterior pedia a conferência do analista).
+    // Sem livro nem cota gerencial, a classe fecha quando a carteira do administrador conciliou.
     const dayPositions: DayPosition[] = ofDay.map((p) => ({
       classId: p.classId,
       positionId: p.id,
       netAssets: p.netAssets,
       reconciled: p.reconciled,
-      validated: books.withBook.has(p.classId)
-        ? books.valuations.get(p.classId)?.status === 'oficial'
-        : true,
+      validated: true,
     }));
     const closing = buildClosing(
       date,
@@ -118,13 +114,6 @@ export const closingService = {
       controls,
       controlsSummary: controlsSummary(controls),
       positionByClass,
-      books: [...books.withBook.entries()].map(([classId, cutoffDate]) => ({
-        classId,
-        cutoffDate,
-        ...nameOf(classId),
-        valuation: books.valuations.get(classId) ?? null,
-        officialQuota: positionByClass.get(classId)?.quotaValue ?? null,
-      })),
       settlements: settlements.map((s) => ({ ...s, ...nameOf(s.classId) })),
     };
   },

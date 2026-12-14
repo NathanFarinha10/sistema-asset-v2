@@ -6,6 +6,7 @@ import { prisma } from '@shared/database/prisma';
 import { AppError } from '@shared/errors';
 
 import type { IngestionFinding } from '../types/finding.types';
+import type { PublishedMovement } from '../types/movement.types';
 import type { PositionDraft } from '../utils/positionDraft';
 
 /** Vira JSON gravável (sem `undefined`, sem protótipo). */
@@ -204,6 +205,7 @@ export async function publishDailyPortfolio(
   approvedBy: string,
   now: Date,
   publication?: Record<string, unknown>,
+  movements: PublishedMovement[] = [],
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -235,6 +237,59 @@ export async function publishDailyPortfolio(
         },
         select: { id: true },
       });
+      for (const movement of movements) {
+        let boletaId = movement.boletaId;
+        if (boletaId) {
+          const fulfilled = await tx.boleta.updateMany({
+            where: { id: boletaId, status: 'registrada' },
+            data: { status: 'cumprida' },
+          });
+          if (fulfilled.count !== 1) {
+            throw new AppError('Uma boleta escolhida mudou. Atualize a comparação.', 409, {
+              code: 'BOLETA_MUDOU',
+            });
+          }
+        } else if (movement.newBoleta && movement.instrumentId) {
+          const created = await tx.boleta.create({
+            data: {
+              fundId: review.fundId,
+              classId: review.classId,
+              kind: movement.kind,
+              tradeDate: review.positionDate,
+              instrumentId: movement.instrumentId,
+              quantity: movement.quantity,
+              unitPrice: movement.newBoleta.unitPrice,
+              description: movement.newBoleta.description,
+              source: 'leitura_do_xml',
+              sourceRef: toJson({ carteira_id: position.id }),
+              status: 'cumprida',
+              recordedBy: approvedBy,
+            },
+            select: { id: true },
+          });
+          boletaId = created.id;
+        }
+        await tx.fundMovement.create({
+          data: {
+            fundId: review.fundId,
+            classId: review.classId,
+            instrumentId: movement.instrumentId,
+            assetLabel: movement.assetLabel,
+            kind: movement.kind,
+            movementDate: review.positionDate,
+            quantity: movement.quantity,
+            unitPrice: movement.unitPrice,
+            amount: movement.amount,
+            origin: 'leitura_do_xml',
+            boletaId,
+            evidencePositionId: position.id,
+            previousPositionId: movement.previousPositionId,
+            suggestion: toJson(movement.suggestion),
+            note: movement.note,
+            recordedBy: approvedBy,
+          },
+        });
+      }
       await tx.dailyPortfolioReview.update({
         where: { id },
         data: {

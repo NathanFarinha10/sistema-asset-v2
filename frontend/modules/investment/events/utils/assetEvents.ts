@@ -2,13 +2,12 @@ import {
   assetCreateBodySchema,
   assetPreviewBodySchema,
   type AssetCreateBody,
-  type AssetEntry,
   type AssetEvent,
   type AssetEventTypeId,
   type AssetPreviewBody,
 } from '../schemas/assetEvents.schemas';
 
-import { classLabel, parseDecimal } from './events';
+import { parseDecimal } from './events';
 
 /* ------------------------------------------------------------------ abas */
 
@@ -60,27 +59,6 @@ export function canAnnulAsset(event: AnnulFields, canWrite: boolean): boolean {
   return canWrite && assetSituation(event) === 'launched';
 }
 
-const ACCOUNT_LABELS: Record<string, string> = {
-  ativo: 'Ativo',
-  caixa: 'Caixa',
-  a_receber: 'A receber',
-};
-
-/** O nome da conta de uma perna; conta desconhecida volta como veio. */
-export function accountLabel(account: string): string {
-  return ACCOUNT_LABELS[account] ?? account;
-}
-
-const ENTRY_TYPE_LABELS: Record<string, string> = {
-  evento: 'Evento',
-  liquidacao: 'Pagamento',
-};
-
-/** O tipo de um lançamento como a pessoa lê; tipo desconhecido volta como veio. */
-export function entryTypeLabel(type: string): string {
-  return ENTRY_TYPE_LABELS[type] ?? type;
-}
-
 /** O rótulo da primeira data: no vencimento, a data com é o vencimento. */
 export function dataComLabel(type: AssetEventTypeId | ''): string {
   return type === 'vencimento' ? 'Vencimento' : 'Data com';
@@ -115,29 +93,6 @@ export function parseAssetEventKey(key: string): string {
   if (!key.startsWith('asset:')) return '';
   const end = key.lastIndexOf('#');
   return key.slice('asset:'.length, end < 0 ? undefined : end);
-}
-
-/* ---------------------------------------------------------------- lançamentos */
-
-export interface BookEntries {
-  classId: string;
-  label: string;
-  entries: AssetEntry[];
-}
-
-/** Agrupa os lançamentos por livro (fundo › classe), na ordem em que aparecem. */
-export function groupByBook(entries: AssetEntry[]): BookEntries[] {
-  const books = new Map<string, BookEntries>();
-  for (const entry of entries) {
-    const book = books.get(entry.classe_id) ?? {
-      classId: entry.classe_id,
-      label: classLabel(entry.fundo, entry.classe),
-      entries: [],
-    };
-    book.entries.push(entry);
-    books.set(entry.classe_id, book);
-  }
-  return [...books.values()];
 }
 
 /* -------------------------------------------------------------- formulário */
@@ -196,7 +151,7 @@ export function buildAssetPreviewBody(form: AssetEventForm): AssetBuildResult<As
   return { ok: false, message: firstProblem(form, parsed.error.issues[0]) };
 }
 
-/** Monta o corpo do pedido de lançamento; a nota vazia não vai. */
+/** Monta o corpo do pedido do evento; a nota vazia não vai. */
 export function buildAssetCreateBody(form: AssetEventForm): AssetBuildResult<AssetCreateBody> {
   const note = form.note.trim();
   const parsed = assetCreateBodySchema.safeParse({

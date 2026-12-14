@@ -12,12 +12,10 @@ import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatDate } from '@/shared/utils/format';
 
 import {
   effectSchema,
   itemsBeforeSchema,
-  reversalBeforeSchema,
   type Approval,
   type ApprovalDecision,
   type ApprovalView,
@@ -47,28 +45,15 @@ const instant = (iso: string) =>
 
 /** O antes e o depois do pedido. Cada tipo tem o seu formato; o desconhecido não aparece. */
 function BeforeAfter({ approval }: { approval: Approval }) {
-  const before = reversalBeforeSchema.safeParse(approval.antes);
   const items = itemsBeforeSchema.safeParse(approval.antes);
   const after = effectSchema.safeParse(approval.depois);
-  if (!before.success && !items.success && !after.success) return null;
+  if (!items.success && !after.success) return null;
   return (
     <PanelSection title="Antes e depois">
       {items.success ? (
         <div className="flex flex-col gap-2">
           <p className="text-caption text-ink-mute">Hoje</p>
           <FactList items={items.data.itens.map((item) => [item.rotulo, item.valor])} />
-        </div>
-      ) : null}
-      {before.success ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-caption text-ink-mute">Hoje, no livro</p>
-          <ul className="flex flex-col gap-2">
-            {before.data.lancamentos.map((entry) => (
-              <li key={entry.id} className="border-l-2 border-hairline pl-3 text-body-md text-ink">
-                <span className="tnum">{formatDate(entry.data_operacao)}</span> · {entry.descricao}
-              </li>
-            ))}
-          </ul>
         </div>
       ) : null}
       {after.success ? (

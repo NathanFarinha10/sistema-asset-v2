@@ -7,8 +7,8 @@
  * teve carteira não aparece.
  *
  * Divergência (pacote livro-e-cota-gerencial, "Não trazer"): no sistema anterior, "validada" era
- * a conferência do analista. Aqui, a classe com livro fecha quando a cota gerencial do dia
- * confere com a do administrador; a classe sem livro fecha quando a carteira conciliou.
+ * a conferência do analista. Aqui, a classe fecha quando a carteira do administrador conciliou
+ * (o livro e a cota gerencial saíram do sistema em 14/12/2026).
  */
 
 export const CLOSING_VERSION = '1.0.0';
@@ -35,7 +35,7 @@ export interface DayPosition {
   positionId: string;
   netAssets: number | null;
   reconciled: boolean;
-  /** Com livro: a cota gerencial do dia confere. Sem livro: true. */
+  /** Hoje sempre verdadeiro (a conferência da cota gerencial saiu junto com o livro). */
   validated: boolean;
 }
 

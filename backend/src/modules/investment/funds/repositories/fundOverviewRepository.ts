@@ -7,8 +7,7 @@ export { quotaSeries } from '@shared/database/classQuotaSeries';
 import type { ClassPosition } from '../utils/fundSummary';
 
 /**
- * O que a Operação mostra de cada fundo, lido das tabelas do cadastro, da ingestão (ABOR) e do
- * livro, só leitura e sem importar esses módulos. Tudo "vigente em `validAt`, como sabíamos em
+ * O que a Operação mostra de cada fundo, lido das tabelas do cadastro, da ingestão (ABOR), só leitura e sem importar esses módulos. Tudo "vigente em `validAt`, como sabíamos em
  * `knownAt`" (ADR 0004).
  */
 
@@ -186,50 +185,6 @@ export async function quotaEvents(
     map.set(row.classId, list);
   }
   return map;
-}
-
-export interface BookInfo {
-  cutoffDate: string;
-  valuation: { date: string; quotaValue: number | null; netAssets: number; status: string } | null;
-}
-
-/** O livro de cada classe (corte) e a cota gerencial mais recente até o dia. */
-export async function books(classIds: string[], upTo: string): Promise<Map<string, BookInfo>> {
-  if (classIds.length === 0) return new Map();
-  const [cutoffs, valuations] = await Promise.all([
-    prisma.ledgerCutoff.findMany({ where: { classId: { in: classIds } } }),
-    prisma.ledgerValuation.findMany({
-      where: { classId: { in: classIds }, valuationDate: { lte: day(upTo) } },
-      orderBy: [{ classId: 'asc' }, { valuationDate: 'desc' }, { runAt: 'desc' }],
-      distinct: ['classId'],
-      select: {
-        classId: true,
-        valuationDate: true,
-        quotaValue: true,
-        netAssets: true,
-        status: true,
-      },
-    }),
-  ]);
-  return new Map(
-    cutoffs.map((cutoff) => {
-      const v = valuations.find((row) => row.classId === cutoff.classId);
-      return [
-        cutoff.classId,
-        {
-          cutoffDate: iso(cutoff.cutoffDate),
-          valuation: v
-            ? {
-                date: iso(v.valuationDate),
-                quotaValue: v.quotaValue === null ? null : Number(v.quotaValue.toString()),
-                netAssets: Number(v.netAssets.toString()),
-                status: v.status,
-              }
-            : null,
-        },
-      ];
-    }),
-  );
 }
 
 /* ------------------------------------ análise ------------------------------------ */

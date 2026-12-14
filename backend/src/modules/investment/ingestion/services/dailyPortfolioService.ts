@@ -1,14 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { projectDailyPortfolio } from '@modules/investment/ledger/routes';
-import {
-  compareDailyPortfolios,
-  DAILY_COMPARISON_POLICY,
-} from '@modules/investment/reconciliation/routes';
 import { openApprovalRequest } from '@shared/database/approvalRequests';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
 import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
-import { matchLine } from '@shared/domain/identity';
 import { AppError } from '@shared/errors';
 import { domainEvents } from '@shared/events/domainEvents';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
@@ -16,7 +10,6 @@ import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStor
 import * as daily from '../repositories/dailyPortfolioRepository';
 import * as ingestion from '../repositories/ingestionRepository';
 import { loadRegistrySnapshot } from '../repositories/registryReadRepository';
-import type { AnbimaLineBlock } from '../types/anbima.types';
 import { dailySubmissionSchema, type DailySubmission } from '../schemas/dailyPortfolioSchemas';
 import type { IngestionFinding } from '../types/finding.types';
 import { decodeAnbimaFile } from '../utils/anbima/decode';
@@ -36,13 +29,13 @@ import {
   sideFromDraft,
   sideFromPosition,
 } from '../utils/manualPortfolio';
+import { resolveMovementDecisions, type DecisionSummary } from '../utils/movementDecisions';
 import {
-  ASSET_CLASS_OF,
-  buildPositionDraft,
-  type LineDraft,
-  type PositionDraft,
-  type RegistrySnapshot,
-} from '../utils/positionDraft';
+  matchBoletas,
+  MOVEMENT_SUGGESTION_VERSION,
+  suggestMovements,
+} from '../utils/movementSuggestions';
+import { buildPositionDraft, type LineDraft, type PositionDraft } from '../utils/positionDraft';
 
 /** O pedido de publicação é do fluxo antigo: hoje o analista publica; o executor resolve os que sobraram. */
 const approvalKind = 'publicacao_de_carteira';
@@ -294,7 +287,7 @@ export type HistoricalStatus = 'publicada' | 'ignorada' | 'recusada';
 
 /**
  * Lote histórico: cada arquivo é lido, e a carteira da própria data do XML é publicada **como o
- * XML a traz**, sem comparar com a carteira paralela e sem ajustes (são muitas carteiras antigas).
+ * XML a traz**, sem ajustes e sem ler movimentações (são muitas carteiras antigas).
  * A carteira que não fecha, a de data futura e a de um dia que já tem carteira publicada pela
  * Nova Carteira ficam de fora, com o motivo; nada é apagado. O lote não dispara a reavaliação dos
  * controles (as datas são do passado; a carteira do dia, ao publicar, dispara).
@@ -410,136 +403,8 @@ export async function publishHistoricalXml(
 }
 
 type DailyReview = NonNullable<Awaited<ReturnType<typeof daily.findReview>>>;
-
-type PreviousLine = NonNullable<
-  Awaited<ReturnType<typeof daily.findPreviousPortfolio>>
->['lines'][number];
-
-function rematch(line: PreviousLine, registry: RegistrySnapshot): string | null {
-  const block = line.block as AnbimaLineBlock;
-  if (!(block in ASSET_CLASS_OF)) return null;
-  const match = matchLine(
-    {
-      source: 'xml_anbima',
-      assetClass: ASSET_CLASS_OF[block],
-      description: line.description,
-      isin: line.isin,
-      code: line.code,
-      issuerCnpj: line.issuerCnpj,
-    },
-    registry.correspondence,
-    registry.houseClassIsins,
-  );
-  return match.status === 'matched' ? match.instrumentId : null;
-}
-
-/** O PU do XML do dia por instrumento; a projeção só o usa para ativo de bolsa. */
-function xmlDayPrices(draft: PositionDraft): Map<string, number> {
-  const prices = new Map<string, number>();
-  for (const line of draft.lines) {
-    if (!line.instrumentId || line.exposure !== 'propria') continue;
-    const price =
-      line.unitPrice ?? (line.quantity ? Math.abs(line.marketValue / line.quantity) : null);
-    if (price !== null && Number.isFinite(price)) prices.set(line.instrumentId, price);
-  }
-  return prices;
-}
-
-async function compare(review: DailyReview, now: Date) {
-  const date = iso(review.positionDate);
-  const draft = review.input as unknown as PositionDraft;
-  const previous = await daily.findPreviousPortfolio(review.classId, date, now);
-  if (!previous)
-    return { draft, previous: null, projection: null, differences: [], unresolved: [] };
-
-  const holdings = new Map<string, { quantity: number; cost: number }>();
-  let cash = 0;
-  const unresolved: string[] = [];
-  // Linha da posição anterior sem instrumento (ISIN de preenchimento, como no DAMA) pode ter
-  // sido cadastrada depois da publicação: reidentifica pelo cadastro de hoje, sem gravar nada.
-  const registry = previous.lines.some(
-    (line) => line.block !== 'caixa' && line.operation !== 'T' && !line.instrumentId,
-  )
-    ? await loadRegistrySnapshot({ validAt: now, knownAt: now })
-    : null;
-  for (const line of previous.lines) {
-    const cost = Number(line.marketValue);
-    if (line.block === 'caixa') {
-      cash += cost;
-    } else if (line.operation !== 'T') {
-      const instrumentId = line.instrumentId ?? (registry ? rematch(line, registry) : null);
-      if (!instrumentId || line.quantity === null) {
-        unresolved.push(line.description);
-        continue;
-      }
-      const quantity = Math.abs(Number(line.quantity)) * (line.operation === 'V' ? -1 : 1);
-      const current = holdings.get(instrumentId) ?? { quantity: 0, cost: 0 };
-      holdings.set(instrumentId, {
-        quantity: current.quantity + quantity,
-        cost: current.cost + cost,
-      });
-    }
-  }
-  const baseDate = iso(previous.positionDate);
-  const basePrices = new Map(
-    [...holdings].flatMap(([id, item]) =>
-      item.quantity
-        ? [
-            [
-              id,
-              {
-                source: previous.source,
-                date: baseDate,
-                price: Math.abs(item.cost / item.quantity),
-              },
-            ] as const,
-          ]
-        : [],
-    ),
-  );
-  const projection = await projectDailyPortfolio({
-    classId: review.classId,
-    date,
-    now,
-    knownAtBase: previous.knownFrom,
-    basePrices,
-    xmlDayPrices: xmlDayPrices(draft),
-    base: {
-      date: baseDate,
-      holdings,
-      cash,
-      receivables: Number(previous.receivables ?? 0),
-      payables: Number(previous.payables ?? 0),
-      quotas: Number(previous.quotaCount),
-      entryCount: 0,
-    },
-  });
-  projection.entryIds.sort();
-  projection.lines.sort((a, b) => a.instrumentId.localeCompare(b.instrumentId));
-  const header = draft.block.header;
-  const names = new Map(
-    previous.lines.flatMap((line) =>
-      line.instrumentId ? [[line.instrumentId, line.description]] : [],
-    ),
-  );
-  const differences = compareDailyPortfolios(
-    {
-      ...projection,
-      lines: projection.lines.map((line) => ({ ...line, value: line.marketValue })),
-    },
-    {
-      lines: draft.lines,
-      receivables: header.valorreceber,
-      payables: header.valorpagar,
-      quotaCount: header.quantidade,
-      quotaValue: header.valorcota,
-      netAssets: header.patliq,
-    },
-    DAILY_COMPARISON_POLICY,
-    names,
-  );
-  return { draft, previous, projection, differences, unresolved };
-}
+type Previous = Awaited<ReturnType<typeof daily.findPreviousPortfolio>>;
+type WindowBoleta = Awaited<ReturnType<typeof daily.boletasInWindow>>[number];
 
 function lineView(line: LineDraft) {
   return {
@@ -564,30 +429,11 @@ function checkView(draft: PositionDraft) {
   };
 }
 
-type Comparison = Awaited<ReturnType<typeof compare>>;
-
-/** O demonstrativo da carteira `draft` contra a anterior publicada e a carteira paralela do livro. */
-function statementOf(
-  draft: PositionDraft,
-  data: Pick<Comparison, 'previous' | 'projection' | 'unresolved'>,
-): ConsolidationStatement {
-  const projection = data.projection;
-  // A paralela incompleta (ativo sem preço ou sem identificação) não vira coluna: seria número errado.
-  const complete = projection && !projection.missingPrices.length && !data.unresolved.length;
+/** O demonstrativo da carteira `draft` contra a anterior publicada. */
+function statementOf(draft: PositionDraft, previous: Previous): ConsolidationStatement {
   return buildConsolidationStatement({
     current: sideFromDraft(draft),
-    previous: data.previous ? sideFromPosition(data.previous) : null,
-    parallel: complete
-      ? {
-          netAssets: projection.netAssets,
-          quotaValue: projection.quotaValue,
-          quotas: projection.quotas,
-          assets: projection.assets,
-          cash: projection.cash,
-          receivables: projection.receivables,
-          payables: projection.payables,
-        }
-      : null,
+    previous: previous ? sideFromPosition(previous) : null,
     provisions: draft.provisions.map((provision) => ({
       code: provision.codprov,
       direction: provision.credeb,
@@ -617,7 +463,6 @@ function statementView(statement: ConsolidationStatement) {
       unidade: row.unit,
       anterior: row.previous,
       atual: row.current,
-      paralela: row.parallel,
       variacao: row.change,
       peso: row.weight,
     })),
@@ -677,58 +522,104 @@ function statementView(statement: ConsolidationStatement) {
   };
 }
 
+/** Sem carteira publicada anterior não há o que comparar: toda posição seria "nova". */
+const suggestionsOf = (statement: ConsolidationStatement) =>
+  statement.previousDate ? suggestMovements(statement.positions) : [];
+
+/**
+ * A leitura de movimentações no contrato externo: as sugestões (o que a quantidade dos ativos
+ * mostra) e as boletas do período, cruzadas. Com `decisions`, mostra também o que o analista
+ * decidiu (é o retrato que fica guardado na publicação).
+ */
+function movementsView(
+  statement: ConsolidationStatement,
+  boletas: readonly WindowBoleta[],
+  decisions: readonly DecisionSummary[] = [],
+) {
+  const suggestions = suggestionsOf(statement);
+  const matches = matchBoletas(
+    suggestions,
+    boletas.map((boleta) => ({
+      id: boleta.id,
+      side: boleta.kind,
+      instrumentId: boleta.instrumentId,
+      quantity: boleta.quantity,
+    })),
+  );
+  return {
+    sugestoes: suggestions.map((item) => {
+      const decision = decisions.find((row) => row.key === item.key);
+      return {
+        chave: item.key,
+        nome: item.name,
+        bloco: item.block,
+        instrumento: item.instrumentId,
+        situacao: item.situation,
+        sentido: item.side,
+        quantidade_anterior: item.previousQuantity,
+        quantidade: item.quantity,
+        quantidade_movimentada: item.moved,
+        preco: item.price,
+        valor_estimado: item.estimatedValue,
+        boletas: matches
+          .filter((match) => match.suggestionKeys.includes(item.key))
+          .map((m) => m.id),
+        decisao: decision
+          ? {
+              tipo: decision.decision,
+              boleta_id: decision.boletaId,
+              registrar_boleta: decision.registerBoleta,
+              nota: decision.note,
+            }
+          : null,
+      };
+    }),
+    boletas: boletas.map((boleta) => ({
+      id: boleta.id,
+      tipo: boleta.kind,
+      data: boleta.tradeDate,
+      instrumento: boleta.instrumentId,
+      ativo: boleta.instrumentName,
+      quantidade: boleta.quantity,
+      preco: boleta.unitPrice,
+      descricao: boleta.description,
+      situacao: matches.find((match) => match.id === boleta.id)?.situation ?? 'sem_movimentacao',
+    })),
+  };
+}
+
+type MovementsView = ReturnType<typeof movementsView>;
+
+/**
+ * O que a análise do dia lê: a carteira do XML (ou manual), a anterior publicada, as boletas do
+ * período e a versão que trava a submissão (se o XML, a base ou as boletas mudam, o analista
+ * precisa reler antes de publicar).
+ */
 async function prepare(review: DailyReview, now: Date) {
-  const [compared, metadata] = await Promise.all([
-    compare(review, now),
+  const date = iso(review.positionDate);
+  const [previous, metadata] = await Promise.all([
+    daily.findPreviousPortfolio(review.classId, date, now),
     daily.reviewMetadata(review.id, review.runId),
   ]);
-  const { draft, previous, projection, differences } = compared;
+  const boletas = await daily.boletasInWindow(
+    review.classId,
+    previous ? iso(previous.positionDate) : null,
+    date,
+  );
+  const draft = stagedDraft(review.input);
   const version = sha256Hex(
     Buffer.from(
       JSON.stringify({
         review: review.id,
-        base: previous?.id,
-        projection,
-        differences,
+        draft,
+        base: previous?.id ?? null,
+        boletas: boletas.map((boleta) => [boleta.id, boleta.quantity, boleta.unitPrice]),
         method: DAILY_CONSOLIDATION_VERSION,
-        policy: DAILY_COMPARISON_POLICY,
+        movements: MOVEMENT_SUGGESTION_VERSION,
       }),
     ),
   );
-  const additions = new Map<string, LineDraft>();
-  for (const line of projection?.lines ?? []) {
-    const original = previous?.lines.find(
-      (row) => row.instrumentId === line.instrumentId && row.block !== 'caixa',
-    );
-    if (
-      !original ||
-      line.marketValue === null ||
-      draft.lines.some((row) => row.instrumentId === line.instrumentId)
-    )
-      continue;
-    additions.set(line.instrumentId, {
-      order: 0,
-      block: original.block as LineDraft['block'],
-      description: original.description,
-      instrumentId: line.instrumentId,
-      code: original.code,
-      isin: original.isin,
-      issuerCnpj: original.issuerCnpj,
-      indexer: original.indexer,
-      maturity: original.maturity ? iso(original.maturity) : null,
-      quantity: Math.abs(line.quantity),
-      unitPrice: line.price,
-      marketValue: line.marketValue,
-      operation: line.quantity < 0 ? 'V' : 'C',
-      notional: Number(original.notional),
-      provisionPct: original.provisionPct === null ? null : Number(original.provisionPct),
-      riskLevel: original.riskLevel,
-      exposure: original.exposure as LineDraft['exposure'],
-      fields: {},
-      repo: null,
-    });
-  }
-  return { ...compared, ...metadata, version, additions };
+  return { draft, previous, boletas, version, ...metadata };
 }
 
 /** O que a carteira publicada (ou o pedido do fluxo antigo) guardou do que foi revisado. */
@@ -737,12 +628,10 @@ interface PublicationSnapshot {
   consolidado?: unknown;
   ajustes?: unknown;
   demonstrativo?: ReturnType<typeof statementView>;
-  comparacao?: {
-    base: string | null;
-    paralela: Comparison['projection'];
-    divergencias: Comparison['differences'];
-    sem_identificacao: string[];
-  };
+  movimentacoes?: MovementsView;
+  base?: string | null;
+  /** O pedido do fluxo antigo guardava a base dentro de `comparacao`. */
+  comparacao?: { base: string | null };
 }
 
 export async function dailyReviewView(classId: string, date: string, now = new Date()) {
@@ -755,30 +644,29 @@ export async function dailyReviewView(classId: string, date: string, now = new D
   const legacy = request?.payload as PublicationSnapshot | null;
   const frozenLegacy = request?.status === 'pendente' || review.publishedAt ? legacy : null;
   const snapshot = own ?? frozenLegacy;
-  const frozen = snapshot?.comparacao ?? null;
-  const draft = stagedDraft(review.input);
+  const frozenBase = snapshot ? (snapshot.base ?? snapshot.comparacao?.base) : undefined;
+  const statement = statementOf(data.draft, data.previous);
   return {
     id: review.id,
     data: iso(review.positionDate),
     arquivo: data.file.originalName,
-    origem: draft.manual
-      ? { tipo: 'manual' as const, data_xml: draft.manual.sourceDate }
+    origem: data.draft.manual
+      ? { tipo: 'manual' as const, data_xml: data.draft.manual.sourceDate }
       : { tipo: snapshot?.historico ? ('historico' as const) : ('xml' as const), data_xml: null },
     pedido: request ? { id: request.id, status: request.status, nota: request.decisionNote } : null,
     consolidado: snapshot?.consolidado ?? null,
     ajustes: snapshot?.ajustes ?? [],
     publicado_em: review.publishedAt?.toISOString() ?? null,
     versao: data.version,
-    base: frozen ? frozen.base : data.previous ? iso(data.previous.positionDate) : null,
+    base:
+      frozenBase !== undefined
+        ? frozenBase
+        : data.previous
+          ? iso(data.previous.positionDate)
+          : null,
     xml: checkView(data.draft),
-    paralela: frozen ? frozen.paralela : data.projection,
-    divergencias: (frozen?.divergencias ?? data.differences).map((row, index) => ({
-      ...row,
-      key: `${row.key}:${index}`,
-    })),
-    sem_identificacao: frozen?.sem_identificacao ?? data.unresolved,
-    inclusoes: [...data.additions.values()].map(lineView),
-    demonstrativo: snapshot?.demonstrativo ?? statementView(statementOf(data.draft, data)),
+    movimentacoes: snapshot?.movimentacoes ?? movementsView(statement, data.boletas),
+    demonstrativo: snapshot?.demonstrativo ?? statementView(statement),
   };
 }
 
@@ -818,13 +706,13 @@ export async function reviewConsolidation(
   const data = await prepare(review, now);
   if (submission.versao !== data.version)
     reject(
-      'O XML, a carteira anterior ou o livro mudou. Atualize a comparação.',
+      'O XML, a carteira anterior ou as boletas mudaram. Atualize a comparação.',
       'COMPARACAO_DESATUALIZADA',
       409,
     );
   const extras = await manualLines(submission.ajustes);
-  const draft = consolidateDailyPortfolio(data.draft, submission.ajustes, data.additions, extras);
-  return { review, data, draft };
+  const draft = consolidateDailyPortfolio(data.draft, submission.ajustes, extras);
+  return { review, data, draft, statement: statementOf(draft, data.previous) };
 }
 
 /**
@@ -839,7 +727,7 @@ export async function publishReview(
   by: string,
   now = new Date(),
 ) {
-  const { review, data, draft } = await reviewConsolidation(id, submission, now);
+  const { review, data, draft, statement } = await reviewConsolidation(id, submission, now);
   if (review.publishedAt) reject('Esta carteira já foi publicada.', 'JA_PUBLICADA', 409);
   if (data.request?.status === 'pendente') {
     reject(
@@ -854,20 +742,29 @@ export async function publishReview(
       'Resolva as verificações obrigatórias da carteira consolidada antes de publicar.',
       'CONSOLIDADO_INVALIDO',
     );
-  const positionId = await ingestion.publishDailyPortfolio(id, draft, by, now, {
-    ajustes: submission.ajustes,
-    motivo: submission.motivo ?? null,
-    consolidado: checkView(draft),
-    comparacao: {
+  const { movements, summary } = resolveMovementDecisions({
+    suggestions: suggestionsOf(statement),
+    decisions: submission.movimentacoes,
+    boletas: data.boletas,
+    previousPositionId: data.previous?.id ?? null,
+    dateLabel: iso(review.positionDate).split('-').reverse().join('/'),
+  });
+  const positionId = await ingestion.publishDailyPortfolio(
+    id,
+    draft,
+    by,
+    now,
+    {
+      ajustes: submission.ajustes,
+      motivo: submission.motivo ?? null,
+      consolidado: checkView(draft),
       base_id: data.previous?.id ?? null,
       base: data.previous ? iso(data.previous.positionDate) : null,
-      paralela: data.projection,
-      divergencias: data.differences,
-      sem_identificacao: data.unresolved,
-      politica: DAILY_COMPARISON_POLICY,
+      demonstrativo: statementView(statement),
+      movimentacoes: movementsView(statement, data.boletas, summary),
     },
-    demonstrativo: statementView(statementOf(draft, data)),
-  });
+    movements,
+  );
   await domainEvents.emit('ingestao.execucao_concluida', {
     runId: review.runId,
     fileId: data.file.id,
@@ -937,8 +834,12 @@ export async function voidReview(id: string, reason: string, by: string, now = n
 }
 
 export async function previewConsolidation(id: string, submission: DailySubmission) {
-  const { draft, data } = await reviewConsolidation(id, submission);
-  return { consolidado: checkView(draft), demonstrativo: statementView(statementOf(draft, data)) };
+  const { draft, data, statement } = await reviewConsolidation(id, submission);
+  return {
+    consolidado: checkView(draft),
+    demonstrativo: statementView(statement),
+    movimentacoes: movementsView(statement, data.boletas),
+  };
 }
 
 export const dailyVoidExecutor: ApprovalExecutor = {

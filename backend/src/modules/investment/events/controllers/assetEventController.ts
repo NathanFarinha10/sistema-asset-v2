@@ -24,7 +24,7 @@ const draftOf = (b: AssetDraftBody): AssetEventDraft => ({
   perUnit: b.valor_por_unidade,
 });
 
-/** Os eventos de ativos lançados e os ativos que podem receber evento. */
+/** Os eventos de ativos registrados e os ativos que podem receber evento. */
 export const getAssetOverview: RequestHandler = async (_req, res, next) => {
   try {
     const o = await assetEventService.overview();
@@ -44,8 +44,6 @@ export const getAssetOverview: RequestHandler = async (_req, res, next) => {
           data_pagamento: e.paymentDate,
           valor_por_unidade: e.perUnit,
           nota: e.note,
-          livros: e.books,
-          valor_lancado: e.amount,
           pedido_por: name(o.people, e.requestedBy),
           aprovado_por: name(o.people, e.approvedBy),
           registrado_em: e.createdAt.toISOString(),
@@ -61,7 +59,7 @@ export const getAssetOverview: RequestHandler = async (_req, res, next) => {
   }
 };
 
-/** O evento e os lançamentos que ele fez em cada livro. */
+/** O evento por inteiro. */
 export const getAssetEvent: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const d = await assetEventService.detail(req.params.id);
@@ -84,21 +82,6 @@ export const getAssetEvent: RequestHandler<{ id: string }> = async (req, res, ne
         anulado_por: name(d.people, e.annulledBy),
         motivo_da_anulacao: e.annulReason,
         pedido_de_anulacao_id: d.pendingAnnulmentId,
-        lancamentos: d.entries.map((entry) => ({
-          id: entry.id,
-          classe_id: entry.classId,
-          fundo: entry.fundName,
-          classe: entry.className,
-          tipo: entry.kind,
-          data: entry.tradeDate,
-          descricao: entry.description,
-          estornado: entry.reversed,
-          pernas: entry.legs.map((leg) => ({
-            conta: leg.account,
-            quantidade: leg.quantity,
-            valor: leg.amount,
-          })),
-        })),
       },
     });
   } catch (error) {
@@ -106,26 +89,13 @@ export const getAssetEvent: RequestHandler<{ id: string }> = async (req, res, ne
   }
 };
 
-/** O que o evento lançaria em cada livro, antes de pedir. */
+/** Confere o evento antes de pedir: o ativo e a data ex. */
 export const postAssetPreview: RequestHandler = async (req, res, next) => {
   try {
     const p = await assetEventService.preview(draftOf(req.body as AssetDraftBody));
     res.json({
       instrumento: p.instrumentName,
       data_ex: p.exDate,
-      total: p.total,
-      livros: p.books.map((b) => ({
-        classe_id: b.classId,
-        fundo: b.fundName,
-        classe: b.className,
-        quantidade: b.quantity,
-        valor: b.amount,
-        lancamentos: b.entries.map((entry) => ({
-          tipo: entry.kind,
-          data: entry.tradeDate,
-          descricao: entry.description,
-        })),
-      })),
     });
   } catch (error) {
     next(error);
@@ -136,7 +106,7 @@ export const postAssetRequest: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as AssetRequestBody;
     const r = await assetEventService.request(draftOf(b), b.nota, b.motivo, actor(req));
-    res.status(202).json({ pedido_id: r.requestId, livros: r.books, total: r.total });
+    res.status(202).json({ pedido_id: r.requestId });
   } catch (error) {
     next(error);
   }

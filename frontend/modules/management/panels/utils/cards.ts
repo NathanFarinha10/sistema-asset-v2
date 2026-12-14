@@ -14,7 +14,6 @@ export const CARD_FIELDS: Record<string, ParamKind[]> = {
   variacao_cota: ['gestora'],
   exposicao_por_classe_ativo: [],
   fechamento_do_dia: [],
-  cota_oficial_vs_gerencial: [],
   taxa_diaria_anualizada: ['serie_diaria'],
   acumulado_indice: ['serie', 'periodo'],
   focus_mediana: ['indicador'],

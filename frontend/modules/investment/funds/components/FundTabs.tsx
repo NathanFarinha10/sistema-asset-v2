@@ -18,12 +18,12 @@ import { monthOf } from '../utils/portfolioTools';
 
 import { CapitalFlowsPanel } from '@/modules/investment/capital-flows';
 import { FundEventsPanel } from '@/modules/investment/events';
-import { ClassStatement } from '@/modules/investment/ledger';
+import { FundMovementsPanel } from '@/modules/investment/movements';
 import { BoletaBoard } from '@/modules/investment/trading';
 
 import { DayPortfolioPanel } from './DayPortfolioPanel';
 import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaPanels';
-import { ComparisonPanel, FeesPanel, ToolHeader } from './FundPortfolioTools';
+import { ComparisonPanel, FeesPanel } from './FundPortfolioTools';
 import { ProvisionsPanel } from './ProvisionsPanel';
 
 /**
@@ -61,6 +61,7 @@ export function FundPortfolio({
   sub,
   canWriteCapital = false,
   canLaunchEvent = false,
+  canAnnulMovement = false,
   canEditAlias = false,
 }: {
   fund: FundDetail;
@@ -71,6 +72,8 @@ export function FundPortfolio({
   canWriteCapital?: boolean;
   /** Lançar e anular evento de cota, rendimento e amortização (`lancar_evento`). */
   canLaunchEvent?: boolean;
+  /** Anular movimentação realizada (`reconciliar`). */
+  canAnnulMovement?: boolean;
   /** Dar a identificação ao código de provisão (editar_cadastro). */
   canEditAlias?: boolean;
   /** Corrigir o valor das taxas de um mês do histórico (editar_cadastro). */
@@ -95,7 +98,12 @@ export function FundPortfolio({
     return (
       <div className="flex flex-col gap-6">
         <CapitalFlowsPanel fundId={fund.id} classId={chosen.id} canManage={canWriteCapital} />
-        <MovementsSections fundId={fund.id} classId={chosen.id} canLaunchEvent={canLaunchEvent} />
+        <MovementsSections
+          fundId={fund.id}
+          classId={chosen.id}
+          canLaunchEvent={canLaunchEvent}
+          canAnnulMovement={canAnnulMovement}
+        />
       </div>
     );
   }
@@ -154,9 +162,12 @@ export function FundPortfolio({
       ) : sub === 'movimentacoes' ? (
         <div className="flex flex-col gap-6">
           <CapitalFlowsPanel fundId={fund.id} classId={chosen.id} canManage={canWriteCapital} />
-          <MovementsSections fundId={fund.id} classId={chosen.id} canLaunchEvent={canLaunchEvent} />
-          <ToolHeader title="Movimentações" dateControl={dateControl} />
-          <ClassStatement classId={chosen.id} month={monthOf(selected.data)} />
+          <MovementsSections
+            fundId={fund.id}
+            classId={chosen.id}
+            canLaunchEvent={canLaunchEvent}
+            canAnnulMovement={canAnnulMovement}
+          />
         </div>
       ) : (
         <DayPortfolioPanel
@@ -175,7 +186,8 @@ export function FundPortfolio({
   );
 }
 /**
- * O que o fundo movimentou além da captação: as boletas do livro (com a liquidação e a operação
+ * O que o fundo movimentou além da captação: as movimentações realizadas (compras e vendas que o
+ * analista confirmou ao subir a carteira), as boletas registradas (com a liquidação e a operação
  * da esteira de cada uma) e os rendimentos e amortizações pagos aos cotistas, que corrigem a cota
  * ajustada e o retorno da classe.
  */
@@ -183,13 +195,16 @@ function MovementsSections({
   fundId,
   classId,
   canLaunchEvent,
+  canAnnulMovement,
 }: {
   fundId: string;
   classId: string;
   canLaunchEvent: boolean;
+  canAnnulMovement: boolean;
 }) {
   return (
     <>
+      <FundMovementsPanel fundId={fundId} classId={classId} canAnnul={canAnnulMovement} />
       <PanelSection title="Boletas do fundo">
         <BoletaBoard fundId={fundId} />
       </PanelSection>

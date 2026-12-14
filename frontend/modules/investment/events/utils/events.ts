@@ -185,7 +185,7 @@ export function annulState(event: QuotaEvent, canWrite: boolean): AnnulState {
 
 /* ------------------------------------------------------------- formulário */
 
-/** O que o modal de lançamento abre já preenchido. */
+/** O que o modal de evento abre já preenchido. */
 export interface NewEventInitial {
   classId: string;
   type: EventTypeId | '';

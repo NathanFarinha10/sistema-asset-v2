@@ -21,15 +21,11 @@ const mocks = vi.hoisted(() => ({
   findDaily: vi.fn(),
   previous: vi.fn(),
   hasPublished: vi.fn(),
+  boletas: vi.fn(),
   metadata: vi.fn(),
   emit: vi.fn(),
 }));
 
-vi.mock('@modules/investment/ledger/routes', () => ({ projectDailyPortfolio: vi.fn() }));
-vi.mock('@modules/investment/reconciliation/routes', () => ({
-  compareDailyPortfolios: vi.fn(),
-  DAILY_COMPARISON_POLICY: {},
-}));
 vi.mock('@shared/database/approvalRequests', () => ({ openApprovalRequest: mocks.queueApproval }));
 vi.mock('@shared/events/domainEvents', () => ({ domainEvents: { emit: mocks.emit } }));
 vi.mock('../../repositories/dailyPortfolioRepository', () => ({
@@ -37,6 +33,7 @@ vi.mock('../../repositories/dailyPortfolioRepository', () => ({
   findDailyReview: mocks.findDaily,
   findPreviousPortfolio: mocks.previous,
   hasPublishedPosition: mocks.hasPublished,
+  boletasInWindow: mocks.boletas,
   reviewMetadata: mocks.metadata,
 }));
 vi.mock('../../repositories/ingestionRepository', () => ({
@@ -115,6 +112,7 @@ describe('publicação diária', () => {
       return row;
     });
     mocks.previous.mockResolvedValue(null);
+    mocks.boletas.mockResolvedValue([]);
     mocks.metadata.mockResolvedValue({
       file: { id: 'arquivo', originalName: 'carteira.xml' },
       request: null,
@@ -138,7 +136,7 @@ describe('publicação diária', () => {
     await expect(
       publishReview(
         'revisao',
-        { ajustes: [], versao: review!.versao },
+        { ajustes: [], movimentacoes: [], versao: review!.versao },
         'analista',
         new Date('2026-11-19T15:00:00Z'),
       ),
@@ -153,7 +151,9 @@ describe('publicação diária', () => {
         ajustes: [],
         consolidado: expect.objectContaining({ pl: 100 }),
         demonstrativo: expect.objectContaining({ versao: '1.0.0' }),
+        movimentacoes: expect.objectContaining({ sugestoes: [], boletas: [] }),
       }),
+      [],
     );
     expect(mocks.emit).toHaveBeenCalledWith(
       'ingestao.execucao_concluida',
@@ -179,6 +179,109 @@ describe('publicação diária', () => {
       'controller',
       expect.any(Date),
     );
+  });
+
+  it('a quantidade que mudou vira sugestão de movimentação e só publica com a decisão do analista', async () => {
+    const now = new Date('2026-11-19T15:00:00Z');
+    const line = (quantity: number) => ({
+      block: 'acoes',
+      description: 'PETR4',
+      isin: 'BRPETR4ACNOR0',
+      code: 'PETR4',
+      instrumentId: null,
+      quantity,
+      unitPrice: 10,
+      marketValue: quantity * 10,
+      operation: 'C',
+    });
+    mocks.previous.mockResolvedValue({
+      id: 'anterior',
+      positionDate: new Date('2026-11-17'),
+      netAssets: 80,
+      quotaValue: 1,
+      quotaCount: 80,
+      totalAssets: 80,
+      receivables: 0,
+      payables: 0,
+      quotasToIssue: 0,
+      quotasToRedeem: 0,
+      lines: [line(80)],
+    });
+    mocks.publish.mockClear();
+    const review = await dailyReviewView('classe', '2026-11-18', now);
+    expect(review?.movimentacoes.sugestoes).toEqual([
+      expect.objectContaining({
+        sentido: 'compra',
+        quantidade_anterior: 80,
+        quantidade: 100,
+        quantidade_movimentada: 20,
+        decisao: null,
+      }),
+    ]);
+    const [suggestion] = review!.movimentacoes.sugestoes;
+
+    await expect(
+      publishReview(
+        'revisao',
+        { ajustes: [], movimentacoes: [], versao: review!.versao },
+        'a',
+        now,
+      ),
+    ).rejects.toMatchObject({ code: 'MOVIMENTACAO_SEM_DECISAO' });
+    expect(mocks.publish).not.toHaveBeenCalled();
+
+    await publishReview(
+      'revisao',
+      {
+        ajustes: [],
+        movimentacoes: [{ chave: suggestion.chave, decisao: 'movimentacao' }],
+        versao: review!.versao,
+      },
+      'analista',
+      now,
+    );
+    expect(mocks.publish).toHaveBeenCalledWith(
+      'revisao',
+      expect.anything(),
+      'analista',
+      expect.any(Date),
+      expect.objectContaining({
+        movimentacoes: expect.objectContaining({
+          sugestoes: [
+            expect.objectContaining({ decisao: expect.objectContaining({ tipo: 'movimentacao' }) }),
+          ],
+        }),
+      }),
+      [
+        expect.objectContaining({
+          kind: 'compra',
+          quantity: 20,
+          assetLabel: 'PETR4',
+          boletaId: null,
+        }),
+      ],
+    );
+
+    mocks.publish.mockClear();
+    await publishReview(
+      'revisao',
+      {
+        ajustes: [],
+        movimentacoes: [{ chave: suggestion.chave, decisao: 'ajuste', nota: 'Bonificação' }],
+        versao: review!.versao,
+      },
+      'analista',
+      now,
+    );
+    expect(mocks.publish).toHaveBeenCalledWith(
+      'revisao',
+      expect.anything(),
+      'analista',
+      expect.any(Date),
+      expect.anything(),
+      [],
+    );
+    mocks.previous.mockResolvedValue(null);
   });
 
   it('lê a data do próprio XML, sem guardar nada, e avisa se o dia já tem carteira', async () => {

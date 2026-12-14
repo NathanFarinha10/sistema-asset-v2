@@ -121,7 +121,7 @@ export function NewEventModal({ classes, types, initial, onClose, onDone }: NewE
       setState({
         busy: false,
         done: null,
-        error: error instanceof Error ? error.message : 'O pedido de lançamento não foi enviado.',
+        error: error instanceof Error ? error.message : 'O pedido do evento não foi enviado.',
       });
     }
   };
@@ -151,8 +151,7 @@ export function NewEventModal({ classes, types, initial, onClose, onDone }: NewE
       <div className="flex flex-col gap-4">
         <p className="text-body-md text-ink-mute">
           Outra pessoa aprova em Atividades › Aprovações. Quem pede não aprova. Aprovado, o evento
-          ajusta a cota; na classe com livro aberto, o de depois do corte também lança no livro de
-          transações (com o valor total pago).
+          fica registrado e ajusta a cota e o retorno da classe.
         </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

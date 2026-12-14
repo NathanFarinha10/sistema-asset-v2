@@ -79,7 +79,6 @@ function Reading({ statement }: { statement: DailyStatement }) {
 }
 
 function Balance({ statement }: { statement: DailyStatement }) {
-  const hasParallel = statement.balanco.some((row) => row.paralela !== null);
   const hasPrevious = statement.data_anterior !== null;
   const label = (row: Row) =>
     row.tipo === 'item' ? (
@@ -119,16 +118,6 @@ function Balance({ statement }: { statement: DailyStatement }) {
                 header: 'Variação',
                 numeric: true,
                 render: (row: Row) => asUnit(row.variacao, row.unidade),
-              },
-            ]
-          : []),
-        ...(hasParallel
-          ? [
-              {
-                key: 'paralela',
-                header: 'Paralela (livro)',
-                numeric: true,
-                render: (row: Row) => asUnit(row.paralela, row.unidade),
               },
             ]
           : []),

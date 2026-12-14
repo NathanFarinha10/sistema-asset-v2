@@ -7,8 +7,7 @@ export const LINK_FILTERS = [
   { id: 'todas', label: 'Todas' },
   { id: 'sem_operacao', label: 'Sem operação' },
   { id: 'ligada', label: 'Ligadas' },
-  { id: 'fora_da_esteira', label: 'Fora da esteira' },
-  { id: 'estornada', label: 'Estornadas' },
+  { id: 'cancelada', label: 'Canceladas' },
 ] as const;
 export type LinkFilter = (typeof LINK_FILTERS)[number]['id'];
 
@@ -62,6 +61,3 @@ export function withBoardState(
   }
   return next;
 }
-
-/** O endereço do livro com o fluxo de lançar boleta aberto: a boleta nasce lá. */
-export const POST_BOLETA_HREF = '/operacao/backoffice/lancamentos?lancar=1';

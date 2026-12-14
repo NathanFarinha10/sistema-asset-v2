@@ -83,8 +83,9 @@ describe('o mapa', () => {
   // 37: Enquadramento, Liquidez e Performance ficam só dentro de cada fundo (11/12/2026).
   // 35 páginas e 7 tipos: saiu Ativos › Emissores, com o tipo Emissor (11/12/2026), e saiu
   // Trading › Ideias (12/12/2026).
-  it('tem 35 páginas e 7 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(35);
+  // 34: saiu o Livro de Transações (14/12/2026, ADR 0003, adendo).
+  it('tem 34 páginas e 7 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(34);
     expect(ENTITIES).toHaveLength(7);
   });
 
@@ -174,7 +175,7 @@ describe('faixa da seção', () => {
     expect(band()).toEqual({
       Gestoras: ['Gestoras'],
       Fundos: ['Fundos'],
-      Backoffice: ['Nova Carteira', 'Livro de Transações', 'Trading'],
+      Backoffice: ['Nova Carteira', 'Trading'],
       Ativos: ['Ativos'],
       Monitoramento: ['Imóveis', 'Real Estate Equity', 'CCIs'],
     });

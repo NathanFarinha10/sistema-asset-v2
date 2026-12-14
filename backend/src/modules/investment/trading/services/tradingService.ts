@@ -134,7 +134,7 @@ export interface StageInput {
   orderQuantity?: number | null;
   orderPrice?: number | null;
   counterparty?: string | null;
-  ledgerEntryIds?: string[];
+  boletaIds?: string[];
 }
 
 export const tradingService = {
@@ -230,9 +230,7 @@ export const tradingService = {
     ]);
     const instrumentIds = [
       row.instrumentId ?? '',
-      ...row.events.flatMap((e) =>
-        e.bookings.flatMap((b) => b.ledgerEntry.legs.map((l) => l.instrumentId ?? '')),
-      ),
+      ...row.events.flatMap((e) => e.bookings.map((b) => b.boleta.instrumentId)),
     ].filter(Boolean);
     const [users, instruments, tasks] = await Promise.all([
       repository.userNames(userIds),
@@ -254,21 +252,19 @@ export const tradingService = {
             instrumentId: row.instrumentId,
           })
         : [];
-    const candidateNames = await repository.instrumentNames(
-      candidates.flatMap((c) => c.legs.map((l) => l.instrumentId ?? '')).filter(Boolean),
-    );
+    const candidateNames = await repository.instrumentNames(candidates.map((c) => c.instrumentId));
 
     // Negócio antes da aprovação é sinalizado, não perdoado (regra 20 do pacote).
     const early = situation.approvedOn
       ? row.events
           .flatMap((e) => e.bookings)
-          .filter((b) => iso(b.ledgerEntry.tradeDate) < (situation.approvedOn ?? ''))
+          .filter((b) => iso(b.boleta.tradeDate) < (situation.approvedOn ?? ''))
       : [];
     const caveats = [
       ...situation.caveats,
       ...early.map(
         (b) =>
-          `Boleta de ${iso(b.ledgerEntry.tradeDate).split('-').reverse().join('/')} executada antes da aprovação.`,
+          `Boleta de ${iso(b.boleta.tradeDate).split('-').reverse().join('/')} executada antes da aprovação.`,
       ),
     ];
 
@@ -374,9 +370,9 @@ export const tradingService = {
     }
 
     if (stage === 'conferencia') {
-      bookingEntryIds = [...new Set(input.ledgerEntryIds ?? [])];
+      bookingEntryIds = [...new Set(input.boletaIds ?? [])];
       if (result !== 'negativo' && bookingEntryIds.length === 0) {
-        throw new AppError('Escolha ao menos uma boleta do livro que executou a operação.', 400, {
+        throw new AppError('Escolha ao menos uma boleta que executou a operação.', 400, {
           code: 'SEM_BOLETA',
         });
       }
@@ -388,13 +384,13 @@ export const tradingService = {
           ? 'Boleta não encontrada.'
           : entry.classId !== row.classId
             ? 'A boleta é de outra classe.'
-            : entry.source !== 'boleta' || entry.kind !== row.side
+            : entry.kind !== row.side
               ? 'A boleta não é do mesmo sentido da operação.'
-              : entry.reversedBy
-                ? 'A boleta foi estornada.'
-                : entry.tradeBooking
+              : entry.status === 'cancelada'
+                ? 'A boleta foi cancelada.'
+                : entry.booking
                   ? 'A boleta já explica outra operação.'
-                  : row.instrumentId && !entry.legs.some((l) => l.instrumentId === row.instrumentId)
+                  : row.instrumentId && entry.instrumentId !== row.instrumentId
                     ? 'A boleta é de outro ativo.'
                     : null;
         if (reason) throw new AppError(reason, 409, { code: 'BOLETA_INVALIDA' });

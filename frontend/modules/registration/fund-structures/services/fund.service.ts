@@ -163,7 +163,7 @@ export async function updateFund(id: string, payload: FundPayload): Promise<void
   await send('PATCH', `/${id}`, payload, 'Não foi possível salvar o fundo.');
 }
 
-/** Encerra um fundo criado à mão que ainda não tem carteira, livro nem operação. */
+/** Encerra um fundo criado à mão que ainda não tem carteira, boleta nem operação. */
 export async function endFund(id: string): Promise<void> {
   await send('POST', `/${id}/end`, undefined, 'Não foi possível encerrar o fundo.');
 }

@@ -175,7 +175,7 @@ export const fundWriteService = {
     return { changed: edit.changed };
   },
 
-  /** Encerra um fundo criado à mão que ainda não tem carteira, livro, operação nem agenda. */
+  /** Encerra um fundo criado à mão que ainda não tem carteira, boleta, movimentação, operação nem agenda. */
   async end(id: string, by: string | null, now = new Date()) {
     const usage = await repository.fundUsage(id);
     if (!usage || !versionAt(await repository.knownFundVersions(id), now)) throw fundNotFound();

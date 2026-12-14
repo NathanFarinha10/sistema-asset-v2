@@ -98,7 +98,7 @@ export const instrumentRecordResponseSchema = z.object({
     ),
     uso: z.object({
       linhas_do_administrador: z.number(),
-      pernas_do_livro: z.number(),
+      boletas_e_movimentacoes: z.number(),
       operacoes: z.number(),
       itens_de_ata: z.number(),
     }),

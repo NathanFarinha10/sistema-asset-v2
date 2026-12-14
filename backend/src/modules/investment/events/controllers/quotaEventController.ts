@@ -61,7 +61,6 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
           classe: c.ended ? `${c.className} (encerrada)` : c.className,
           fundo_id: c.fundId,
           fundo: c.fundName,
-          livro_desde: c.cutoffDate,
           carteiras: c.portfolios,
           primeira_carteira: c.first,
           ultima_carteira: c.last,
@@ -91,7 +90,6 @@ export const getClass: RequestHandler<{ id: string }> = async (req, res, next) =
         classe: d.label.ended ? `${d.label.className} (encerrada)` : d.label.className,
         fundo_id: d.label.fundId,
         fundo: d.label.fundName,
-        livro_desde: d.label.cutoffDate,
         retorno_bruto: d.rawReturn,
         retorno_ajustado: d.adjustedReturn,
         serie: d.series.map((p) => ({
