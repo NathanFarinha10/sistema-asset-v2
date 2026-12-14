@@ -50,12 +50,7 @@ function EsteiraCell({ row }: { row: BoardBoleta }) {
       </span>
     );
   }
-  return (
-    <span className="flex flex-col">
-      <span className="text-ink-mute">{row.vinculo_nome}</span>
-      <span className="text-caption text-ink-mute">Não conta nos alertas</span>
-    </span>
-  );
+  return <span className="text-ink-mute">{row.vinculo_nome}</span>;
 }
 
 /**
@@ -151,7 +146,6 @@ export function BoletaBoard({
               {
                 label: 'Boletas no período',
                 value: formatNumber(board.resumo.boletas),
-                context: `${formatDate(board.periodo.de)} a ${formatDate(board.periodo.ate)}`,
               },
               { label: 'Sem operação', value: formatNumber(board.resumo.sem_operacao) },
               { label: 'A liquidar', value: formatNumber(board.resumo.a_liquidar) },
@@ -201,40 +195,33 @@ export function BoletaBoard({
                         </span>
                       ),
                     },
+                { key: 'tipo', header: 'Tipo', render: (row) => row.tipo_nome },
+                { key: 'ativo', header: 'Ativo', render: (row) => row.instrumento_nome ?? '—' },
                 {
-                  key: 'boleta',
-                  header: 'Boleta',
-                  render: (row) => (
-                    <span className="flex flex-col">
-                      <span>
-                        {row.tipo_nome}
-                        {row.instrumento_nome ? ` ${row.instrumento_nome}` : ''}
-                      </span>
-                      {row.documento ? (
-                        <span className="text-caption text-ink-mute">
-                          {row.documento.tipo_nome}
-                          {row.documento.numero ? ` nº ${row.documento.numero}` : ''}
-                        </span>
-                      ) : null}
-                      <span className="text-caption text-ink-mute">
-                        {row.origem_nome}
-                        {row.contraparte ? ` · ${row.contraparte}` : ''}
-                      </span>
-                    </span>
-                  ),
+                  key: 'documento',
+                  header: 'Documento',
+                  render: (row) =>
+                    row.documento
+                      ? `${row.documento.tipo_nome}${row.documento.numero ? ` nº ${row.documento.numero}` : ''}`
+                      : '—',
+                },
+                { key: 'origem', header: 'Origem', render: (row) => row.origem_nome },
+                {
+                  key: 'contraparte',
+                  header: 'Contraparte',
+                  render: (row) => row.contraparte ?? '—',
                 },
                 {
                   key: 'quantidade',
                   header: 'Quantidade',
                   numeric: true,
-                  render: (row) => (
-                    <span className="flex flex-col items-end">
-                      <span>{formatNumber(row.quantidade)}</span>
-                      <span className="text-caption text-ink-mute">
-                        a {formatCurrency(row.preco_unitario)}
-                      </span>
-                    </span>
-                  ),
+                  render: (row) => formatNumber(row.quantidade),
+                },
+                {
+                  key: 'preco',
+                  header: 'Preço unitário',
+                  numeric: true,
+                  render: (row) => formatCurrency(row.preco_unitario),
                 },
                 {
                   key: 'valor',

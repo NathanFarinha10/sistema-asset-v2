@@ -77,12 +77,10 @@ export function FundEventsPanel({ classId, canWrite }: FundEventsPanelProps) {
           embedded
           classId={classId}
           version={version}
-          overview={overview}
           canWrite={canWrite}
           type={filters.type}
           situation={filters.situation}
           go={go}
-          onLaunch={setLaunch}
           onChanged={reload}
         />
       ) : null}

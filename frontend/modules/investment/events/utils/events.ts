@@ -3,8 +3,9 @@ import { EMPTY_VALUE } from '@/shared/utils/format';
 
 import {
   createBodySchema,
+  editBodySchema,
   type CreateBody,
-  type EventCandidate,
+  type EditBody,
   type EventsMetric,
   type EventTypeId,
   type PreviewLine,
@@ -77,7 +78,7 @@ export const TYPE_FILTER_LABELS: Record<TypeFilter, string> = {
 export type Situation = 'vigentes' | 'anulados';
 export const SITUATIONS: Situation[] = ['vigentes', 'anulados'];
 export const SITUATION_LABELS: Record<Situation, string> = {
-  vigentes: 'Vigentes',
+  vigentes: 'Ativos',
   anulados: 'Anulados',
 };
 
@@ -231,16 +232,64 @@ export function initialForm(initial: NewEventInitial): EventForm {
   return { ...initial, mode: 'single', listText: '', note: '', reason: '' };
 }
 
-/** O candidato vira um formulário: pagamento deixa o tipo para a pessoa escolher. */
-export function candidateInitial(classId: string, candidate: EventCandidate): NewEventInitial {
+/** O formulário de edição: abre com os dados atuais do evento. */
+export interface EditForm {
+  date: string;
+  totalValue: string;
+  perQuota: string;
+  factor: string;
+  note: string;
+  reason: string;
+}
+
+export function editFormFor(event: QuotaEvent): EditForm {
   return {
-    classId,
-    type: candidate.tipo === 'grupamento' ? 'grupamento' : '',
-    date: candidate.data,
-    totalValue: candidate.tipo === 'pagamento' ? numberToInput(candidate.valor_total) : '',
-    perQuota: candidate.tipo === 'pagamento' ? numberToInput(candidate.valor_por_cota) : '',
-    factor: candidate.tipo === 'grupamento' ? numberToInput(candidate.fator) : '',
+    date: event.data,
+    totalValue: numberToInput(event.valor_total),
+    perQuota: numberToInput(event.valor_por_cota),
+    factor: numberToInput(event.fator),
+    note: event.nota ?? '',
+    reason: '',
   };
+}
+
+export type BuildEditResult = { ok: true; body: EditBody } | { ok: false; message: string };
+
+/**
+ * Monta o corpo de `PUT /quota/:id` só com o que mudou: campo igual ao atual não vai. No evento de
+ * valor, vai o campo que a pessoa mexeu (total ou por cota); a API recalcula o outro.
+ */
+export function buildEditBody(event: QuotaEvent, form: EditForm): BuildEditResult {
+  const initial = editFormFor(event);
+  const body: Record<string, unknown> = {};
+
+  if (!ISO_DATE.test(form.date)) return fail('Informe a data do evento.');
+  if (form.date !== initial.date) body.data = form.date;
+
+  if (event.tipo === 'grupamento') {
+    const factor = parseDecimal(form.factor);
+    if (factor === null) return fail('Informe o fator do grupamento.');
+    if (form.factor.trim() !== initial.factor) body.fator = factor;
+  } else {
+    const total = parseDecimal(form.totalValue);
+    const perQuota = parseDecimal(form.perQuota);
+    if (total === null && perQuota === null) {
+      return fail('Informe o valor total ou o valor por cota.');
+    }
+    if (form.totalValue.trim() !== initial.totalValue && total !== null) body.valor_total = total;
+    if (form.perQuota.trim() !== initial.perQuota && perQuota !== null) {
+      body.valor_por_cota = perQuota;
+    }
+  }
+
+  const note = form.note.trim();
+  if (note !== initial.note.trim()) body.nota = note === '' ? null : note;
+
+  if (Object.keys(body).length === 0) return fail('Mude algum dado do evento antes de enviar.');
+
+  const parsed = editBodySchema.safeParse({ ...body, motivo: form.reason });
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Confira os campos.');
+  return { ok: true, body: parsed.data };
 }
 
 export type BuildResult =

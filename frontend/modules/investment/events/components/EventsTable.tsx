@@ -4,7 +4,6 @@ import Link from 'next/link';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { Pill } from '@/shared/components/ui/Pill';
 import { formatCurrency, formatDate } from '@/shared/utils/format';
 
 import type { QuotaEvent } from '../schemas/events.schemas';
@@ -14,14 +13,15 @@ import {
   factorLabel,
   formatInstant,
   formatPrecise,
-  originLabel,
 } from '../utils/events';
 
 export interface EventsTableProps {
   events: QuotaEvent[];
   canWrite: boolean;
   emptyMessage: string;
-  onAnnul: (event: QuotaEvent) => void;
+  onEdit: (event: QuotaEvent) => void;
+  /** Excluir é anular: o evento continua no histórico, marcado como anulado. */
+  onDelete: (event: QuotaEvent) => void;
 }
 
 function annulledText(event: QuotaEvent): string {
@@ -30,8 +30,14 @@ function annulledText(event: QuotaEvent): string {
   return `Anulado em ${formatInstant(event.anulado_em)}${by}${why}`;
 }
 
-/** Os eventos da classe, vigentes ou anulados, com origem, segundo olho e a ação de anular. */
-export function EventsTable({ events, canWrite, emptyMessage, onAnnul }: EventsTableProps) {
+/** Os eventos da classe, ativos ou anulados, com as ações de editar e excluir. */
+export function EventsTable({
+  events,
+  canWrite,
+  emptyMessage,
+  onEdit,
+  onDelete,
+}: EventsTableProps) {
   return (
     <DataTable<QuotaEvent>
       caption="Eventos de cota da classe"
@@ -54,16 +60,6 @@ export function EventsTable({ events, canWrite, emptyMessage, onAnnul }: EventsT
           numeric: true,
           render: (row) =>
             row.tipo === 'grupamento' ? factorLabel(row.fator) : formatPrecise(row.valor_por_cota),
-        },
-        {
-          key: 'origem',
-          header: 'Origem',
-          render: (row) => (
-            <span className="flex flex-col items-start gap-1 py-1">
-              <span>{originLabel(row)}</span>
-              {row.segundo_olho ? null : <Pill tone="gold">sem segundo olho</Pill>}
-            </span>
-          ),
         },
         { key: 'nota', header: 'Nota', render: (row) => row.nota },
         {
@@ -89,14 +85,24 @@ export function EventsTable({ events, canWrite, emptyMessage, onAnnul }: EventsT
             }
             if (state === 'can') {
               return (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Anular o evento de ${formatDate(row.data)}`}
-                  onClick={() => onAnnul(row)}
-                >
-                  Anular
-                </Button>
+                <span className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Editar o evento de ${formatDate(row.data)}`}
+                    onClick={() => onEdit(row)}
+                  >
+                    Editar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Excluir o evento de ${formatDate(row.data)}`}
+                    onClick={() => onDelete(row)}
+                  >
+                    Excluir
+                  </Button>
+                </span>
               );
             }
             return null;

@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { metric } from '@shared/domain/metrics';
 
 import type { StoredEvent } from '../repositories/quotaEventRepository';
-import type { AnnulBody, PreviewBody, RequestBody } from '../schemas/quotaEventSchemas';
+import type { AnnulBody, EditBody, PreviewBody, RequestBody } from '../schemas/quotaEventSchemas';
 import { quotaEventService } from '../services/quotaEventService';
 import {
   QUOTA_EVENT_KIND_LABELS,
@@ -166,6 +166,22 @@ export const postRequest: RequestHandler = async (req, res, next) => {
       actor(req),
     );
     res.status(202).json({ pedido_id: r.requestId, eventos: r.events });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const putEdit: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const b = req.body as EditBody;
+    const r = await quotaEventService.requestEdit(
+      req.params.id,
+      { date: b.data, amount: b.valor_total, perQuota: b.valor_por_cota, factor: b.fator },
+      b.nota,
+      b.motivo,
+      actor(req),
+    );
+    res.status(202).json({ pedido_id: r.requestId });
   } catch (error) {
     next(error);
   }

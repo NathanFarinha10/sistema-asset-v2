@@ -27275,6 +27275,73 @@
         }
       }
     },
+    "/investment/events/quota/{id}": {
+      "put": {
+        "summary": "Pede a edição de um evento de cota",
+        "description": "Abre um pedido de aprovação. Aprovado, o evento atual fica anulado no histórico, com o motivo, e o evento com os dados novos entra no lugar. O tipo não muda. Campo ausente não muda; informar `valor_total` ou `valor_por_cota` troca os dois (o outro é recalculado pela quantidade de cotas do dia); `nota: null` limpa a nota. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** `data`, `valor_total`, `valor_por_cota`, `fator`, `nota`.",
+        "tags": ["Operação › Eventos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido_id`"
+          },
+          "400": {
+            "description": "Data futura, dia que já tem evento do tipo, ou valor inválido"
+          },
+          "404": {
+            "description": "Evento não encontrado"
+          },
+          "409": {
+            "description": "Evento já anulado, ou já há pedido aberto"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Nova data do evento"
+                  },
+                  "valor_total": { "type": "number", "description": "Novo valor total (R$)" },
+                  "valor_por_cota": { "type": "number", "description": "Novo valor por cota (R$)" },
+                  "fator": { "type": "number", "description": "Novo fator (grupamento)" },
+                  "nota": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Nova nota; null limpa"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "description": "O que mudou e por quê (mínimo 10 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/events/quota/{id}/annul": {
       "post": {
         "summary": "Pede a anulação de um evento de cota",

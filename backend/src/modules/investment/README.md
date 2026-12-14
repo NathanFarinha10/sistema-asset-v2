@@ -157,7 +157,9 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   pacote `docs/migracao/pacotes/carteiras-reconstrucao.md`, regras 16 e 17). O motor é
   `utils/quotaEvents.ts`, versão `1.0.0`:
   - amortização, rendimento distribuído e grupamento são registrados e aprovados
-    (`evento_de_cota`, `anulacao_de_evento_de_cota`); a série só sugere candidatos;
+    (`evento_de_cota`, `edicao_de_evento_de_cota`, `anulacao_de_evento_de_cota`); a edição anula
+    o evento atual e põe o novo no lugar, e excluir é anular: nada se apaga. A API ainda devolve
+    os candidatos da série, mas a tela não os mostra mais;
   - a cota ajustada leva o passado para a escala de hoje; o retorno ajustado é o da série
     inteira da classe;
   - os 87 eventos do sistema anterior entram por `npm run events:load-legacy`, marcados como

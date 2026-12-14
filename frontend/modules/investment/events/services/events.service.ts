@@ -9,6 +9,7 @@ import {
   type ClassDetail,
   type CreateBody,
   type CreateResult,
+  type EditBody,
   type EventsOverview,
   type EventTypeId,
   type PreviewResult,
@@ -55,6 +56,16 @@ export async function previewList(input: {
 export async function createEvents(body: CreateBody): Promise<CreateResult> {
   const result = await post('', body, 'O pedido do evento não foi enviado.');
   return createResponseSchema.parse(result);
+}
+
+/** Abre o pedido de edição de um evento ativo; outra pessoa aprova. */
+export async function editEvent(id: string, body: EditBody): Promise<string> {
+  const result = await apiFetch<unknown>(`${BASE}/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+    fallbackError: 'O pedido de edição não foi enviado.',
+  });
+  return annulResponseSchema.parse(result).pedido_id;
 }
 
 /** Abre o pedido de anulação de um evento vigente. */

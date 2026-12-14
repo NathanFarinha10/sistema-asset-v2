@@ -4,6 +4,7 @@ import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/quotaEventRepository';
+import { mergeEventEdit, type QuotaEventPatch } from '../utils/quotaEventEdit';
 import {
   adjustQuota,
   checkDraft,
@@ -25,6 +26,9 @@ import {
 
 export const QUOTA_EVENT_REQUEST = 'evento_de_cota';
 export const QUOTA_EVENT_ANNULMENT = 'anulacao_de_evento_de_cota';
+export const QUOTA_EVENT_EDIT = 'edicao_de_evento_de_cota';
+/** Uma chave só por evento: anular ou editar, um pedido de cada vez. */
+const eventOpenKey = (id: string) => `anulacao:${id}`;
 const MAX_EVENTS_PER_REQUEST = 1000;
 
 const classNotFound = () =>
@@ -95,11 +99,12 @@ export const quotaEventService = {
   /** A série da classe: a cota do arquivo, a ajustada, os eventos e os candidatos. */
   async classDetail(classId: string) {
     const label = await labelOf(classId);
-    const [series, stored, pendingNew, pendingAnnul] = await Promise.all([
+    const [series, stored, pendingNew, pendingAnnul, pendingEdit] = await Promise.all([
       repository.quotaSeries(classId),
       repository.events({ classId }),
       pendingApprovalKeys(QUOTA_EVENT_REQUEST),
       pendingApprovalKeys(QUOTA_EVENT_ANNULMENT),
+      pendingApprovalKeys(QUOTA_EVENT_EDIT),
     ]);
     const active = stored.filter((e) => !e.annulledAt);
     const adjusted = adjustQuota(series, active.map(asQuotaEvent));
@@ -118,8 +123,12 @@ export const quotaEventService = {
       pendingRequests: [...pendingNew.entries()]
         .filter(([key]) => key.startsWith(`evento:${classId}:`))
         .map(([, id]) => id),
+      /** Pedido aberto sobre o evento: de anulação ou de edição. */
       pendingAnnulments: new Map(
-        [...pendingAnnul.entries()].map(([key, id]) => [key.replace('anulacao:', ''), id]),
+        [...pendingAnnul.entries(), ...pendingEdit.entries()].map(([key, id]) => [
+          key.replace('anulacao:', ''),
+          id,
+        ]),
       ),
     };
   },
@@ -268,7 +277,73 @@ export const quotaEventService = {
       },
       reason,
       requestedBy: by,
-      openKey: `anulacao:${id}`,
+      openKey: eventOpenKey(id),
+    });
+    return { requestId };
+  },
+
+  /**
+   * Pede a edição de um evento vigente (data, valor ou fator): outra pessoa aprova. Aprovado, o
+   * evento antigo fica anulado no histórico e o novo entra no lugar.
+   */
+  async requestEdit(
+    id: string,
+    patch: QuotaEventPatch,
+    note: string | null | undefined,
+    reason: string,
+    by: string | null,
+  ) {
+    if (!by) throw new AppError('Não autenticado', 401, { code: 'UNAUTHENTICATED' });
+    const event = await repository.findEvent(id);
+    if (!event)
+      throw new AppError('Evento não encontrado.', 404, { code: 'EVENTO_NAO_ENCONTRADO' });
+    if (event.annulledAt) {
+      throw new AppError('O evento já foi anulado.', 409, { code: 'EVENTO_ANULADO' });
+    }
+    const label = await labelOf(event.classId);
+    const kind = event.kind as QuotaEventKind;
+    const draft = mergeEventEdit({ ...asQuotaEvent(event), kind }, patch);
+    const [series, others] = await Promise.all([
+      repository.quotaSeries(event.classId),
+      repository.events({ classId: event.classId, activeOnly: true }),
+    ]);
+    const check = checkDraft(
+      draft,
+      series,
+      others.filter((e) => e.id !== id),
+      dayInSaoPaulo(new Date()),
+    );
+    if (!check.ok) throw new AppError(check.message, 400, { code: check.code });
+    const nextNote = note === undefined ? event.note : note;
+    const requestId = await openApprovalRequest({
+      kind: QUOTA_EVENT_EDIT,
+      subjectType: 'evento_de_cota',
+      subjectId: id,
+      subjectLabel: `${label.fundName} › ${label.className}: editar ${QUOTA_EVENT_KIND_LABELS[kind]} de ${br(event.date)}`,
+      fundId: event.fundId,
+      payload: {
+        event_id: id,
+        class_id: event.classId,
+        fund_id: event.fundId,
+        event: check.event,
+        note: nextNote,
+      },
+      before: {
+        itens: [
+          { rotulo: 'Tipo', valor: QUOTA_EVENT_KIND_LABELS[kind] },
+          { rotulo: 'Data hoje', valor: br(event.date) },
+          { rotulo: 'Valor hoje', valor: describe({ ...asQuotaEvent(event), kind }) },
+          { rotulo: 'Data nova', valor: br(check.event.date) },
+          { rotulo: 'Valor novo', valor: describe(check.event) },
+        ],
+      },
+      after: {
+        efeito:
+          'O evento atual fica anulado no histórico, com o motivo, e o evento com os dados novos passa a ajustar a cota da classe.',
+      },
+      reason,
+      requestedBy: by,
+      openKey: eventOpenKey(id),
     });
     return { requestId };
   },
@@ -316,6 +391,63 @@ export const quotaEventExecutor: ApprovalExecutor = {
       })),
     );
     return { classe_id: payload.class_id, eventos: created.length };
+  },
+};
+
+/** O executor do pedido de edição, registrado no `app.ts`. */
+export const quotaEventEditExecutor: ApprovalExecutor = {
+  kind: QUOTA_EVENT_EDIT,
+  label: 'Edição de evento de cota',
+  capability: 'lancar_evento',
+  whereToSee: (request) =>
+    `/operacao/backoffice/eventos?classe=${(request.payload as { class_id?: string }).class_id ?? ''}`,
+  async execute(request) {
+    const payload = request.payload as {
+      event_id: string;
+      class_id: string;
+      fund_id: string;
+      event: EventDraft;
+      note: string | null;
+    };
+    const old = await repository.findEvent(payload.event_id);
+    if (!old) throw new AppError('Evento não encontrado.', 404, { code: 'EVENTO_NAO_ENCONTRADO' });
+    if (old.annulledAt) {
+      throw new AppError('O evento já foi anulado.', 409, { code: 'EVENTO_ANULADO' });
+    }
+    // Confere de novo: a série ou os outros eventos podem ter mudado desde o pedido.
+    const [series, others] = await Promise.all([
+      repository.quotaSeries(payload.class_id),
+      repository.events({ classId: payload.class_id, activeOnly: true }),
+    ]);
+    const check = checkDraft(
+      payload.event,
+      series,
+      others.filter((e) => e.id !== payload.event_id),
+      dayInSaoPaulo(new Date()),
+    );
+    if (!check.ok) throw new AppError(check.message, 409, { code: check.code });
+    const created = await repository.replaceEvent({
+      oldId: payload.event_id,
+      by: request.approvedBy,
+      reason: `Editado: ${request.reason}`,
+      now: new Date(),
+      next: {
+        fundId: payload.fund_id,
+        classId: payload.class_id,
+        date: check.event.date,
+        kind: check.event.kind,
+        amount: check.event.amount,
+        perQuota: check.event.perQuota,
+        factor: check.event.factor,
+        note: payload.note,
+        source: 'manual',
+        secondEye: true,
+        requestedBy: request.requestedBy,
+        approvedBy: request.approvedBy,
+        approvalId: null,
+      },
+    });
+    return { evento_id: created.id, evento_anterior_id: payload.event_id };
   },
 };
 

@@ -60,7 +60,7 @@ export function AnnulModal({ event, onClose, onDone }: AnnulModalProps) {
   return (
     <Modal
       open
-      title="Anular evento"
+      title="Excluir evento"
       subtitle={`${event.tipo_nome} de ${formatDate(event.data)}, ${what}.`}
       onClose={onClose}
       footer={
@@ -70,7 +70,7 @@ export function AnnulModal({ event, onClose, onDone }: AnnulModalProps) {
           </Button>
           {state.done ? null : (
             <Button variant="primary" disabled={state.busy} onClick={() => void submit()}>
-              {state.busy ? 'Enviando…' : 'Pedir anulação'}
+              {state.busy ? 'Enviando…' : 'Pedir exclusão'}
             </Button>
           )}
         </>
@@ -78,9 +78,9 @@ export function AnnulModal({ event, onClose, onDone }: AnnulModalProps) {
     >
       <div className="flex flex-col gap-4">
         <p className="text-body-md text-ink-mute">
-          Anular é um pedido: outra pessoa aprova em Atividades › Aprovações, e quem pede não
-          aprova. O evento continua no histórico, marcado como anulado, e deixa de ajustar a cota
-          depois da aprovação.
+          Excluir é um pedido: outra pessoa aprova em Atividades › Aprovações, e quem pede não
+          aprova. O evento não é apagado: continua no histórico, marcado como anulado, e deixa de
+          ajustar a cota depois da aprovação.
         </p>
         <Field label="Motivo" hint="Pelo menos 10 caracteres.">
           <TextArea

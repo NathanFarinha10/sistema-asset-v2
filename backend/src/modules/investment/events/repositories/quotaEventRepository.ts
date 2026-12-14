@@ -102,6 +102,29 @@ export async function annulEvent(params: {
     data: { annulledAt: params.now, annulledBy: params.by, annulReason: params.reason },
   });
 }
+/**
+ * Troca um evento por outro, numa transação: o antigo é anulado, com o motivo, e o novo entra no
+ * lugar. Nada se apaga; o histórico guarda os dois.
+ */
+export async function replaceEvent(params: {
+  oldId: string;
+  by: string | null;
+  reason: string;
+  now: Date;
+  next: EventToCreate;
+}) {
+  return prisma.$transaction(async (tx) => {
+    await tx.fundQuotaEvent.update({
+      where: { id: params.oldId },
+      data: { annulledAt: params.now, annulledBy: params.by, annulReason: params.reason },
+    });
+    return tx.fundQuotaEvent.create({
+      data: { ...params.next, date: day(params.next.date) },
+      select: { id: true },
+    });
+  });
+}
+
 export async function userNames(ids: (string | null)[]) {
   const wanted = [...new Set(ids.filter((v): v is string => Boolean(v)))];
   if (wanted.length === 0) return new Map<string, string>();

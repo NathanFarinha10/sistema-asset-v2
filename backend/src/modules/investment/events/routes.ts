@@ -8,10 +8,12 @@ import {
   postAnnul,
   postPreview,
   postRequest,
+  putEdit,
 } from './controllers/quotaEventController';
 import {
   annulBodySchema,
   classIdParamsSchema,
+  editBodySchema,
   eventIdParamsSchema,
   previewBodySchema,
   requestBodySchema,
@@ -29,7 +31,11 @@ import {
   assetRequestBodySchema,
 } from './schemas/assetEventSchemas';
 
-export { quotaEventAnnulmentExecutor, quotaEventExecutor } from './services/quotaEventService';
+export {
+  quotaEventAnnulmentExecutor,
+  quotaEventEditExecutor,
+  quotaEventExecutor,
+} from './services/quotaEventService';
 export { assetEventAnnulmentExecutor, assetEventExecutor } from './services/assetEventService';
 
 /**
@@ -56,6 +62,12 @@ eventRouter.post(
   postPreview,
 );
 eventRouter.post('/quota', ...canWrite, validateRequest({ body: requestBodySchema }), postRequest);
+eventRouter.put(
+  '/quota/:id',
+  ...canWrite,
+  validateRequest({ params: eventIdParamsSchema, body: editBodySchema }),
+  putEdit,
+);
 eventRouter.post(
   '/quota/:id/annul',
   ...canWrite,

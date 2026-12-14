@@ -6,7 +6,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
-import { StatusSeal, type DataStatus } from '@/shared/components/ui/StatusSeal';
 import {
   EmptyState,
   ErrorState,
@@ -14,15 +13,10 @@ import {
   PartialDataBanner,
 } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatPercent } from '@/shared/utils/format';
+import { formatDate, formatPercent } from '@/shared/utils/format';
 
 import { useLastReady } from '../hooks/useLastReady';
-import type {
-  EventCandidate,
-  EventsOverview,
-  OutsideAdjustment,
-  QuotaEvent,
-} from '../schemas/events.schemas';
+import type { OutsideAdjustment, QuotaEvent } from '../schemas/events.schemas';
 import { getClassDetail } from '../services/events.service';
 import {
   APPROVALS_ROUTE,
@@ -30,21 +24,17 @@ import {
   SITUATION_LABELS,
   TYPE_FILTERS,
   TYPE_FILTER_LABELS,
-  candidateInitial,
   classKey,
   classLabel,
   eventTypeName,
-  factorLabel,
   filterEvents,
-  formatPrecise,
-  metricSeal,
   parseClassKey,
-  type NewEventInitial,
   type Situation,
   type TypeFilter,
 } from '../utils/events';
 
 import { AnnulModal } from './AnnulModal';
+import { EditEventModal } from './EditEventModal';
 import { EventsTable } from './EventsTable';
 import { QuotaChart } from './QuotaChart';
 import { SeriesTable } from './SeriesTable';
@@ -57,7 +47,6 @@ type SeriesView = 'chart' | 'table';
 export interface ClassDetailProps {
   classId: string;
   version: number;
-  overview: EventsOverview;
   canWrite: boolean;
   type: TypeFilter;
   situation: Situation;
@@ -66,8 +55,6 @@ export interface ClassDetailProps {
   /** Dentro da página do fundo: sem o link de volta nem o título da classe. */
   embedded?: boolean;
   go: (change: Record<string, string | null>) => void;
-  /** Abre o modal de evento já preenchido. */
-  onLaunch: (initial: NewEventInitial) => void;
   /** Um pedido foi enviado: a visão recarrega. */
   onChanged: () => void;
 }
@@ -90,74 +77,32 @@ function Section({ title, hint, children }: SectionProps) {
   );
 }
 
-function Figure({ label, value, seal }: { label: string; value: string; seal: DataStatus }) {
+function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-canvas p-5 shadow-level-1">
       <span className="micro-cap text-ink-mute">{label}</span>
       <span className="tnum text-figure-xl text-ink-heading">{value}</span>
-      <span>
-        <StatusSeal status={seal} />
-      </span>
     </div>
   );
 }
 
-function CandidateCard({
-  candidate,
-  canWrite,
-  onLaunch,
-}: {
-  candidate: EventCandidate;
-  canWrite: boolean;
-  onLaunch: () => void;
-}) {
-  const suggestion =
-    candidate.tipo === 'grupamento'
-      ? `Fator ${factorLabel(candidate.fator)}`
-      : `Total ${formatCurrency(candidate.valor_total)} · ${formatPrecise(candidate.valor_por_cota)} por cota`;
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-canvas px-4 py-3">
-      <div className="flex flex-col gap-1">
-        <p className="tnum text-body-md text-ink">
-          <span className="font-medium">{formatDate(candidate.data)}</span> ·{' '}
-          {candidate.tipo === 'grupamento' ? 'Possível grupamento' : 'Possível pagamento'} · cota{' '}
-          {formatPercent(candidate.variacao_da_cota, 2, true)}
-        </p>
-        <p className="text-body-md text-ink-secondary">{candidate.texto}</p>
-        <p className="tnum text-caption text-ink-mute">{suggestion}</p>
-      </div>
-      {canWrite ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label={`Lançar o evento candidato de ${formatDate(candidate.data)}`}
-          onClick={onLaunch}
-        >
-          Lançar este evento
-        </Button>
-      ) : null}
-    </li>
-  );
-}
-
-/** A classe aberta: retorno com e sem eventos, gráfico das cotas, candidatos e eventos. */
+/** A classe aberta: retorno com e sem eventos, gráfico das cotas e eventos. */
 export function ClassDetail({
   classId,
   version,
-  overview,
   canWrite,
   type,
   situation,
   backHref,
   embedded = false,
   go,
-  onLaunch,
   onChanged,
 }: ClassDetailProps) {
   const remote = useRemote(classKey(classId, version), loadDetail);
   const detail = useLastReady(remote);
   const [seriesView, setSeriesView] = useState<SeriesView>('chart');
   const [annulTarget, setAnnulTarget] = useState<QuotaEvent | null>(null);
+  const [editTarget, setEditTarget] = useState<QuotaEvent | null>(null);
 
   const eventDates = useMemo(
     () => (detail ? detail.aplicados.map((applied) => applied.data_na_serie) : []),
@@ -192,7 +137,6 @@ export function ClassDetail({
   }
 
   const events = filterEvents(detail.eventos, type, situation);
-  const adjustedSeal = metricSeal(overview.metricas, 'retorno_ajustado_por_eventos', 'managerial');
   const pending = detail.pedidos_pendentes.length;
   const pendingText =
     pending === 1
@@ -212,16 +156,8 @@ export function ClassDetail({
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Figure
-          label="Retorno do arquivo"
-          value={formatPercent(detail.retorno_bruto, 2, true)}
-          seal="official"
-        />
-        <Figure
-          label="Retorno ajustado"
-          value={formatPercent(detail.retorno_ajustado, 2, true)}
-          seal={adjustedSeal}
-        />
+        <Figure label="Retorno do arquivo" value={formatPercent(detail.retorno_bruto, 2, true)} />
+        <Figure label="Retorno ajustado" value={formatPercent(detail.retorno_ajustado, 2, true)} />
       </div>
 
       {missingReturn ? (
@@ -263,35 +199,7 @@ export function ClassDetail({
         )}
       </Section>
 
-      {detail.candidatos.length > 0 ? (
-        <Section
-          title="Candidatos a evento"
-          hint="Quedas da cota que a série sugere olhar. Nenhum vira evento sozinho."
-        >
-          <p
-            role="status"
-            className="rounded-md bg-overdue-subdued px-4 py-3 text-body-md text-overdue"
-          >
-            Candidato não é evento: a queda da cota pode ser perda. Confirme no comunicado do fundo
-            antes de lançar.
-          </p>
-          <ul className="flex flex-col gap-2">
-            {detail.candidatos.map((candidate) => (
-              <CandidateCard
-                key={`${candidate.data}|${candidate.tipo}`}
-                candidate={candidate}
-                canWrite={canWrite}
-                onLaunch={() => onLaunch(candidateInitial(classId, candidate))}
-              />
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
-      <Section
-        title="Eventos"
-        hint="Evento é registrado e aprovado. Lançar ou anular abre um pedido: outra pessoa aprova."
-      >
+      <Section title="Eventos">
         <div className="flex flex-wrap gap-4">
           <FilterChips<TypeFilter>
             label="Tipo de evento"
@@ -320,9 +228,10 @@ export function ClassDetail({
           emptyMessage={
             situation === 'anulados'
               ? 'Nenhum evento anulado nesta classe.'
-              : 'Nenhum evento vigente nesta classe.'
+              : 'Nenhum evento ativo nesta classe.'
           }
-          onAnnul={setAnnulTarget}
+          onEdit={setEditTarget}
+          onDelete={setAnnulTarget}
         />
       </Section>
 
@@ -350,6 +259,14 @@ export function ClassDetail({
         </Section>
       ) : null}
 
+      {editTarget ? (
+        <EditEventModal
+          key={editTarget.id}
+          event={editTarget}
+          onClose={() => setEditTarget(null)}
+          onDone={onChanged}
+        />
+      ) : null}
       {annulTarget ? (
         <AnnulModal
           key={annulTarget.id}

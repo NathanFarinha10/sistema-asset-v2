@@ -165,6 +165,17 @@ export const createBodySchema = z.object({
 });
 export type CreateBody = z.infer<typeof createBodySchema>;
 
+/** Corpo de `PUT /quota/:id`: só o que mudou, mais o motivo. */
+export const editBodySchema = z.object({
+  data: isoDate.optional(),
+  valor_total: z.number().positive('O valor total precisa ser maior que zero.').optional(),
+  valor_por_cota: z.number().positive('O valor por cota precisa ser maior que zero.').optional(),
+  fator: z.number().positive('O fator precisa ser maior que zero.').optional(),
+  nota: z.string().trim().nullable().optional(),
+  motivo: z.string().trim().min(10, 'Informe o motivo, com pelo menos 10 caracteres.'),
+});
+export type EditBody = z.infer<typeof editBodySchema>;
+
 export const annulFormSchema = z.object({
   motivo: z.string().trim().min(10, 'Informe o motivo, com pelo menos 10 caracteres.'),
 });

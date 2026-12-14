@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
+import { useChartFrame } from '@/shared/components/ui/useChartFrame';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { SeriesPoint } from '../schemas/events.schemas';
@@ -17,7 +18,7 @@ import {
 
 /** Duas séries comparadas: azul e dourado (DESIGN.md › Gráficos). */
 const COLORS = { cota: 'var(--color-primary)', cota_ajustada: 'var(--color-gold)' } as const;
-const FRAME: Frame = { width: 720, height: 300, left: 64, right: 16, top: 12, bottom: 36 };
+const BASE_FRAME: Frame = { width: 720, height: 300, left: 64, right: 16, top: 12, bottom: 36 };
 
 /** O primeiro e o último rótulo do eixo X se alinham às bordas, para não sair do desenho. */
 function anchorFor(index: number, total: number): 'start' | 'middle' | 'end' {
@@ -38,11 +39,12 @@ export interface QuotaChartProps {
  */
 export function QuotaChart({ series, eventDates }: QuotaChartProps) {
   const [hover, setHover] = useState<number | null>(null);
+  const { ref, frame: FRAME } = useChartFrame(BASE_FRAME);
   const drawn = useMemo(
     () => sampleSeries(series, MAX_DRAWN_POINTS, eventDates),
     [series, eventDates]
   );
-  const g = useMemo(() => chartGeometry(drawn, FRAME, eventDates), [drawn, eventDates]);
+  const g = useMemo(() => chartGeometry(drawn, FRAME, eventDates), [drawn, FRAME, eventDates]);
   const innerW = FRAME.width - FRAME.left - FRAME.right;
   const at = hover === null ? null : (drawn[hover] ?? null);
 
@@ -80,10 +82,12 @@ export function QuotaChart({ series, eventDates }: QuotaChartProps) {
         ) : null}
       </ul>
 
-      <div className="relative">
+      <div className="relative" ref={ref}>
         <svg
           viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
-          className="h-auto w-full"
+          width={FRAME.width}
+          height={FRAME.height}
+          className="block max-w-full"
           role="img"
           aria-label={description}
         >

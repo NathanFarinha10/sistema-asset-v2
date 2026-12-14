@@ -45,6 +45,26 @@ export const requestBodySchema = z.object({
 });
 export type RequestBody = z.output<typeof requestBodySchema>;
 
+export const editBodySchema = z.object({
+  data: isoDay.optional(),
+  valor_total: positive.optional(),
+  valor_por_cota: positive.optional(),
+  fator: positive.optional(),
+  /** `null` limpa a nota; ausente não muda. */
+  nota: z
+    .string()
+    .trim()
+    .max(500)
+    .nullish()
+    .transform((v) => (v === undefined ? undefined : v || null)),
+  motivo: z
+    .string()
+    .trim()
+    .min(10, 'Diga o que mudou e por quê, em pelo menos 10 caracteres')
+    .max(2000),
+});
+export type EditBody = z.output<typeof editBodySchema>;
+
 export const annulBodySchema = z.object({
   motivo: z.string().trim().min(10, 'Explique em pelo menos 10 caracteres').max(2000),
 });

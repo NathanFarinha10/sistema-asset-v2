@@ -79,13 +79,11 @@ export function QuotaEventsView({ canWrite }: QuotaEventsViewProps) {
           key={classId}
           classId={classId}
           version={version}
-          overview={overview}
           canWrite={canWrite}
           type={type}
           situation={situation}
           backHref={hrefWith(pathname, search, { classe: null, tipo: null, situacao: null })}
           go={go}
-          onLaunch={setLaunch}
           onChanged={reload}
         />
       ) : null}

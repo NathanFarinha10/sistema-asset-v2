@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { EventCandidate, PreviewLine, QuotaEvent } from '../../schemas/events.schemas';
+import type { PreviewLine, QuotaEvent } from '../../schemas/events.schemas';
 import {
   annulState,
   buildCreateBody,
-  candidateInitial,
+  buildEditBody,
   classKey,
   classLabel,
   emptyInitial,
+  editFormFor,
   eventTypeName,
   factorLabel,
   filterEvents,
@@ -207,44 +208,6 @@ describe('parseDecimal e numberToInput', () => {
   });
 });
 
-describe('candidateInitial', () => {
-  const base = {
-    data: '2024-05-10',
-    variacao_da_cota: -0.05,
-    texto: 'queda',
-  };
-  it('pagamento deixa o tipo para a pessoa escolher e traz os valores', () => {
-    const candidate: EventCandidate = {
-      ...base,
-      tipo: 'pagamento',
-      valor_total: 5000,
-      valor_por_cota: 1.25,
-      fator: null,
-    };
-    expect(candidateInitial('c1', candidate)).toEqual({
-      classId: 'c1',
-      type: '',
-      date: '2024-05-10',
-      totalValue: '5000',
-      perQuota: '1,25',
-      factor: '',
-    });
-  });
-  it('grupamento já vem com o tipo e o fator', () => {
-    const candidate: EventCandidate = {
-      ...base,
-      tipo: 'grupamento',
-      valor_total: null,
-      valor_por_cota: null,
-      fator: 20,
-    };
-    const initial = candidateInitial('c1', candidate);
-    expect(initial.type).toBe('grupamento');
-    expect(initial.factor).toBe('20');
-    expect(initial.totalValue).toBe('');
-  });
-});
-
 describe('buildCreateBody', () => {
   it('monta um evento com valor por cota', () => {
     const built = buildCreateBody(makeForm(), null);
@@ -353,5 +316,71 @@ describe('seriesTableRows', () => {
     const { rows, truncated } = seriesTableRows(series.slice(0, 10), true);
     expect(rows).toHaveLength(10);
     expect(truncated).toBe(false);
+  });
+});
+
+describe('buildEditBody', () => {
+  const event = makeEvent();
+  const form = (overrides: Partial<ReturnType<typeof editFormFor>> = {}) => ({
+    ...editFormFor(event),
+    reason: 'Valor corrigido conforme o comunicado',
+    ...overrides,
+  });
+
+  it('só manda o que mudou', () => {
+    const built = buildEditBody(event, form({ date: '2024-03-18' }));
+    expect(built).toEqual({
+      ok: true,
+      body: { data: '2024-03-18', motivo: 'Valor corrigido conforme o comunicado' },
+    });
+  });
+
+  it('mexeu no total: manda só o total, e a API recalcula o valor por cota', () => {
+    const built = buildEditBody(event, form({ totalValue: '1.500,00' }));
+    expect(built.ok && built.body.valor_total).toBe(1500);
+    expect(built.ok && built.body.valor_por_cota).toBeUndefined();
+  });
+
+  it('mexeu no valor por cota: manda só ele', () => {
+    const built = buildEditBody(event, form({ perQuota: '0,75' }));
+    expect(built.ok && built.body.valor_por_cota).toBe(0.75);
+    expect(built.ok && built.body.valor_total).toBeUndefined();
+  });
+
+  it('nota apagada vira nulo', () => {
+    const withNote = makeEvent({ nota: 'comunicado' });
+    const built = buildEditBody(withNote, {
+      ...editFormFor(withNote),
+      note: '',
+      reason: 'Nota removida por engano',
+    });
+    expect(built.ok && built.body.nota).toBeNull();
+  });
+
+  it('grupamento edita o fator', () => {
+    const split = makeEvent({
+      tipo: 'grupamento',
+      valor_total: null,
+      valor_por_cota: null,
+      fator: 20,
+    });
+    const built = buildEditBody(split, {
+      ...editFormFor(split),
+      factor: '10',
+      reason: 'Fator corrigido no ato',
+    });
+    expect(built.ok && built.body.fator).toBe(10);
+  });
+
+  it('recusa quando nada mudou', () => {
+    expect(buildEditBody(event, form())).toEqual({
+      ok: false,
+      message: 'Mude algum dado do evento antes de enviar.',
+    });
+  });
+
+  it('recusa motivo curto', () => {
+    const built = buildEditBody(event, form({ date: '2024-03-18', reason: 'curto' }));
+    expect(built.ok).toBe(false);
   });
 });

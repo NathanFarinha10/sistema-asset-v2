@@ -86,10 +86,6 @@ export function FundMovementsPanel({
 
   return (
     <PanelSection title="Movimentações realizadas">
-      <p className="text-body-md text-ink-secondary">
-        Compras e vendas que o analista confirmou ao subir a carteira, a partir da leitura do XML.
-        Cada uma aponta a boleta que cumpriu, quando há.
-      </p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="De">
           <DateInput value={from} onChange={(event) => setFrom(event.target.value)} />
@@ -119,10 +115,7 @@ export function FundMovementsPanel({
       ) : null}
       {data ? (
         data.movimentacoes.length === 0 ? (
-          <EmptyState title="Nenhuma movimentação registrada">
-            As movimentações entram quando o analista confirma, na Nova Carteira, a leitura de que a
-            quantidade de um ativo mudou.
-          </EmptyState>
+          <EmptyState title="Nenhuma movimentação registrada" />
         ) : (
           <>
             {data.limitado ? (

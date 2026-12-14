@@ -17,6 +17,7 @@ import {
   assetEventExecutor,
   eventRouter,
   quotaEventAnnulmentExecutor,
+  quotaEventEditExecutor,
   quotaEventExecutor,
 } from '@modules/investment/events/routes';
 import {
@@ -90,6 +91,7 @@ registerApprovalExecutor(dailyPublicationExecutor);
 registerApprovalExecutor(dailyVoidExecutor);
 registerApprovalExecutor(quotaEventExecutor);
 registerApprovalExecutor(quotaEventAnnulmentExecutor);
+registerApprovalExecutor(quotaEventEditExecutor);
 registerApprovalExecutor(assetEventExecutor);
 registerApprovalExecutor(assetEventAnnulmentExecutor);
 registerApprovalExecutor(manualPriceExecutor);
