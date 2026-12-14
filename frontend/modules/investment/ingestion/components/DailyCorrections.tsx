@@ -64,10 +64,6 @@ export function DailyCorrections({
 
   return (
     <PanelSection title="Corrigir ou anular">
-      <p className="text-body-md text-ink-secondary">
-        Nada é apagado: o arquivo enviado e esta revisão ficam guardados, mas deixam de valer para o
-        dia.
-      </p>
       {notice ? <p role="status">{notice}</p> : null}
       {mode === null ? (
         <div className="flex flex-wrap gap-2">

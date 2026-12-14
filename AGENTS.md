@@ -94,7 +94,9 @@ só do papel Desenvolvimento, aberto pelo menu do círculo do usuário, no canto
    diferença de quantidade entre duas carteiras é só uma **sugestão** ("Sugestão de Leitura de
    Movimentação Realizada"): a movimentação nasce da decisão registrada do analista (com autor,
    data e, quando há, a boleta que cumpre), e toda sugestão exige uma decisão. Vencimento,
-   amortização e bonificação não são compra nem venda: o analista os marca como ajuste.
+   amortização, bonificação, grupamento e desdobramento não são compra nem venda: o analista os
+   marca como **evento do tipo certo**, com os detalhes (fator, valor), porque cada tipo mexe de
+   um jeito na rentabilidade do ativo (ADR 0007, adendo de 15/12/2026).
 2. **Identificador de preenchimento não identifica.** `BR0000000000`, o código de tipo de
    título público (210100 é toda LFT) e o nome igual de dois fundos são ausência de
    identificador.

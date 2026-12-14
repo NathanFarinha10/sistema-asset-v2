@@ -8249,7 +8249,7 @@
         "security": [{ "cookieAuth": [] }],
         "responses": {
           "200": {
-            "description": "Classes, dias sem carteira publicada (`pendentes`) e as carteiras recentes de cada classe (`recentes`: data e situação, em revisão ou publicada)"
+            "description": "Classes, dias sem carteira publicada (`pendentes`) e todas as carteiras da classe (`recentes`: data e situação, em revisão ou publicada, da mais nova à mais antiga)"
           }
         }
       }
@@ -8363,7 +8363,7 @@
     "/investment/ingestion/daily/historical": {
       "post": {
         "summary": "Lote histórico: publica a carteira do XML como ele a traz",
-        "description": "Um arquivo por chamada (a tela envia o lote um a um). Sem leitura de movimentações e sem ajustes: vale o XML. Cada carteira do arquivo que é da classe é publicada na própria data; a que não fecha consigo mesma, a de data futura, a com dado pendente e a de um dia que já tem carteira publicada pela Nova Carteira ficam de fora, com o motivo. A versão que já estava no histórico oficial do dia fica como anterior (nada é apagado). Não dispara a reavaliação dos controles. Requer `enviar_arquivo` e `reconciliar`.\n\n**Campos obrigatórios:** `classe` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
+        "description": "Um arquivo por chamada (a tela envia o lote um a um). Sem leitura de movimentações e sem ajustes: vale o XML. Cada carteira do arquivo que é da classe é publicada na própria data; a que não fecha consigo mesma também é publicada, marcada como não fecha (`fecha` = false), e o ajuste vem depois pela tela do dia, que a publica de novo como versão nova; a sem cotas, a de data futura, a com dado pendente e a de um dia que já tem carteira publicada pela Nova Carteira ficam de fora, com o motivo. A versão que já estava no histórico oficial do dia fica como anterior (nada é apagado). Não dispara a reavaliação dos controles. Requer `enviar_arquivo` e `reconciliar`.\n\n**Campos obrigatórios:** `classe` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8388,7 +8388,7 @@
         },
         "responses": {
           "200": {
-            "description": "`arquivo` e `resultados` (data, situação publicada, ignorada ou recusada, mensagem, pl e cota)"
+            "description": "`arquivo` e `resultados` (data, situação publicada, ignorada ou recusada, mensagem, pl, cota e `fecha`)"
           }
         }
       }
@@ -8396,7 +8396,7 @@
     "/investment/ingestion/daily/reviews/{id}/preview": {
       "post": {
         "summary": "Valida a carteira consolidada",
-        "description": "Cada ajuste leva o seu motivo. Os tipos são `linha` (alterar posição), `retirar`, `novo` (ativo do cadastro, com quantidade, preço e valor; carteira manual) e `saldo`. Devolve também `movimentacoes`: as sugestões de leitura de movimentação realizada e as boletas do período.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral) e `movimentacoes` (decisões sobre as sugestões; cada uma com `chave`, `decisao` = `movimentacao` ou `ajuste`, e opcionalmente `boleta_id`, `registrar_boleta`, `preco` e `nota`).",
+        "description": "Cada ajuste leva o seu motivo. Os tipos são `linha` (alterar posição), `retirar`, `novo` (ativo do cadastro, com quantidade, preço e valor; carteira manual) e `saldo`. Devolve também `movimentacoes`: as sugestões de leitura de movimentação realizada e as boletas do período.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral) e `movimentacoes` (decisões sobre as sugestões; cada uma com `chave` e `decisao` = `movimentacao` (compra ou venda) ou `evento`; na movimentação, opcionalmente `boleta_id`, `registrar_boleta`, `preco` e `nota`; no evento, `evento` (obrigatório: `vencimento`, `amortizacao`, `bonificacao`, `grupamento`, `desdobramento` ou `outro`), `fator` (obrigatório no grupamento e no desdobramento; tem de bater com a quantidade lida), `valor` (vencimento e amortização) e `nota` (obrigatória em `outro`)).",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8417,7 +8417,7 @@
     "/investment/ingestion/daily/reviews/{id}/publish": {
       "post": {
         "summary": "Publica a carteira consolidada no histórico oficial",
-        "description": "Quem revisa publica, sem aprovação de outra pessoa (13/12/2026; a anulação da carteira publicada continua passando por aprovação). Confere de novo que a comparação e as boletas não mudaram e que o consolidado fecha; o retrato do que foi revisado (ajustes, consolidado, comparação, demonstrativo e decisões de movimentação) fica guardado com a revisão. Toda sugestão de leitura de movimentação exige uma decisão (`MOVIMENTACAO_SEM_DECISAO`); as decididas como `movimentacao` entram em Fundos › Movimentações, na mesma transação da publicação, e cumprem (ou registram) a boleta indicada. Requer `reconciliar`.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados, pode ser vazia) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral) e `movimentacoes` (decisões sobre as sugestões; cada uma com `chave`, `decisao` = `movimentacao` ou `ajuste`, e opcionalmente `boleta_id`, `registrar_boleta`, `preco` e `nota`).",
+        "description": "Quem revisa publica, sem aprovação de outra pessoa (13/12/2026; a anulação da carteira publicada continua passando por aprovação). Confere de novo que a comparação e as boletas não mudaram e que o consolidado fecha; o retrato do que foi revisado (ajustes, consolidado, comparação, demonstrativo e decisões de movimentação) fica guardado com a revisão. Toda sugestão de leitura de movimentação exige uma decisão (`MOVIMENTACAO_SEM_DECISAO`); as decididas como `movimentacao` entram em Fundos › Movimentações, na mesma transação da publicação, e cumprem (ou registram) a boleta indicada; as decididas como `evento` ficam guardadas como evento de posição, com o tipo e os detalhes (`EVENTO_INCOMPATIVEL`, `FATOR_OBRIGATORIO`, `FATOR_INCOERENTE`, `EVENTO_SEM_NOTA`), para corrigir a rentabilidade do ativo. A carteira do lote histórico publicada sem fechar (`ajustavel`) pode ser publicada de novo, com os ajustes, sem decisões de movimentação. Requer `reconciliar`.\n\n**Campos obrigatórios:** `ajustes` (lista de ajustes justificados, pode ser vazia) e `versao` da comparação.\n\n**Campos opcionais:** `motivo` (justificativa geral) e `movimentacoes` (decisões sobre as sugestões; cada uma com `chave` e `decisao` = `movimentacao` (compra ou venda) ou `evento`; na movimentação, opcionalmente `boleta_id`, `registrar_boleta`, `preco` e `nota`; no evento, `evento` (obrigatório: `vencimento`, `amortizacao`, `bonificacao`, `grupamento`, `desdobramento` ou `outro`), `fator` (obrigatório no grupamento e no desdobramento; tem de bater com a quantidade lida), `valor` (vencimento e amortização) e `nota` (obrigatória em `outro`)).",
         "tags": ["Operação › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [

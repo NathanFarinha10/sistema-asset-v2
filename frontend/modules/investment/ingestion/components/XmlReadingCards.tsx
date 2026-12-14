@@ -55,8 +55,8 @@ export function XmlReadingCard({
       {card.pronta && !card.fecha ? (
         <p className="text-overdue">
           O PL, a cota e os ativos do XML não fecham entre si
-          {card.problemas.length ? `: ${card.problemas.join(' ')}` : '.'} Dá para seguir e ajustar
-          na comparação.
+          {card.problemas.length ? `: ${card.problemas.join(' ')}` : '.'} Dá para seguir e ajustar a
+          carteira na revisão.
         </p>
       ) : null}
       {actions}

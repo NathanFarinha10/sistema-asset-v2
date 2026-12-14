@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { Field } from '@/shared/components/ui/Field';
+import { FilePicker } from '@/shared/components/ui/FilePicker';
 import { PanelSection } from '@/shared/components/ui/FactList';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
@@ -21,6 +21,7 @@ interface BatchRow {
   mensagem: string;
   pl: number | null;
   cota: number | null;
+  fecha: boolean;
 }
 
 const SITUATIONS: Record<BatchRow['situacao'], string> = {
@@ -75,6 +76,7 @@ export function HistoricalBatch({
               failure instanceof Error ? failure.message : 'Não foi possível ler o arquivo.',
             pl: null,
             cota: null,
+            fecha: false,
           },
         ];
       }
@@ -87,32 +89,25 @@ export function HistoricalBatch({
 
   const count = (situation: BatchRow['situacao']) =>
     rows.filter((row) => row.situacao === situation).length;
+  const unbalanced = rows.filter((row) => row.situacao === 'publicada' && !row.fecha).length;
   return (
     <PanelSection title="Subir Lote Histórico">
-      <p className="text-body-md text-ink-secondary">
-        Escolha vários XMLs do administrador de uma vez. Cada carteira é publicada no próprio dia,
-        exatamente como o XML a traz: sem ajustes e sem leitura de movimentações. A carteira que não
-        fecha consigo mesma, a de data futura e a de um dia já publicado aqui ficam de fora, com o
-        motivo.
-      </p>
       <form onSubmit={(event) => void run(event)} className="flex flex-col items-start gap-3">
-        <Field label="Arquivos XML" hint="ANBIMA 4.01 · até 25 MB cada · vários de uma vez">
-          <input
-            type="file"
-            name="arquivos"
-            multiple
-            accept=".xml,application/xml,text/xml"
-            required
-            disabled={running}
-            onChange={(event) => {
-              setFiles(
-                [...(event.target.files ?? [])].sort((a, b) => a.name.localeCompare(b.name))
-              );
-              setRows([]);
-              setDone(0);
-            }}
-          />
-        </Field>
+        <FilePicker
+          label="Arquivos XML"
+          hint="ANBIMA 4.01 · até 25 MB cada"
+          name="arquivos"
+          multiple
+          accept=".xml,application/xml,text/xml"
+          required
+          disabled={running}
+          buttonLabel="Escolher Arquivos"
+          onChange={(chosen) => {
+            setFiles([...chosen].sort((a, b) => a.name.localeCompare(b.name)));
+            setRows([]);
+            setDone(0);
+          }}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="primary" disabled={running || !files.length}>
             {running ? 'Publicando…' : `Publicar ${formatNumber(files.length)} arquivo(s)`}
@@ -135,6 +130,12 @@ export function HistoricalBatch({
             {formatNumber(count('publicada'))} publicada(s) · {formatNumber(count('ignorada'))}{' '}
             ignorada(s) · {formatNumber(count('recusada'))} recusada(s)
           </p>
+          {unbalanced ? (
+            <p role="status" className="tnum text-body-md text-overdue">
+              {formatNumber(unbalanced)} carteira(s) publicada(s) sem fechar: abra o dia no
+              Histórico de Carteiras para ajustar.
+            </p>
+          ) : null}
           <DataTable
             caption="Resultado do lote histórico"
             rows={rows}
@@ -148,8 +149,16 @@ export function HistoricalBatch({
                 key: 'situacao',
                 header: 'Situação',
                 render: (row) => (
-                  <span className={row.situacao === 'recusada' ? 'text-overdue' : undefined}>
-                    {SITUATIONS[row.situacao]}
+                  <span
+                    className={
+                      row.situacao === 'recusada' || (row.situacao === 'publicada' && !row.fecha)
+                        ? 'text-overdue'
+                        : undefined
+                    }
+                  >
+                    {row.situacao === 'publicada' && !row.fecha
+                      ? 'Publicada · não fecha'
+                      : SITUATIONS[row.situacao]}
                   </span>
                 ),
               },

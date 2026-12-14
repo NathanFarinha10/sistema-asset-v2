@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 
 import { cn } from '@/shared/utils/cn';
 
-const labels = ['Arquivo', 'Data', 'Comparação', 'Validação', 'Publicação'];
+const labels = ['Arquivo', 'Data', 'Ajustes', 'Validação', 'Publicação'];
 
 /**
  * As etapas da carteira. Quem revisa também publica (sem aprovação de outra pessoa), então a

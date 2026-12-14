@@ -181,6 +181,7 @@ model Instrument {
   creditTransfers   CreditCollateralTransfer[]
   boletas           Boleta[]
   movements         FundMovement[]
+  positionEvents    PositionEvent[]
 
   @@map("instruments")
 }
@@ -452,6 +453,7 @@ model Fund {
   providerContracts    ProviderContract[]
   boletas              Boleta[]
   movements            FundMovement[]
+  positionEvents       PositionEvent[]
 
   @@map("funds")
 }
@@ -744,6 +746,7 @@ model FundClass {
   fees                 FundFee[]
   boletas              Boleta[]
   movements            FundMovement[]
+  positionEvents       PositionEvent[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -1034,11 +1037,13 @@ model AdminPosition {
   knownTo                   DateTime?             @map("known_to")
   recordedBy                String?               @map("recorded_by")
 
-  lines               AdminPositionLine[]
-  provisions          AdminPositionProvision[]
-  tradeBases          TradeOperation[]
-  movementsAsEvidence FundMovement[]           @relation("MovementEvidence")
-  movementsAsPrevious FundMovement[]           @relation("MovementPrevious")
+  lines                    AdminPositionLine[]
+  provisions               AdminPositionProvision[]
+  tradeBases               TradeOperation[]
+  movementsAsEvidence      FundMovement[]           @relation("MovementEvidence")
+  movementsAsPrevious      FundMovement[]           @relation("MovementPrevious")
+  positionEventsAsEvidence PositionEvent[]          @relation("PositionEventEvidence")
+  positionEventsAsPrevious PositionEvent[]          @relation("PositionEventPrevious")
 
   @@unique([runId, fundIndex])
   @@index([fundCnpj, positionDate, knownTo])
@@ -1383,6 +1388,54 @@ model FundMovement {
   @@index([instrumentId])
   @@index([boletaId])
   @@map("fund_movements")
+}
+
+/// Um evento de posição que o analista identificou, ao subir a carteira, na variação de quantidade
+/// de uma posição: vencimento, amortização, bonificação, grupamento, desdobramento ou outro. Não é
+/// compra nem venda (essas são `FundMovement`): o evento guarda o que aconteceu com o ativo, com
+/// os detalhes de cada tipo (fator, valor), para corrigir depois a rentabilidade da posição.
+/// Não se apaga: anula-se, com motivo.
+model PositionEvent {
+  id                 String         @id @default(uuid())
+  fundId             String         @map("fund_id")
+  fund               Fund           @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId            String         @map("class_id")
+  fundClass          FundClass      @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// O ativo do cadastro; nulo quando a linha do XML ainda não tem identificação.
+  instrumentId       String?        @map("instrument_id")
+  instrument         Instrument?    @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+  /// O nome da posição como a carteira trouxe.
+  assetLabel         String         @map("asset_label")
+  /// `POSITION_EVENT_KINDS`: vencimento, amortizacao, bonificacao, grupamento, desdobramento, outro.
+  kind               String
+  /// O dia da carteira que mostrou o evento (vigência).
+  eventDate          DateTime       @map("event_date") @db.Date
+  /// A quantidade da posição na carteira anterior e na do dia, com o sinal da operação.
+  quantityBefore     Decimal        @map("quantity_before") @db.Decimal(30, 10)
+  quantityAfter      Decimal        @map("quantity_after") @db.Decimal(30, 10)
+  /// Grupamento e desdobramento: quantas cotas viram uma (grupamento, maior que 1) ou quantas
+  /// cotas nascem de uma (desdobramento, maior que 1).
+  factor             Decimal?       @db.Decimal(30, 10)
+  /// Vencimento e amortização: o valor recebido, quando o analista o informa.
+  amount             Decimal?       @db.Decimal(30, 10)
+  note               String?
+  /// A carteira publicada que mostrou o evento e a anterior com que foi comparada.
+  evidencePositionId String?        @map("evidence_position_id")
+  evidencePosition   AdminPosition? @relation("PositionEventEvidence", fields: [evidencePositionId], references: [id], onDelete: SetNull)
+  previousPositionId String?        @map("previous_position_id")
+  previousPosition   AdminPosition? @relation("PositionEventPrevious", fields: [previousPositionId], references: [id], onDelete: SetNull)
+  /// A sugestão como foi lida: quantidade anterior e atual, preço de referência.
+  suggestion         Json?
+  recordedAt         DateTime       @default(now()) @map("recorded_at")
+  recordedBy         String?        @map("recorded_by")
+  annulledAt         DateTime?      @map("annulled_at")
+  annulledBy         String?        @map("annulled_by")
+  annulReason        String?        @map("annul_reason")
+
+  @@index([classId, eventDate])
+  @@index([fundId, eventDate])
+  @@index([instrumentId])
+  @@map("position_events")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

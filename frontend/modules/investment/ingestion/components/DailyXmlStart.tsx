@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { PanelSection } from '@/shared/components/ui/FactList';
+import { FilePicker } from '@/shared/components/ui/FilePicker';
 import { formatDate } from '@/shared/utils/format';
 
 import {
@@ -27,22 +28,17 @@ export function DailyXmlStart({
   classe,
   today,
   manual = false,
-  replacement = false,
-  fixedDate,
   onStaged,
 }: {
   classe: string;
   today: string;
   /** Carteira manual: o XML pode ser de qualquer data e a data de aplicação é escolhida. */
   manual?: boolean;
-  /** Troca do arquivo de uma revisão em andamento (a data já está definida). */
-  replacement?: boolean;
-  fixedDate?: string;
   onStaged: (date: string) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [reading, setReading] = useState<DailyXmlReading | null>(null);
-  const [target, setTarget] = useState(fixedDate ?? '');
+  const [target, setTarget] = useState('');
   const [source, setSource] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -80,33 +76,22 @@ export function DailyXmlStart({
     }
   }
 
-  const title = replacement
-    ? 'Trocar arquivo de origem'
-    : manual
-      ? 'Carteira manual'
-      : 'Carteira do dia';
   return (
-    <PanelSection title={title}>
-      {replacement ? null : <DailySteps current={reading ? 1 : 0} />}
-      <p className="text-body-md text-ink-secondary">
-        {manual
-          ? 'Suba um XML qualquer, de qualquer data. As posições dele são carregadas para você ajustar à mão e escolher o dia a que a carteira se aplica.'
-          : 'Suba o XML do administrador. A data da carteira é lida do próprio arquivo; você só confirma que ela é daquele dia.'}
-      </p>
+    <PanelSection title={manual ? 'Carteira manual' : 'Upload de Carteira'}>
+      <DailySteps current={reading ? 1 : 0} />
       <form onSubmit={(event) => void read(event)} className="flex flex-col items-start gap-3">
-        <Field label="Arquivo XML do administrador" hint="ANBIMA 4.01 · até 25 MB">
-          <input
-            type="file"
-            name="arquivo"
-            accept=".xml,application/xml,text/xml"
-            required
-            disabled={busy}
-            onChange={() => {
-              setReading(null);
-              setError('');
-            }}
-          />
-        </Field>
+        <FilePicker
+          label="Arquivo XML do administrador"
+          hint="ANBIMA 4.01 · até 25 MB"
+          name="arquivo"
+          accept=".xml,application/xml,text/xml"
+          required
+          disabled={busy}
+          onChange={() => {
+            setReading(null);
+            setError('');
+          }}
+        />
         <Button type="submit" variant={reading ? 'secondary' : 'primary'} disabled={busy}>
           {busy && !reading ? 'Lendo XML…' : 'Ler XML'}
         </Button>
@@ -118,11 +103,7 @@ export function DailyXmlStart({
       ) : null}
       {reading && !manual
         ? cards.map((card) => {
-            const blocked =
-              !card.pronta ||
-              card.data_futura ||
-              card.situacao === 'publicada' ||
-              Boolean(fixedDate && card.data !== fixedDate);
+            const blocked = !card.pronta || card.data_futura || card.situacao === 'publicada';
             return (
               <XmlReadingCard
                 key={card.data}
@@ -130,12 +111,6 @@ export function DailyXmlStart({
                 heading="Esta carteira é do dia"
                 actions={
                   <div className="flex flex-col items-start gap-2">
-                    {fixedDate && card.data !== fixedDate ? (
-                      <p role="alert" className="text-overdue">
-                        O arquivo é do dia {formatDate(card.data)}, mas esta revisão é de{' '}
-                        {formatDate(fixedDate)}. Para outra data, use a carteira manual.
-                      </p>
-                    ) : null}
                     <Button
                       variant="primary"
                       disabled={blocked || busy}

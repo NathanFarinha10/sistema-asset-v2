@@ -93,7 +93,9 @@ O que **fica**, com outra forma:
   Realizada"): se a quantidade de um ativo subiu ou caiu desde a carteira publicada anterior,
   provavelmente houve compra ou venda. O analista decide, para cada sugestão, se foi movimentação
   (entra no histórico em Fundos › Movimentações e pode cumprir uma boleta, ou registrar a que
-  faltava) ou outro ajuste (vencimento, amortização, bonificação), que fica só na publicação.
+  faltava) ou **evento** (vencimento, amortização, bonificação, grupamento, desdobramento ou
+  outro), que fica guardado com o tipo e os detalhes em `position_events` (ADR 0007, adendo de
+  15/12/2026).
   Nenhuma sugestão passa sem decisão. A movimentação não se apaga: anula-se, com motivo, e a
   boleta que ela cumpriu volta a ficar registrada. Anular a carteira publicada anula as
   movimentações que ela confirmou.

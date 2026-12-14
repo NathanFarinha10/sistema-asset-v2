@@ -13,7 +13,6 @@ export default async function Page() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Nova Carteira"
-        question="Suba o XML, confirme a data lida e publique a carteira da classe."
         actions={
           <Link
             className="text-body-md text-primary underline-offset-2 hover:underline"

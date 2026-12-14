@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { POSITION_EVENT_KINDS } from '@shared/domain/positionEvents';
+
 export const dailyContextSchema = z.object({ classe: z.uuid(), data: z.iso.date() });
 /** Enviar o XML: `modo=manual` carrega as posições de um XML de qualquer data para a data escolhida. */
 export const dailyXmlQuerySchema = z.object({
@@ -41,20 +43,32 @@ export const portfolioAdjustment = z.discriminatedUnion('tipo', [
 ]);
 
 /**
- * A decisão do analista sobre uma movimentação sugerida pela leitura do XML: `movimentacao` (foi
- * mesmo compra ou venda: entra no histórico do fundo) ou `ajuste` (foi outra coisa: vencimento,
- * amortização, correção). Com `boleta_id`, a movimentação cumpre aquela boleta; com
+ * A decisão do analista sobre uma variação de quantidade que a leitura do XML sugeriu:
+ * `movimentacao` (foi mesmo compra ou venda: entra no histórico do fundo) ou `evento` (foi outra
+ * coisa, e o analista diz qual: vencimento, amortização, bonificação, grupamento, desdobramento ou
+ * outro, com os detalhes de cada um). Com `boleta_id`, a movimentação cumpre aquela boleta; com
  * `registrar_boleta`, o sistema registra a boleta que faltava.
  */
-export const movementDecision = z.object({
-  chave: z.string().trim().min(1).max(300),
-  decisao: z.enum(['movimentacao', 'ajuste']),
-  boleta_id: z.uuid().optional(),
-  registrar_boleta: z.boolean().optional(),
-  /** O preço da operação, quando o analista o corrige (senão vale o preço do dia). */
-  preco: value.nonnegative().nullable().optional(),
-  nota: z.string().trim().max(2000).optional(),
-});
+export const movementDecision = z
+  .object({
+    chave: z.string().trim().min(1).max(300),
+    decisao: z.enum(['movimentacao', 'evento']),
+    boleta_id: z.uuid().optional(),
+    registrar_boleta: z.boolean().optional(),
+    /** O preço da operação, quando o analista o corrige (senão vale o preço do dia). */
+    preco: value.nonnegative().nullable().optional(),
+    /** Qual evento foi (obrigatório quando `decisao` é `evento`). */
+    evento: z.enum(POSITION_EVENT_KINDS).optional(),
+    /** Grupamento e desdobramento: o fator (cotas que viram uma, ou nascem de uma). */
+    fator: z.number().positive().max(1e9).optional(),
+    /** Vencimento e amortização: o valor recebido. */
+    valor: value.nonnegative().nullable().optional(),
+    nota: z.string().trim().max(2000).optional(),
+  })
+  .refine((item) => item.decisao !== 'evento' || item.evento !== undefined, {
+    message: 'Escolha qual foi o evento.',
+    path: ['evento'],
+  });
 
 export const dailySubmissionSchema = z.object({
   ajustes: z.array(portfolioAdjustment).max(250),

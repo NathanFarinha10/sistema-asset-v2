@@ -6,7 +6,7 @@ import { prisma } from '@shared/database/prisma';
 import { AppError } from '@shared/errors';
 
 import type { IngestionFinding } from '../types/finding.types';
-import type { PublishedMovement } from '../types/movement.types';
+import type { PublishedMovement, PublishedPositionEvent } from '../types/movement.types';
 import type { PositionDraft } from '../utils/positionDraft';
 
 /** Vira JSON gravável (sem `undefined`, sem protótipo). */
@@ -206,11 +206,14 @@ export async function publishDailyPortfolio(
   now: Date,
   publication?: Record<string, unknown>,
   movements: PublishedMovement[] = [],
+  events: PublishedPositionEvent[] = [],
+  /** Publica de novo a carteira já publicada (ajuste do lote histórico): nasce uma versão nova. */
+  reopen = false,
 ) {
   return prisma.$transaction(
     async (tx) => {
       const review = await tx.dailyPortfolioReview.findUniqueOrThrow({ where: { id } });
-      if (review.publishedPositionId) return review.publishedPositionId;
+      if (review.publishedPositionId && !reopen) return review.publishedPositionId;
       if (review.voidedAt) {
         throw new AppError('Esta carteira foi anulada. Envie um novo XML.', 409, {
           code: 'REVISAO_ANULADA',
@@ -286,6 +289,27 @@ export async function publishDailyPortfolio(
             previousPositionId: movement.previousPositionId,
             suggestion: toJson(movement.suggestion),
             note: movement.note,
+            recordedBy: approvedBy,
+          },
+        });
+      }
+      for (const event of events) {
+        await tx.positionEvent.create({
+          data: {
+            fundId: review.fundId,
+            classId: review.classId,
+            instrumentId: event.instrumentId,
+            assetLabel: event.assetLabel,
+            kind: event.kind,
+            eventDate: review.positionDate,
+            quantityBefore: event.quantityBefore,
+            quantityAfter: event.quantityAfter,
+            factor: event.factor,
+            amount: event.amount,
+            note: event.note,
+            evidencePositionId: position.id,
+            previousPositionId: event.previousPositionId,
+            suggestion: toJson(event.suggestion),
             recordedBy: approvedBy,
           },
         });

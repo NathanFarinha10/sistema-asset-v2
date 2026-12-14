@@ -91,13 +91,21 @@ describe('serviço da Nova Carteira', () => {
     apiFetch.mockResolvedValue({
       arquivo: 'carteira.xml',
       resultados: [
-        { data: '2025-01-02', situacao: 'publicada', mensagem: 'ok', pl: 100, cota: 1 },
+        {
+          data: '2025-01-02',
+          situacao: 'publicada',
+          mensagem: 'ok',
+          pl: 100,
+          cota: 1,
+          fecha: true,
+        },
         {
           data: '2025-01-03',
           situacao: 'ignorada',
           mensagem: 'já publicada',
           pl: null,
           cota: null,
+          fecha: false,
         },
       ],
     });

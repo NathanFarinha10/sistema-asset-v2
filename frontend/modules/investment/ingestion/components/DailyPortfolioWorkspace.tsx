@@ -5,7 +5,6 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { Field, Select } from '@/shared/components/ui/Field';
-import { PanelSection } from '@/shared/components/ui/FactList';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -16,6 +15,7 @@ import { loadDailyQueue, loadDailyReview } from '../services/dailyPortfolio.serv
 import { DailyReviewPanel } from './DailyReviewPanel';
 import { DailyXmlStart } from './DailyXmlStart';
 import { HistoricalBatch } from './HistoricalBatch';
+import { PortfolioHistory } from './PortfolioHistory';
 
 type Mode = 'dia' | 'lote' | 'manual';
 
@@ -71,8 +71,6 @@ export function DailyPortfolioWorkspace({
 
   if (queue?.status === 'error') return <ErrorState>{queue.message}</ErrorState>;
   if (!data) return <LoadingSkeleton variant="table" rows={4} />;
-  const recent = chosen?.recentes ?? [];
-  const pending = chosen ? chosen.pendentes.slice(-5).reverse() : [];
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -114,46 +112,29 @@ export function DailyPortfolioWorkspace({
       ) : null}
       {chosen && !date ? (
         <>
-          <PanelSection title="Carteiras da classe">
-            <p className="tnum text-body-md text-ink-secondary">
-              {chosen.ultima_publicada
-                ? `Última carteira publicada: ${formatDate(chosen.ultima_publicada)}.`
-                : 'Nenhuma carteira publicada ainda.'}
-              {pending.length
-                ? ` Dias úteis sem carteira publicada: ${chosen.pendentes.length} (mais recentes: ${pending
-                    .map(formatDate)
-                    .join(', ')}).`
-                : ''}
-            </p>
-            {recent.length ? (
-              <ul aria-label="Carteiras recentes" className="flex flex-wrap gap-2">
-                {recent.map((item) => (
-                  <li key={item.data}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => select({ day: item.data })}
-                    >
-                      <span className="tnum">{formatDate(item.data)}</span> ·{' '}
-                      {item.situacao === 'publicada' ? 'publicada' : 'em revisão'}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </PanelSection>
-          {canUpload ? (
-            <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {canUpload ? (
               <FilterChips
                 label="Como começar a carteira"
                 value={mode}
                 onChange={(next) => select({ modo: next })}
                 options={[
-                  { id: 'dia', label: 'Carteira do dia' },
+                  { id: 'dia', label: 'Upload de Carteira' },
                   ...(canReview ? [{ id: 'lote' as const, label: 'Subir Lote Histórico' }] : []),
                   { id: 'manual', label: 'Carteira manual' },
                 ]}
               />
+            ) : (
+              <span />
+            )}
+            <PortfolioHistory
+              classe={chosen.id}
+              portfolios={chosen.recentes}
+              onOpen={(day) => select({ day })}
+            />
+          </div>
+          {canUpload ? (
+            <>
               {mode === 'lote' && canReview ? (
                 <HistoricalBatch classe={chosen.id} onFinished={refresh} />
               ) : (
@@ -188,9 +169,6 @@ export function DailyPortfolioWorkspace({
           <DailyReviewPanel
             key={`${review.data.id}|${revision}`}
             review={review.data}
-            classe={chosen.id}
-            today={data.hoje}
-            canUpload={canUpload}
             canReview={canReview}
             refresh={refresh}
           />

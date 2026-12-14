@@ -100,6 +100,10 @@ export function voidPublishedReview(id: string, by: string, reason: string, now:
         { evidencePositionId: review.publishedPositionId },
         { by, reason: `Carteira anulada: ${reason}`, now },
       );
+      await tx.positionEvent.updateMany({
+        where: { evidencePositionId: review.publishedPositionId, annulledAt: null },
+        data: { annulledAt: now, annulledBy: by, annulReason: `Carteira anulada: ${reason}` },
+      });
     }
     await tx.dailyPortfolioReview.update({
       where: { id },

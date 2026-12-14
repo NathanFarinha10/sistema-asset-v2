@@ -113,3 +113,29 @@ Entram duas leituras na análise, sem mexer na carteira:
 - **Aviso de boletas.** As boletas `registrada` da classe entre a carteira anterior e o dia
   aparecem com o cruzamento (mesmo ativo e sentido): confere, quantidade diferente ou sem
   movimentação no XML. A versão que trava a submissão passa a incluir essas boletas.
+
+## Adendo de 15/12/2026 — eventos tipados, lote histórico sem fechar e ajuste posterior
+
+- **Evento de posição.** A decisão do analista sobre a variação de quantidade que o XML sugeriu é
+  `movimentacao` (compra ou venda) ou `evento`, e o evento é de um tipo: `vencimento`,
+  `amortizacao`, `bonificacao`, `grupamento`, `desdobramento` ou `outro`. Um tipo não vale pelo
+  outro, porque cada um mexe de um jeito na rentabilidade do ativo (o vencimento encerra a
+  posição, a bonificação cria quantidade sem custo, o grupamento e o desdobramento só refazem a
+  escala). O servidor confere o sentido da quantidade (`EVENTO_INCOMPATIVEL`), o fator do
+  grupamento e do desdobramento contra a quantidade lida (`FATOR_OBRIGATORIO`, `FATOR_INCOERENTE`),
+  a posição anterior (`EVENTO_SEM_POSICAO`) e a nota de "outro" (`EVENTO_SEM_NOTA`). A regra
+  mora em `shared/domain/positionEvents.ts` e em `movementDecisions.ts`.
+- **`position_events`** (migration `add_position_events`): fundo, classe, ativo, rótulo, tipo,
+  dia da carteira, quantidade antes e depois, fator, valor, nota, a carteira que mostrou o evento
+  e a anterior, e a sugestão como foi lida. Grava-se na mesma transação da publicação; só se
+  acrescenta, e a anulação da carteira anula os eventos dela (com motivo). A carteira publicada
+  antes deste adendo guarda a decisão antiga `ajuste`, lida como evento sem tipo.
+- **Lote histórico sem fechar.** A carteira que não fecha consigo mesma é publicada (marca
+  `fecha: false` no retrato), em vez de recusada. Recusam-se só a sem cotas, a de data futura, a com
+  pendência e o dia já publicado pela Nova Carteira.
+- **Ajuste posterior.** A carteira do lote publicada sem fechar (`ajustavel` na revisão) pode ser
+  revisada de novo e publicada com ajustes: `publishReview` a aceita, não lê movimentações (como o
+  lote) e `publishDailyPortfolio(..., reopen)` fecha o conhecimento da versão anterior e cria a
+  nova (ADR 0004). Depois de fechar, a carteira deixa de ser ajustável.
+- **Lista de carteiras.** `recentes` na fila (`GET /daily/classes`) traz todas as carteiras da
+  classe, sem o corte de 30.

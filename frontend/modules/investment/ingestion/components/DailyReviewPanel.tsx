@@ -22,12 +22,12 @@ import {
   type DailySnapshot,
   type DailyStatement,
 } from '../services/dailyPortfolio.service';
+import { decisionProblem } from '../utils/positionEvents';
 
 import { ConsolidationStatement } from './ConsolidationStatement';
 import { DailyCorrections } from './DailyCorrections';
 import { DailyMovements, decisionsOf, type DecisionMap } from './DailyMovements';
 import { DailySteps } from './DailySteps';
-import { DailyXmlStart } from './DailyXmlStart';
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Não foi possível concluir a ação.';
@@ -89,17 +89,8 @@ function Snapshot({ portfolio, title }: { portfolio: DailySnapshot; title: strin
 
 function XmlSummary({ review }: { review: DailyReview }) {
   const { xml } = review;
-  const historical = review.origem.tipo === 'historico';
   return (
     <PanelSection title="XML do administrador">
-      <p className="text-body-md text-ink-secondary tnum">
-        {review.arquivo} ·{' '}
-        {historical
-          ? 'Publicada pelo lote histórico, sem ajustes.'
-          : review.base
-            ? `Comparada com a carteira publicada de ${formatDate(review.base)}`
-            : 'Primeira carteira da classe, sem posição anterior.'}
-      </p>
       <FiguresBand
         figures={[
           { label: 'PL informado no XML', value: formatCurrency(xml.pl) },
@@ -168,12 +159,8 @@ function AdjustmentForm({
   }
 
   return (
-    <details
-      className="rounded-lg border border-hairline p-4"
-      open={review.origem.tipo === 'manual'}
-    >
-      <summary className="cursor-pointer text-primary">Adicionar ajuste ao consolidado</summary>
-      <form onSubmit={save} className="mt-4 grid gap-3 sm:grid-cols-2">
+    <PanelSection title="Adicionar Ajuste Manual">
+      <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
         <Field label="Tipo de ajuste">
           <Select
             value={kind}
@@ -270,7 +257,7 @@ function AdjustmentForm({
           </Button>
         </div>
       </form>
-    </details>
+    </PanelSection>
   );
 }
 
@@ -294,22 +281,19 @@ const ORIGIN_NOTE = {
     `Carteira manual: as posições vêm de ${review.arquivo}${
       review.origem.data_xml ? `, que é do dia ${formatDate(review.origem.data_xml)}` : ''
     }, e foram aplicadas a ${formatDate(review.data)}. Ajuste o que for preciso e publique.`,
-  historico: () => 'Publicada pelo lote histórico: vale o XML do administrador.',
+  historico: (review: DailyReview) =>
+    review.ajustavel
+      ? 'Publicada pelo lote histórico, mas a carteira não fecha consigo mesma. Ajuste o que for preciso e publique de novo: a versão atual fica guardada como anterior.'
+      : 'Publicada pelo lote histórico: vale o XML do administrador.',
   xml: () => null,
 } as const;
 
 export function DailyReviewPanel({
   review,
-  classe,
-  today,
-  canUpload,
   canReview,
   refresh,
 }: {
   review: DailyReview;
-  classe: string;
-  today: string;
-  canUpload: boolean;
   canReview: boolean;
   refresh: () => void;
 }) {
@@ -323,7 +307,9 @@ export function DailyReviewPanel({
   } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const published = Boolean(review.publicado_em);
+  // A carteira do lote publicada sem fechar espera o ajuste: volta a ser editável.
+  const published = Boolean(review.publicado_em) && !review.ajustavel;
+  const reading = !review.ajustavel;
   const legacyPending = review.pedido?.status === 'pendente';
   const locked = legacyPending || published;
   const valid =
@@ -331,15 +317,20 @@ export function DailyReviewPanel({
     validated.consolidado.cotas > 0 &&
     validated.consolidado.verificacoes.every((check) => check.ok || check.severity === 'aviso');
   const movements = validated?.movimentacoes ?? review.movimentacoes;
-  const undecided = published
-    ? 0
-    : movements.sugestoes.filter((item) => !decisions[item.chave]).length;
+  const undecided =
+    published || !reading
+      ? 0
+      : movements.sugestoes.filter((item) => decisionProblem(decisions[item.chave]) !== null)
+          .length;
   const step = published ? 5 : validated ? 3 : 2;
   const input = {
     ajustes: adjustments,
-    movimentacoes: movements.sugestoes.flatMap((item) =>
-      decisions[item.chave] ? [decisions[item.chave]] : []
-    ),
+    // O ajuste da carteira do lote não lê movimentações (o lote também não leu).
+    movimentacoes: reading
+      ? movements.sugestoes.flatMap((item) =>
+          decisions[item.chave] ? [decisions[item.chave]] : []
+        )
+      : [],
     versao: review.versao,
     ...(reason.trim() ? { motivo: reason.trim() } : {}),
   };
@@ -351,7 +342,7 @@ export function DailyReviewPanel({
     try {
       if (valid) {
         if (undecided > 0) {
-          setError('Decida as movimentações sugeridas antes de publicar.');
+          setError('Complete as decisões das movimentações sugeridas antes de publicar.');
           return;
         }
         await publishDailyPortfolio(review.id, input);
@@ -407,27 +398,25 @@ export function DailyReviewPanel({
         }
       />
       <XmlSummary review={review} />
-      <DailyMovements
-        movements={movements}
-        decisions={decisions}
-        editable={!locked && canReview}
-        onDecide={(key: string, decision: DailyMovementDecision | null) => {
-          setDecisions((current) => {
-            const next = { ...current };
-            if (decision) next[key] = decision;
-            else delete next[key];
-            return next;
-          });
-          setError('');
-        }}
-      />
+      {reading ? (
+        <DailyMovements
+          movements={movements}
+          decisions={decisions}
+          editable={!locked && canReview}
+          onDecide={(key: string, decision: DailyMovementDecision | null) => {
+            setDecisions((current) => {
+              const next = { ...current };
+              if (decision) next[key] = decision;
+              else delete next[key];
+              return next;
+            });
+            setError('');
+          }}
+        />
+      ) : null}
       <Snapshot
         portfolio={validated?.consolidado ?? review.consolidado ?? review.xml}
-        title={
-          validated || review.consolidado
-            ? 'Carteira consolidada'
-            : 'Carteira consolidada proposta · base XML'
-        }
+        title={validated || review.consolidado ? 'Carteira consolidada' : 'Carteira Proposta'}
       />
       {published && review.ajustes.length ? (
         <PanelSection title="Ajustes da publicação">
@@ -441,7 +430,7 @@ export function DailyReviewPanel({
         </PanelSection>
       ) : null}
       {!locked && canReview ? (
-        <PanelSection title="Revisar e publicar">
+        <>
           <AdjustmentForm
             review={review}
             add={(adjustment) => {
@@ -450,94 +439,89 @@ export function DailyReviewPanel({
               setError('');
             }}
           />
-          {adjustments.map((adjustment, index) => (
-            <div key={index} className="flex flex-wrap items-center gap-2">
-              <span>
-                {describe(adjustment, review)}: {adjustment.motivo}
-              </span>
+          {adjustments.length ? (
+            <PanelSection title="Ajustes registrados">
+              <ul className="flex flex-col gap-2">
+                {adjustments.map((adjustment, index) => (
+                  <li key={index} className="flex flex-wrap items-center gap-2">
+                    <span>
+                      {describe(adjustment, review)}: {adjustment.motivo}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setAdjustments((current) => current.filter((_, i) => i !== index));
+                        setValidated(null);
+                      }}
+                    >
+                      Descartar ajuste
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </PanelSection>
+          ) : null}
+          <PanelSection title="Revisão e Publicação">
+            {valid ? (
+              <Field label="Justificativa da publicação" hint="Opcional.">
+                <TextArea
+                  maxLength={2000}
+                  rows={2}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </Field>
+            ) : null}
+            {validated && !valid ? (
+              <p role="alert" className="text-overdue">
+                A carteira consolidada ainda tem verificação obrigatória sem fechar. Ajuste e valide
+                de novo.
+              </p>
+            ) : null}
+            {valid && undecided > 0 ? (
+              <p role="alert" className="text-overdue">
+                Faltam {undecided} decisão(ões) sobre as movimentações sugeridas.
+              </p>
+            ) : null}
+            {valid ? (
+              <p className="text-body-md text-ink-secondary">
+                Ao publicar, a carteira de {formatDate(review.data)} passa a valer no histórico
+                oficial da classe. A versão anterior do dia, se houver, fica guardada.
+              </p>
+            ) : null}
+            {error ? (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
               <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setAdjustments((current) => current.filter((_, i) => i !== index));
-                  setValidated(null);
-                }}
+                variant="primary"
+                onClick={() => void advance()}
+                disabled={busy || Boolean(validated && !valid) || Boolean(valid && undecided > 0)}
               >
-                Descartar ajuste
+                {busy ? 'Processando…' : valid ? 'Publicar carteira' : 'Validar carteira e ajustes'}
+              </Button>
+              {validated ? (
+                <Button variant="ghost" disabled={busy} onClick={() => setValidated(null)}>
+                  Voltar aos ajustes
+                </Button>
+              ) : null}
+              <Button variant="ghost" onClick={refresh}>
+                Atualizar Carteira
               </Button>
             </div>
-          ))}
-          {valid ? (
-            <Field label="Justificativa da publicação" hint="Opcional.">
-              <TextArea
-                maxLength={2000}
-                rows={2}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-              />
-            </Field>
-          ) : null}
-          {validated && !valid ? (
-            <p role="alert" className="text-overdue">
-              A carteira consolidada ainda tem verificação obrigatória sem fechar. Ajuste e valide
-              de novo.
-            </p>
-          ) : null}
-          {valid && undecided > 0 ? (
-            <p role="alert" className="text-overdue">
-              Faltam {undecided} decisão(ões) sobre as movimentações sugeridas.
-            </p>
-          ) : null}
-          {valid ? (
-            <p className="text-body-md text-ink-secondary">
-              Ao publicar, a carteira de {formatDate(review.data)} passa a valer no histórico
-              oficial da classe. A versão anterior do dia, se houver, fica guardada.
-            </p>
-          ) : null}
-          {error ? (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="primary"
-              onClick={() => void advance()}
-              disabled={busy || Boolean(validated && !valid) || Boolean(valid && undecided > 0)}
-            >
-              {busy ? 'Processando…' : valid ? 'Publicar carteira' : 'Validar carteira e ajustes'}
-            </Button>
-            {validated ? (
-              <Button variant="ghost" disabled={busy} onClick={() => setValidated(null)}>
-                Voltar aos ajustes
-              </Button>
-            ) : null}
-            <Button variant="ghost" onClick={refresh}>
-              Atualizar comparação
-            </Button>
-          </div>
-        </PanelSection>
+          </PanelSection>
+        </>
       ) : null}
       {canReview ? (
         <DailyCorrections
           reviewId={review.id}
           pending={legacyPending}
-          published={published}
+          published={Boolean(review.publicado_em)}
           refresh={refresh}
         />
-      ) : null}
-      {!locked && canUpload ? (
-        <details className="rounded-lg border border-hairline p-4">
-          <summary className="mb-2 cursor-pointer text-primary">Trocar arquivo de origem</summary>
-          <DailyXmlStart
-            classe={classe}
-            today={today}
-            replacement
-            manual={review.origem.tipo === 'manual'}
-            fixedDate={review.data}
-            onStaged={refresh}
-          />
-        </details>
       ) : null}
     </div>
   );

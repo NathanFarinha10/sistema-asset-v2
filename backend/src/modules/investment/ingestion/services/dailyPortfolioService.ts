@@ -100,8 +100,7 @@ export async function dailyQueue(now = new Date()) {
             data: iso(row.positionDate),
             situacao: row.publishedAt ? ('publicada' as const) : ('em_revisao' as const),
           }))
-          .sort((a, b) => b.data.localeCompare(a.data))
-          .slice(0, 30),
+          .sort((a, b) => b.data.localeCompare(a.data)),
       };
     }),
   };
@@ -288,9 +287,11 @@ export type HistoricalStatus = 'publicada' | 'ignorada' | 'recusada';
 /**
  * Lote histórico: cada arquivo é lido, e a carteira da própria data do XML é publicada **como o
  * XML a traz**, sem ajustes e sem ler movimentações (são muitas carteiras antigas).
- * A carteira que não fecha, a de data futura e a de um dia que já tem carteira publicada pela
- * Nova Carteira ficam de fora, com o motivo; nada é apagado. O lote não dispara a reavaliação dos
- * controles (as datas são do passado; a carteira do dia, ao publicar, dispara).
+ * A carteira que não fecha consigo mesma também é publicada, marcada como "não fecha": o ajuste
+ * vem depois, pela tela do dia (que a publica de novo, como versão nova). A de data futura, a sem
+ * posições e a de um dia que já tem carteira publicada pela Nova Carteira ficam de fora, com o
+ * motivo; nada é apagado. O lote não dispara a reavaliação dos controles (as datas são do
+ * passado; a carteira do dia, ao publicar, dispara).
  */
 export async function publishHistoricalXml(
   input: { classId: string; file: Express.Multer.File; userId: string },
@@ -305,10 +306,14 @@ export async function publishHistoricalXml(
     mensagem: string;
     pl: number | null;
     cota: number | null;
+    /** A carteira fecha consigo mesma? Publicada sem fechar, pede ajuste depois. */
+    fecha: boolean;
   };
   const refuse = (message: string): { arquivo: string; resultados: Result[] } => ({
     arquivo,
-    resultados: [{ data: null, situacao: 'recusada', mensagem: message, pl: null, cota: null }],
+    resultados: [
+      { data: null, situacao: 'recusada', mensagem: message, pl: null, cota: null, fecha: false },
+    ],
   });
   if (!drafts) {
     await archiveRefusal(file.id, input.userId, parsed.findings, parsed.generator);
@@ -331,7 +336,12 @@ export async function publishHistoricalXml(
   const results: Result[] = [];
   for (const draft of drafts) {
     const { header } = draft.block;
-    const base = { data: draft.positionDate, pl: header.patliq, cota: header.valorcota };
+    const base = {
+      data: draft.positionDate,
+      pl: header.patliq,
+      cota: header.valorcota,
+      fecha: draft.reconciled,
+    };
     try {
       if (draft.positionDate > today) {
         results.push({ ...base, situacao: 'recusada', mensagem: 'A data do arquivo é futura.' });
@@ -347,14 +357,11 @@ export async function publishHistoricalXml(
         });
         continue;
       }
-      if (!draft.reconciled || header.quantidade <= 0) {
-        const failed = draft.checks
-          .filter((check) => !check.ok && check.severity === 'erro')
-          .map((check) => check.label);
+      if (header.quantidade <= 0) {
         results.push({
           ...base,
           situacao: 'recusada',
-          mensagem: `A carteira não fecha consigo mesma${failed.length ? `: ${failed.join('; ')}` : ''}.`,
+          mensagem: 'A carteira não tem cotas: não há o que publicar.',
         });
         continue;
       }
@@ -380,16 +387,21 @@ export async function publishHistoricalXml(
       });
       await ingestion.publishDailyPortfolio(staged.id, draft, input.userId, now, {
         historico: true,
+        fecha: draft.reconciled,
         ajustes: [],
         motivo: 'Lote histórico: vale o XML do administrador.',
         consolidado: checkView(draft),
       });
+      const failed = draft.checks
+        .filter((check) => !check.ok && check.severity === 'erro')
+        .map((check) => check.label);
+      const note = replaced ? ' A versão que já estava no histórico ficou como anterior.' : '';
       results.push({
         ...base,
         situacao: 'publicada',
-        mensagem: replaced
-          ? 'Publicada; a versão que já estava no histórico ficou como anterior.'
-          : 'Publicada.',
+        mensagem: draft.reconciled
+          ? `Publicada.${note}`
+          : `Publicada, mas não fecha${failed.length ? ` (${failed.join('; ')})` : ''}. Ajuste a carteira pela tela do dia.${note}`,
       });
     } catch (failure) {
       results.push({
@@ -570,6 +582,9 @@ function movementsView(
               boleta_id: decision.boletaId,
               registrar_boleta: decision.registerBoleta,
               nota: decision.note,
+              evento: decision.event,
+              fator: decision.factor,
+              valor: decision.amount,
             }
           : null,
       };
@@ -625,6 +640,8 @@ async function prepare(review: DailyReview, now: Date) {
 /** O que a carteira publicada (ou o pedido do fluxo antigo) guardou do que foi revisado. */
 interface PublicationSnapshot {
   historico?: boolean;
+  /** Só no lote histórico: a carteira fechava consigo mesma quando foi publicada? */
+  fecha?: boolean;
   consolidado?: unknown;
   ajustes?: unknown;
   demonstrativo?: ReturnType<typeof statementView>;
@@ -632,6 +649,16 @@ interface PublicationSnapshot {
   base?: string | null;
   /** O pedido do fluxo antigo guardava a base dentro de `comparacao`. */
   comparacao?: { base: string | null };
+}
+
+/**
+ * A carteira do lote histórico que foi publicada sem fechar espera um ajuste: a tela do dia deixa
+ * revisá-la de novo e publicar a versão ajustada (a anterior fica como versão antiga).
+ */
+function isAdjustable(review: DailyReview, snapshot: PublicationSnapshot | undefined) {
+  return (
+    !!review.publishedAt && !review.voidedAt && !!snapshot?.historico && snapshot.fecha === false
+  );
 }
 
 export async function dailyReviewView(classId: string, date: string, now = new Date()) {
@@ -657,6 +684,7 @@ export async function dailyReviewView(classId: string, date: string, now = new D
     consolidado: snapshot?.consolidado ?? null,
     ajustes: snapshot?.ajustes ?? [],
     publicado_em: review.publishedAt?.toISOString() ?? null,
+    ajustavel: isAdjustable(review, own),
     versao: data.version,
     base:
       frozenBase !== undefined
@@ -728,7 +756,13 @@ export async function publishReview(
   now = new Date(),
 ) {
   const { review, data, draft, statement } = await reviewConsolidation(id, submission, now);
-  if (review.publishedAt) reject('Esta carteira já foi publicada.', 'JA_PUBLICADA', 409);
+  const reopened = isAdjustable(
+    review,
+    (review.input as { publicacao?: PublicationSnapshot }).publicacao,
+  );
+  if (review.publishedAt && !reopened) {
+    reject('Esta carteira já foi publicada.', 'JA_PUBLICADA', 409);
+  }
   if (data.request?.status === 'pendente') {
     reject(
       'Há um pedido de aprovação desta carteira (fluxo antigo). Volte a carteira para a revisão para publicá-la.',
@@ -742,8 +776,9 @@ export async function publishReview(
       'Resolva as verificações obrigatórias da carteira consolidada antes de publicar.',
       'CONSOLIDADO_INVALIDO',
     );
-  const { movements, summary } = resolveMovementDecisions({
-    suggestions: suggestionsOf(statement),
+  const { movements, events, summary } = resolveMovementDecisions({
+    // O lote histórico não lê movimentações: o ajuste posterior também não.
+    suggestions: reopened ? [] : suggestionsOf(statement),
     decisions: submission.movimentacoes,
     boletas: data.boletas,
     previousPositionId: data.previous?.id ?? null,
@@ -755,15 +790,18 @@ export async function publishReview(
     by,
     now,
     {
+      ...(reopened ? { historico: true, fecha: draft.reconciled } : {}),
       ajustes: submission.ajustes,
       motivo: submission.motivo ?? null,
       consolidado: checkView(draft),
       base_id: data.previous?.id ?? null,
       base: data.previous ? iso(data.previous.positionDate) : null,
       demonstrativo: statementView(statement),
-      movimentacoes: movementsView(statement, data.boletas, summary),
+      ...(reopened ? {} : { movimentacoes: movementsView(statement, data.boletas, summary) }),
     },
     movements,
+    events,
+    reopened,
   );
   await domainEvents.emit('ingestao.execucao_concluida', {
     runId: review.runId,

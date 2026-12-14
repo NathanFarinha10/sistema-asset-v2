@@ -88,7 +88,7 @@ function Balance({ statement }: { statement: DailyStatement }) {
     );
   return (
     <DataTable
-      caption="Balanço da carteira consolidada"
+      caption="Cálculo da carteira consolidada"
       rows={statement.balanco}
       getRowKey={(row) => row.id}
       density="dense"
@@ -146,37 +146,32 @@ function Bridge({ statement }: { statement: DailyStatement }) {
       id: 'anterior',
       rotulo: `PL da carteira anterior (${formatDate(statement.data_anterior)})`,
       valor: bridge.pl_anterior,
-      nota: 'Ponto de partida',
     },
     {
       id: 'resultado',
       rotulo: '(+) Resultado do dia',
       valor: bridge.resultado,
-      nota: `Cotas anteriores × variação da cota (${formatNumber(bridge.variacao_da_cota, 8)})`,
     },
     {
       id: 'captacao',
       rotulo: '(+) Captação líquida implícita',
       valor: bridge.captacao_liquida,
-      nota: `Variação de ${formatNumber(bridge.variacao_das_cotas, 6)} cotas, à cota do dia`,
     },
     {
       id: 'diferenca',
       rotulo: '(+) Diferença de arredondamento',
       valor: bridge.diferenca,
-      nota: 'PL informado menos cotas × cota',
     },
     {
       id: 'atual',
       rotulo: `(=) PL da carteira consolidada (${formatDate(statement.data)})`,
       valor: bridge.pl_atual,
-      nota: 'Fecha com o PL informado',
     },
   ];
   return (
     <div className="flex flex-col gap-4">
       <DataTable
-        caption="Ponte do patrimônio líquido"
+        caption="Composição do patrimônio líquido"
         rows={steps}
         getRowKey={(row) => row.id}
         density="dense"
@@ -188,11 +183,6 @@ function Bridge({ statement }: { statement: DailyStatement }) {
             header: 'Valor',
             numeric: true,
             render: (row) => formatCurrency(row.valor),
-          },
-          {
-            key: 'nota',
-            header: 'Como se lê',
-            render: (row) => <span className="text-ink-secondary">{row.nota}</span>,
           },
         ]}
       />
@@ -450,8 +440,8 @@ export function ConsolidationStatement({
         onChange={setTab}
         options={[
           { id: 'leitura', label: 'Leitura do dia' },
-          { id: 'balanco', label: 'Balanço' },
-          { id: 'ponte', label: 'Ponte do PL' },
+          { id: 'balanco', label: 'Cálculo' },
+          { id: 'ponte', label: 'Composição do PL' },
           { id: 'posicoes', label: 'Posições', count: statement.posicoes.length },
           { id: 'composicao', label: 'Composição' },
           { id: 'provisoes', label: 'Provisões', count: statement.provisoes.quantidade },
@@ -463,7 +453,6 @@ export function ConsolidationStatement({
       {tab === 'posicoes' ? <Positions statement={statement} /> : null}
       {tab === 'composicao' ? <Composition statement={statement} /> : null}
       {tab === 'provisoes' ? <Provisions statement={statement} /> : null}
-      <p className="text-caption text-ink-mute">Método do demonstrativo {statement.versao}.</p>
     </PanelSection>
   );
 }

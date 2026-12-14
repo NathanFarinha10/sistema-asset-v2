@@ -36,22 +36,116 @@ describe('resolveMovementDecisions', () => {
     ).toThrow(/Decida a movimentação sugerida de "PETR4"/);
   });
 
-  it('o ajuste não vira movimentação, mas fica no resumo', () => {
-    const { movements, summary } = resolveMovementDecisions({
+  it('o evento não vira movimentação: vai para os eventos de posição e para o resumo', () => {
+    const { movements, events, summary } = resolveMovementDecisions({
       ...base,
       suggestions: [suggestion()],
-      decisions: [{ chave: 'inst-1', decisao: 'ajuste', nota: 'Bonificação' }],
+      decisions: [
+        { chave: 'inst-1', decisao: 'evento', evento: 'bonificacao', nota: 'Bonificação' },
+      ],
     });
     expect(movements).toEqual([]);
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: 'bonificacao',
+        quantityBefore: 100,
+        quantityAfter: 150,
+        factor: null,
+        amount: null,
+        note: 'Bonificação',
+      }),
+    ]);
     expect(summary).toEqual([
       {
         key: 'inst-1',
-        decision: 'ajuste',
+        decision: 'evento',
         boletaId: null,
         registerBoleta: false,
         note: 'Bonificação',
+        event: 'bonificacao',
+        factor: null,
+        amount: null,
       },
     ]);
+  });
+
+  describe('eventos de posição', () => {
+    const sell = (overrides: Partial<MovementSuggestion> = {}) =>
+      suggestion({ side: 'venda', previousQuantity: 100, quantity: 0, moved: 100, ...overrides });
+    const run = (
+      suggestions: MovementSuggestion[],
+      decision: Parameters<typeof resolveMovementDecisions>[0]['decisions'][number],
+    ) => resolveMovementDecisions({ ...base, suggestions, decisions: [decision] });
+
+    it('exige escolher qual foi o evento', () => {
+      expect(() => run([sell()], { chave: 'inst-1', decisao: 'evento' } as never)).toThrow(
+        /Escolha qual foi o evento/,
+      );
+    });
+
+    it('o vencimento guarda o valor recebido e não vira movimentação', () => {
+      const { movements, events } = run([sell()], {
+        chave: 'inst-1',
+        decisao: 'evento',
+        evento: 'vencimento',
+        valor: 1050,
+      });
+      expect(movements).toEqual([]);
+      expect(events[0]).toMatchObject({ kind: 'vencimento', amount: 1050, quantityAfter: 0 });
+    });
+
+    it('cada tipo respeita o sentido da quantidade: vencimento não aumenta, bonificação não reduz', () => {
+      expect(() =>
+        run([suggestion()], { chave: 'inst-1', decisao: 'evento', evento: 'vencimento' }),
+      ).toThrow(/reduz a quantidade, mas o XML mostra aumento/);
+      expect(() =>
+        run([sell()], { chave: 'inst-1', decisao: 'evento', evento: 'bonificacao' }),
+      ).toThrow(/aumenta a quantidade, mas o XML mostra redução/);
+    });
+
+    it('o grupamento exige o fator e o fator tem de bater com a quantidade lida', () => {
+      const grouped = sell({ quantity: 10, moved: 90 });
+      expect(() =>
+        run([grouped], { chave: 'inst-1', decisao: 'evento', evento: 'grupamento' }),
+      ).toThrow(/Informe o fator/);
+      expect(() =>
+        run([grouped], { chave: 'inst-1', decisao: 'evento', evento: 'grupamento', fator: 5 }),
+      ).toThrow(/não bate com a quantidade lida/);
+      const { events } = run([grouped], {
+        chave: 'inst-1',
+        decisao: 'evento',
+        evento: 'grupamento',
+        fator: 10,
+      });
+      expect(events[0]).toMatchObject({ kind: 'grupamento', factor: 10, quantityAfter: 10 });
+    });
+
+    it('o desdobramento multiplica a quantidade pelo fator', () => {
+      const split = suggestion({ quantity: 300, moved: 200 });
+      const { events } = run([split], {
+        chave: 'inst-1',
+        decisao: 'evento',
+        evento: 'desdobramento',
+        fator: 3,
+      });
+      expect(events[0]).toMatchObject({ kind: 'desdobramento', factor: 3 });
+      expect(() =>
+        run([split], { chave: 'inst-1', decisao: 'evento', evento: 'desdobramento', fator: 2 }),
+      ).toThrow(/não bate/);
+    });
+
+    it('"outro evento" exige a explicação na nota e posição que já existia', () => {
+      expect(() => run([sell()], { chave: 'inst-1', decisao: 'evento', evento: 'outro' })).toThrow(
+        /Explique o evento/,
+      );
+      expect(() =>
+        run([suggestion({ previousQuantity: 0, situation: 'nova', quantity: 10, moved: 10 })], {
+          chave: 'inst-1',
+          decisao: 'evento',
+          evento: 'bonificacao',
+        }),
+      ).toThrow(/não estava na carteira anterior/);
+    });
   });
 
   it('a movimentação confirmada cumpre a boleta escolhida e usa o preço dela', () => {
@@ -151,7 +245,7 @@ describe('resolveMovementDecisions', () => {
         ...base,
         suggestions: [suggestion()],
         decisions: [
-          { chave: 'inst-1', decisao: 'ajuste' },
+          { chave: 'inst-1', decisao: 'evento', evento: 'bonificacao' },
           { chave: 'inst-1', decisao: 'movimentacao' },
         ],
       }),

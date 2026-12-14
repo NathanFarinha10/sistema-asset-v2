@@ -353,18 +353,29 @@ Reorganização de 23/11/2026, sem mudar rotas: **Gestoras** (a página Gestoras
 ### Nova Carteira (em Backoffice)
 
 **Nova Carteira** (antiga Gestão Diária, `/operacao/carteiras/gestao-diaria`) reúne fundo e classe,
-as carteiras recentes (publicadas ou em revisão) e três jeitos de começar. **A data não se
-escolhe: vem do XML** (13/12/2026).
+três jeitos de começar e o botão **Histórico de Carteiras** (15/12/2026), que abre a lista de todas
+as carteiras da classe (publicadas ou em revisão) em vez de uma fileira de botões na tela. **A data
+não se escolhe: vem do XML** (13/12/2026). A tela não traz texto explicativo antes do formulário.
 
-- **Carteira do dia:** o analista sobe o XML, o sistema lê a data (com PL, cota e se fecha) e ele
-  só confirma que a carteira é daquele dia. Segue a comparação com a carteira publicada anterior, a revisão
-  com ajustes justificados, a validação do consolidado e a **publicação feita pelo próprio
-  analista, sem aprovação de outra pessoa**. Só a anulação de carteira já publicada continua
-  passando por **Atividades → Aprovações**.
+- **Upload de Carteira:** o analista escolhe o arquivo (botão **Escolher Arquivo**, com o nome do
+  que foi escolhido ao lado), o sistema lê a data (com PL, cota e se fecha) e ele só confirma que a
+  carteira é daquele dia. Segue a revisão com ajustes justificados, a validação do consolidado e a
+  **publicação feita pelo próprio analista, sem aprovação de outra pessoa**. Só a anulação de
+  carteira já publicada continua passando por **Atividades → Aprovações**. Não há troca de arquivo
+  no meio da revisão: para outro arquivo, anula-se a carteira e envia-se um novo XML.
+- **Revisão da carteira** (cartões, 15/12/2026): _Carteira Proposta_, a seção **Adicionar Ajuste
+  Manual** (sempre à vista, não recolhida), os ajustes registrados e **Revisão e Publicação**
+  (_Validar carteira e ajustes_, _Atualizar Carteira_, _Publicar carteira_). O demonstrativo tem as
+  seções _Leitura do dia_, _Cálculo_, _Composição do PL_ (a antiga ponte, sem a coluna "Como se
+  lê"), _Posições_, _Composição_ e _Provisões_.
 - **Subir Lote Histórico:** vários XMLs de uma vez, publicados como o administrador os traz, sem
   leitura de movimentações nem ajustes. Os arquivos vão um a um, com o resultado de cada um na tela
-  (publicada, ignorada ou recusada, com o motivo). Ficam de fora a carteira que não fecha, a de
-  data futura e o dia já publicado pela Nova Carteira. Não reavalia os controles.
+  (publicada, ignorada ou recusada, com o motivo). **A carteira que não fecha também é publicada**
+  (15/12/2026), marcada como _Publicada · não fecha_; o ajuste vem depois, abrindo o dia pelo
+  Histórico de Carteiras: a tela reabre a revisão (sem movimentações), e a publicação do ajuste
+  cria uma versão nova do dia, com a anterior guardada. Ficam de fora a carteira sem cotas, a de
+  data futura, a com pendência de leitura e o dia já publicado pela Nova Carteira. Não reavalia os
+  controles.
 - **Carteira manual:** o analista sobe um XML de qualquer data, escolhe a data a que a carteira se
   aplica e carrega as posições para ajustar à mão (inclusive incluir ativos do cadastro). A
   carteira fica marcada como manual, com o arquivo e a data de origem.
@@ -403,11 +414,17 @@ ao_informada, o agrupamento dos fundos sem gestora no cadastro). A página reapr
   se cumpriu. A boleta cancelada não entra.
 - **Sugestão de Leitura de Movimentação Realizada** (14/12/2026, motor `movementSuggestions`
   1.0.0): para cada ativo cuja quantidade subiu ou caiu desde a carteira anterior (o caixa não
-  entra), a sugestão de compra ou venda, com quantidade movida, preço de referência e valor
-  estimado. **Toda sugestão exige uma decisão** antes de publicar: _movimentação_ (entra em Fundos ›
-  Carteira › Movimentações, cumpre a boleta apontada ou registra a que faltava, com o preço) ou
-  _outro ajuste_ (vencimento, amortização, bonificação: só fica no retrato da publicação). Sem
-  carteira anterior publicada não há sugestão.
+  entra), um cartão com o ícone do sentido, a quantidade (de → para), o preço de referência e o
+  valor estimado. **Toda sugestão exige uma decisão** em **Determinar Evento**, antes de publicar:
+  _Compra/Venda_ (entra em Fundos › Carteira › Movimentações; a boleta é _Não registrar boleta_,
+  uma das registradas ou _Registrar Boleta_, com o preço) ou _Evento_ (15/12/2026): o analista diz
+  **qual evento foi** (vencimento, amortização, bonificação, grupamento, desdobramento ou outro),
+  e a tela só oferece os que cabem na variação lida (vencimento não aumenta a quantidade; posição
+  nova só admite "outro"). Grupamento e desdobramento pedem o fator (sugerido pelas quantidades,
+  e conferido pelo servidor); vencimento e amortização aceitam o valor recebido; "outro" exige a
+  nota. Cada evento fica guardado com tipo, quantidades antes e depois, fator e valor
+  (`position_events`), para corrigir depois a rentabilidade da posição. Sem carteira anterior
+  publicada não há sugestão.
 - **Lista:** números-chave (saldo, provisão, LTV da carteira e só das CCIs com garantia, saldo acima de 90 dias, valor vencido, elegíveis, concentração, execução 9.514), a faixa "A olhar" (CCI sem confirmar, sem garantia, rating preliminar), a série mensal de inadimplência, busca, filtro por veículo e a tabela com rating (com a marca de **preliminar**), nota, provisão e etapa.
 - **Lista › recebimentos e rastro (10/12/2026):** abaixo da série de inadimplência, o **recebido por mês** (com a média dos últimos 12 meses apurados), o **rastro de inadimplência por safra de vencimento** (pago × em aberto) e a **cobertura do histórico** por veículo, com filtro de veículo. O mês sem dado aparece como lacuna (`*`), nunca como zero. A tela lê as séries do motor (`creditCashSeries`), que nascem do **arquivo de pagamentos** enviado.
 - **Enviar arquivo (`enviar_arquivo`, 10/12/2026):** botão único na lista, que abre um painel lateral de três passos (escolher, conferir, pronto) para dois arquivos: o **mensal da servicer** (o que atualiza as CCIs) e o de **pagamentos** (por parcela, ou mensal por veículo). Ler não grava: a prévia reconhece o formato pelos nomes das colunas, sugere ou lembra o mapeamento, mostra o que mudaria e os achados; só depois de conferir é que grava. O bruto fica guardado pelo hash, o mesmo arquivo duas vezes não muda nada e o veículo que o cadastro não conhece não é criado por arquivo de pagamento.- **Panorama:** saldo, atraso, LTV, rating e etapa, o que olhar e as condições da CCI (com o documento do devedor, só para quem tem `gerir_credito`).

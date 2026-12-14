@@ -154,6 +154,8 @@ describe('publicação diária', () => {
         movimentacoes: expect.objectContaining({ sugestoes: [], boletas: [] }),
       }),
       [],
+      [],
+      false,
     );
     expect(mocks.emit).toHaveBeenCalledWith(
       'ingestao.execucao_concluida',
@@ -260,6 +262,8 @@ describe('publicação diária', () => {
           boletaId: null,
         }),
       ],
+      [],
+      false,
     );
 
     mocks.publish.mockClear();
@@ -267,7 +271,14 @@ describe('publicação diária', () => {
       'revisao',
       {
         ajustes: [],
-        movimentacoes: [{ chave: suggestion.chave, decisao: 'ajuste', nota: 'Bonificação' }],
+        movimentacoes: [
+          {
+            chave: suggestion.chave,
+            decisao: 'evento',
+            evento: 'bonificacao',
+            nota: 'Bonificação',
+          },
+        ],
         versao: review!.versao,
       },
       'analista',
@@ -280,6 +291,8 @@ describe('publicação diária', () => {
       expect.any(Date),
       expect.anything(),
       [],
+      [expect.objectContaining({ kind: 'bonificacao', quantityBefore: 80, quantityAfter: 100 })],
+      false,
     );
     mocks.previous.mockResolvedValue(null);
   });
@@ -382,8 +395,9 @@ describe('publicação diária', () => {
     expect(mocks.publish).toHaveBeenCalledTimes(1);
   });
 
-  it('lote histórico: a carteira que não fecha consigo mesma não é publicada', async () => {
+  it('lote histórico: a carteira que não fecha consigo mesma é publicada, marcada para ajuste', async () => {
     mocks.publish.mockClear();
+    mocks.findDaily.mockResolvedValue(null);
     const broken = Buffer.from(
       fileXml(
         fundXml({
@@ -408,9 +422,96 @@ describe('publicação diária', () => {
     );
     expect(result.resultados[0]).toMatchObject({
       data: '2025-01-04',
-      situacao: 'recusada',
-      mensagem: expect.stringContaining('não fecha'),
+      situacao: 'publicada',
+      fecha: false,
+      mensagem: expect.stringContaining('Publicada, mas não fecha'),
     });
-    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.publish).toHaveBeenCalledWith(
+      'revisao-h',
+      expect.anything(),
+      'analista',
+      expect.any(Date),
+      expect.objectContaining({ historico: true, fecha: false, ajustes: [] }),
+    );
+  });
+
+  it('a carteira do lote publicada sem fechar volta para ajuste e é publicada de novo', async () => {
+    const now = new Date('2026-11-19T15:00:00Z');
+    mocks.findDaily.mockReset();
+    mocks.find.mockReset();
+    mocks.publish.mockReset();
+    mocks.stage.mockReset();
+    mocks.findDaily.mockResolvedValueOnce(null);
+    mocks.stage.mockImplementation(async ({ draft }) => ({
+      id: 'revisao-a',
+      input: draft,
+      runId: 'leitura-a',
+      classId: 'classe',
+      fundId: 'fundo',
+      positionDate: new Date('2026-11-18'),
+    }));
+    await stageDailyXml(
+      { classId: 'classe', date: '2026-11-18', file: xmlFile('a.xml', '20261118'), userId: 'a' },
+      now,
+    );
+    const staged = (await mocks.stage.mock.results[0]!.value) as { input: object };
+    const published = {
+      id: 'revisao-a',
+      input: { ...staged.input, publicacao: { historico: true, fecha: false, ajustes: [] } },
+      runId: 'leitura-a',
+      classId: 'classe',
+      fundId: 'fundo',
+      positionDate: new Date('2026-11-18'),
+      publishedAt: new Date('2026-11-18T12:00:00Z'),
+      publishedPositionId: 'posicao-a',
+      voidedAt: null,
+    };
+    mocks.find.mockResolvedValue(published);
+    mocks.findDaily.mockResolvedValue(published);
+    mocks.previous.mockResolvedValue(null);
+    mocks.boletas.mockResolvedValue([]);
+    mocks.metadata.mockResolvedValue({
+      file: { id: 'arquivo', originalName: 'a.xml' },
+      request: null,
+    });
+    mocks.publish.mockResolvedValue('posicao-b');
+
+    const view = await dailyReviewView('classe', '2026-11-18', now);
+    expect(view).toMatchObject({ origem: { tipo: 'historico' }, ajustavel: true });
+
+    await publishReview(
+      'revisao-a',
+      { ajustes: [], movimentacoes: [], versao: view!.versao },
+      'analista',
+      now,
+    );
+    expect(mocks.publish).toHaveBeenCalledWith(
+      'revisao-a',
+      expect.anything(),
+      'analista',
+      now,
+      expect.objectContaining({ historico: true, fecha: true }),
+      [],
+      [],
+      true,
+    );
+
+    // Uma carteira publicada que fechava não reabre.
+    const closed = {
+      ...published,
+      input: { ...staged.input, publicacao: { historico: true, fecha: true } },
+    };
+    mocks.find.mockResolvedValue(closed);
+    mocks.findDaily.mockResolvedValue(closed);
+    const closedView = await dailyReviewView('classe', '2026-11-18', now);
+    expect(closedView?.ajustavel).toBe(false);
+    await expect(
+      publishReview(
+        'revisao-a',
+        { ajustes: [], movimentacoes: [], versao: closedView!.versao },
+        'analista',
+        now,
+      ),
+    ).rejects.toMatchObject({ code: 'JA_PUBLICADA' });
   });
 });

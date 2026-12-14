@@ -141,11 +141,28 @@ const statement = z.object({
 });
 
 /** A leitura de movimentações: o que a quantidade dos ativos sugere e as boletas do período. */
+const eventKind = z.enum([
+  'vencimento',
+  'amortizacao',
+  'bonificacao',
+  'grupamento',
+  'desdobramento',
+  'outro',
+]);
+/**
+ * As carteiras publicadas antes dos eventos tipados guardaram a decisão `ajuste`, sem tipo nem
+ * detalhes: ela é lida como um evento ainda sem tipo.
+ */
 const movementDecision = z.object({
-  tipo: z.enum(['movimentacao', 'ajuste']),
+  tipo: z
+    .enum(['movimentacao', 'evento', 'ajuste'])
+    .transform((value) => (value === 'ajuste' ? ('evento' as const) : value)),
   boleta_id: z.string().nullable(),
   registrar_boleta: z.boolean(),
   nota: z.string().nullable(),
+  evento: eventKind.nullable().default(null),
+  fator: nullableNumber.default(null),
+  valor: nullableNumber.default(null),
 });
 const movementSuggestion = z.object({
   chave: z.string(),
@@ -189,6 +206,8 @@ const review = z.object({
   versao: z.string(),
   base: z.string().nullable(),
   publicado_em: z.string().nullable(),
+  /** Carteira do lote histórico publicada sem fechar: espera o ajuste e a nova publicação. */
+  ajustavel: z.boolean(),
   pedido: z.object({ id: z.string(), status: z.string(), nota: z.string().nullable() }).nullable(),
   xml: portfolio,
   movimentacoes: movements,
@@ -239,6 +258,7 @@ const historicalResult = z.object({
       mensagem: z.string(),
       pl: nullableNumber,
       cota: nullableNumber,
+      fecha: z.boolean(),
     })
   ),
 });
@@ -264,12 +284,17 @@ export type DailyMovements = z.infer<typeof movements>;
 export type DailyMovementSuggestion = z.infer<typeof movementSuggestion>;
 export type DailyMovementBoleta = z.infer<typeof movementBoleta>;
 /** A decisão do analista sobre uma movimentação sugerida (vai junto da validação e da publicação). */
+export type DailyEventKind = z.infer<typeof eventKind>;
 export type DailyMovementDecision = {
   chave: string;
-  decisao: 'movimentacao' | 'ajuste';
+  decisao: 'movimentacao' | 'evento';
   boleta_id?: string;
   registrar_boleta?: boolean;
   preco?: number;
+  /** Só no evento: qual foi e os detalhes de cada tipo. */
+  evento?: DailyEventKind;
+  fator?: number;
+  valor?: number;
   nota?: string;
 };
 export type DailySubmission = {
