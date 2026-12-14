@@ -94,6 +94,18 @@ export const CAPABILITIES = {
    */
   editar_cadastro: ['Administrador', 'Operações', 'Controller'],
   /**
+   * Informar (e anular) o preço médio de uma posição na Carteira do fundo: o ponto de partida do
+   * custo médio histórico (adendo de 15/12/2026 ao ADR 0008). Quem confirma a movimentação ao
+   * subir a carteira, mais o analista e o gestor.
+   */
+  informar_preco_medio: [
+    'Administrador',
+    'Operações',
+    'Controller',
+    'Analista de investimentos',
+    'Gestor de portfólio',
+  ],
+  /**
    * Revisar e conciliar a carteira do administrador na Gestão Diária (publicar ou anular a
    * carteira do dia). Matriz proposta em 11/11/2026, a confirmar pelo usuário.
    */
@@ -277,6 +289,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_agenda: 'gerir a agenda do fundo',
   gerir_solicitacoes: 'triar e encerrar solicitações',
   editar_cadastro: 'editar o cadastro mestre',
+  informar_preco_medio: 'informar ou anular o preço médio de uma posição',
   reconciliar: 'revisar e publicar a carteira do administrador',
   lancar_evento: 'lançar ou anular evento de cota ou de ativo',
   gerir_enquadramento: 'avaliar o enquadramento e gerir as regras',

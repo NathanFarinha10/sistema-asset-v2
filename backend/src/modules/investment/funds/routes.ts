@@ -4,6 +4,7 @@ import { authenticate, requireCapability, validateRequest } from '../../../api/m
 
 import {
   getClassDifferences,
+  getCostAnchors,
   getClassFees,
   getComparison,
   getDayPortfolio,
@@ -12,14 +13,19 @@ import {
   getFundOverview,
   getProvisions,
   listFundOverview,
+  postAnnulCostAnchor,
+  postCostAnchor,
   putProvisionAlias,
 } from './controllers/fundOverviewController';
 import { getHouse, getHouseEvolution } from './controllers/houseController';
 import {
+  annulCostAnchorBodySchema,
   classDifferencesQuerySchema,
   classFeesParamsSchema,
   classFeesQuerySchema,
   comparisonParamsSchema,
+  costAnchorParamsSchema,
+  createCostAnchorBodySchema,
   fundAnalysisQuerySchema,
   fundDetailQuerySchema,
   fundIdParamsSchema,
@@ -33,8 +39,9 @@ import {
 
 /**
  * Operação › Fundos: como está cada fundo no dia, com a última carteira de cada classe (do
- * administrador ou da reconstrução) e a última oficial. Leitura, com uma
- * escrita: a identificação que o analista dá ao código de provisão do fundo.
+ * administrador ou da reconstrução) e a última oficial. Leitura, com duas escritas: a
+ * identificação que o analista dá ao código de provisão do fundo e o preço médio que ele informa
+ * para uma posição (lançar e anular).
  */
 export const fundOverviewRouter = Router();
 
@@ -74,6 +81,26 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ params: provisionsParamsSchema }),
   getProvisions,
+);
+fundOverviewRouter.get(
+  '/:id/positions/:carteiraId/cost-anchors',
+  authenticate,
+  validateRequest({ params: fundPositionParamsSchema, query: fundOverviewQuerySchema }),
+  getCostAnchors,
+);
+fundOverviewRouter.post(
+  '/:id/cost-anchors',
+  authenticate,
+  requireCapability('informar_preco_medio'),
+  validateRequest({ params: fundIdParamsSchema, body: createCostAnchorBodySchema }),
+  postCostAnchor,
+);
+fundOverviewRouter.post(
+  '/:id/cost-anchors/:anchorId/annul',
+  authenticate,
+  requireCapability('informar_preco_medio'),
+  validateRequest({ params: costAnchorParamsSchema, body: annulCostAnchorBodySchema }),
+  postAnnulCostAnchor,
 );
 fundOverviewRouter.put(
   '/:id/provision-aliases/:codigo',

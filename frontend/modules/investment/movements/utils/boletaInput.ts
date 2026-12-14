@@ -1,16 +1,4 @@
-/**
- * Número digitado, no costume brasileiro: vírgula decimal e ponto de milhar (`1.234,56`). Sem
- * vírgula, pontos que separam grupos de três dígitos (`1.000`, `12.345.678`) são milhar; um ponto
- * só com outro número de casas (`8.05`) é decimal. Vazio ou inválido vira `NaN`.
- */
-export function parseDecimalInput(text: string): number {
-  const clean = text.trim().replace(/\s/g, '');
-  if (!clean) return Number.NaN;
-  const thousandsOnly = /^-?\d{1,3}(\.\d{3})+$/.test(clean);
-  const normalized =
-    clean.includes(',') || thousandsOnly ? clean.replace(/\./g, '').replace(',', '.') : clean;
-  return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : Number.NaN;
-}
+export { parseDecimalInput } from '@/shared/utils/decimalInput';
 
 /** D+n em dias úteis, sem feriados (sugestão; o backoffice confirma pela nota). */
 export function addWeekdays(iso: string, days: number): string {

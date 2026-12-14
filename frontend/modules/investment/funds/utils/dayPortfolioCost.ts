@@ -16,7 +16,7 @@ export const COST_STATUS_REASONS: Record<CostStatus, string> = {
   sem_instrumento: 'O ativo ainda não está identificado no cadastro: não há histórico a seguir.',
   sem_historico: 'Nenhuma carteira anterior traz o ativo com quantidade e preço.',
   quantidade_nao_explicada:
-    'A quantidade mudou desde a primeira carteira sem compra, venda ou evento decidido: o custo não é deduzido.',
+    'A quantidade mudou desde a primeira carteira sem compra, venda ou evento decidido: o custo não é deduzido. Informe o preço médio em Carteira › Preço Médio.',
   preco_ausente: 'Uma compra confirmada ou a primeira carteira não traz o preço.',
   evento_sem_custo: 'Um evento "Outro" mudou a quantidade sem dizer o que fez com o custo.',
   posicao_vendida: 'Posição vendida: o custo médio não se aplica.',
@@ -24,6 +24,7 @@ export const COST_STATUS_REASONS: Record<CostStatus, string> = {
 };
 
 const BASIS_LABELS = {
+  preco_medio_informado: 'o preço médio informado pelo analista',
   pu_de_compra: 'o PU de compra do arquivo',
   primeira_carteira: 'o PU da primeira carteira publicada com o ativo',
   movimentacao: 'o preço da compra confirmada',
@@ -39,17 +40,7 @@ export function costExplanation(line: Line): string {
   return `${average} por unidade${since}${basis}.`;
 }
 
-/** O cartão "Resultado Acumulado Total": o valor e a cobertura. */
-export function totalResultFigure(summary: Summary): { value: string; context: string } {
-  if (summary.ativos_aplicaveis === 0) {
-    return { value: '—', context: 'Nenhuma posição com custo a comparar' };
-  }
-  if (summary.ativos_com_custo === 0) {
-    return { value: '—', context: `Nenhum dos ${summary.ativos_aplicaveis} ativos tem custo` };
-  }
-  const coverage = `${summary.ativos_com_custo} de ${summary.ativos_aplicaveis} ativos com custo`;
-  return {
-    value: formatCurrency(summary.total),
-    context: summary.completo ? coverage : `Parcial: ${coverage}`,
-  };
+/** O cartão "Resultado Acumulado Total": a soma do que tem custo, ou o traço quando nada tem. */
+export function totalResultValue(summary: Summary): string {
+  return summary.ativos_com_custo === 0 ? '—' : formatCurrency(summary.total);
 }

@@ -20437,7 +20437,7 @@
     "/investment/funds/{id}/positions/{carteiraId}": {
       "get": {
         "summary": "Carteira do dia",
-        "description": "Uma carteira do fundo (aba Carteira): os totais (PL, cota, quantidade, total de ativos, a receber, a pagar), a identidade do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha), a variação do PL contra a carteira anterior da mesma classe (`variacao_pl_pct`, em %; nula sem carteira anterior; muda também com aporte e resgate), as linhas (indexador, cupom do arquivo em `taxa`, vencimento, quantidade, PU, valor, `% do PL`, PDD em % (`pdd_pct`, o do arquivo) e em reais (`pdd_valor` = valor × `pdd_pct`; nulo sem PDD) e `classe_ativo`: a classe de ativo de topo do instrumento, com `id` e `nome`, `sem_classe` quando o cadastro não a resolve, nula para a linha sem instrumento) e as provisões, cada uma com a identificação (campo `apelido`) que o analista deu ao código dentro do fundo (nulo sem apelido; o código tem outro significado em cada administrador e não há tabela de categoria). Cada linha traz também o custo médio histórico e o resultado acumulado (motor `positionCost`, `resultado_acumulado.versao`): `custo_medio` (por unidade), `custo_total` (custo médio × quantidade da linha), `rentabilidade_acumulada_pct` (valor ÷ custo − 1, em %; nula com custo zero), `resultado_acumulado` (valor − custo, em reais), `custo_situacao` (`calculado`, `sem_instrumento`, `sem_historico`, `quantidade_nao_explicada`, `preco_ausente`, `evento_sem_custo`, `posicao_vendida` ou `nao_se_aplica`), `custo_base` (`pu_de_compra`, `primeira_carteira` ou `movimentacao`) e `custo_desde` (data em que o custo começa a contar). Sem custo, os números são nulos e a situação diz por quê: nada é deduzido da diferença entre carteiras. O objeto `resultado_acumulado` soma o resultado das linhas com custo (`total`), diz quantas entraram (`ativos_com_custo` de `ativos_aplicaveis`) e se a soma cobre a carteira inteira (`completo`). A comparação das provisões com as da anterior é de `/provisions`. A carteira tem de ser do fundo (404 se não for).",
+        "description": "Uma carteira do fundo (aba Carteira): os totais (PL, cota, quantidade, total de ativos, a receber, a pagar), a identidade do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha), a variação do PL contra a carteira anterior da mesma classe (`variacao_pl_pct`, em %; nula sem carteira anterior; muda também com aporte e resgate), as linhas (indexador, cupom do arquivo em `taxa`, vencimento, quantidade, PU, valor, `% do PL`, PDD em % (`pdd_pct`, o do arquivo) e em reais (`pdd_valor` = valor × `pdd_pct`; nulo sem PDD) e `classe_ativo`: a classe de ativo de topo do instrumento, com `id` e `nome`, `sem_classe` quando o cadastro não a resolve, nula para a linha sem instrumento) e as provisões, cada uma com a identificação (campo `apelido`) que o analista deu ao código dentro do fundo (nulo sem apelido; o código tem outro significado em cada administrador e não há tabela de categoria). Cada linha traz também o custo médio histórico e o resultado acumulado (motor `positionCost`, `resultado_acumulado.versao`): `custo_medio` (por unidade), `custo_total` (custo médio × quantidade da linha), `rentabilidade_acumulada_pct` (valor ÷ custo − 1, em %; nula com custo zero), `resultado_acumulado` (valor − custo, em reais), `custo_situacao` (`calculado`, `sem_instrumento`, `sem_historico`, `quantidade_nao_explicada`, `preco_ausente`, `evento_sem_custo`, `posicao_vendida` ou `nao_se_aplica`), `custo_base` (`preco_medio_informado`, `pu_de_compra`, `primeira_carteira` ou `movimentacao`; o preço médio que o analista informou em `/cost-anchors` vale mais que o histórico) e `custo_desde` (data em que o custo começa a contar). Sem custo, os números são nulos e a situação diz por quê: nada é deduzido da diferença entre carteiras. O objeto `resultado_acumulado` soma o resultado das linhas com custo (`total`), diz quantas entraram (`ativos_com_custo` de `ativos_aplicaveis`) e se a soma cobre a carteira inteira (`completo`). A comparação das provisões com as da anterior é de `/provisions`. A carteira tem de ser do fundo (404 se não for).",
         "tags": ["Operação › Fundos"],
         "security": [
           {
@@ -20787,6 +20787,567 @@
           "404": {
             "description": "Fundo não encontrado (FUNDO_NAO_ENCONTRADO)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}/positions/{carteiraId}/cost-anchors": {
+      "get": {
+        "summary": "Preço médio por ativo da carteira e os lançamentos do analista",
+        "description": "Carteira › Preço Médio. Para cada ativo do cadastro na carteira (o caixa e o que não tem quantidade ficam de fora; a linha sem instrumento não pode receber preço médio), traz a `quantidade`, o `valor`, o `custo_medio` a que o motor `positionCost` chegou (`versao`), a `custo_situacao`, de onde saiu (`custo_base`: `preco_medio_informado`, `pu_de_compra`, `primeira_carteira` ou `movimentacao`) e desde quando (`custo_desde`). Os `lancamentos` são os preços médios que o analista informou na classe da carteira, os anulados também (`situacao`), do mais novo para o mais antigo; valem como sabíamos em `conhecido`. Só lê: o custo é do motor.",
+        "tags": ["Operação › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "carteiraId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da carteira"
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia nesta data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Os ativos com custo e os lançamentos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "carteira": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "data": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "classe_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "versao": {
+                      "type": "string"
+                    },
+                    "ativos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "instrumento_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "descricao": {
+                            "type": "string"
+                          },
+                          "codigo": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "quantidade": {
+                            "type": "number"
+                          },
+                          "valor": {
+                            "type": "number"
+                          },
+                          "custo_medio": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "custo_situacao": {
+                            "type": "string"
+                          },
+                          "custo_base": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "custo_desde": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "lancamentos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "classe_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "instrumento_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "descricao": {
+                            "type": "string"
+                          },
+                          "data_base": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "quantidade": {
+                            "type": "number"
+                          },
+                          "preco_medio": {
+                            "type": "number"
+                          },
+                          "motivo": {
+                            "type": "string"
+                          },
+                          "registrado_em": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "registrado_por": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "situacao": {
+                            "type": "string",
+                            "enum": ["vigente", "anulado"]
+                          },
+                          "anulado_em": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "anulado_por": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "motivo_anulacao": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Carteira não encontrada neste fundo (CARTEIRA_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}/cost-anchors": {
+      "post": {
+        "summary": "Informar o preço médio de uma posição",
+        "description": "O analista informa o preço médio de um ativo da classe: a posição ao fim da `data_base`, com `quantidade` e `preco_medio`. Passa a ser o ponto de partida do custo médio histórico e vale mais que o PU de compra do arquivo e que o PU da primeira carteira; as compras, vendas e eventos decididos depois da data-base seguem a mecânica do motor. Só se acrescenta: um lançamento novo do mesmo ativo passa a valer (o de data-base mais recente, e o último lançado no dia), e o anterior fica no histórico. Se a quantidade da carteira não bate com a informada mais as decisões, a posição segue sem custo (nada é deduzido). Exige `informar_preco_medio`.\n\n**Campos obrigatórios:** `classe_id`, `instrumento_id`, `descricao` (o nome da posição como a carteira mostra), `data_base` (AAAA-MM-DD, não futura), `quantidade` (> 0), `preco_medio` (> 0), `motivo` (de 3 a 500 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "classe_id",
+                  "instrumento_id",
+                  "descricao",
+                  "data_base",
+                  "quantidade",
+                  "preco_medio",
+                  "motivo"
+                ],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "data_base": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "preco_medio": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "O lançamento gravado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "classe_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "instrumento_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "descricao": {
+                      "type": "string"
+                    },
+                    "data_base": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "quantidade": {
+                      "type": "number"
+                    },
+                    "preco_medio": {
+                      "type": "number"
+                    },
+                    "motivo": {
+                      "type": "string"
+                    },
+                    "registrado_em": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "registrado_por": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "situacao": {
+                      "type": "string",
+                      "enum": ["vigente", "anulado"]
+                    },
+                    "anulado_em": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "anulado_por": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "motivo_anulacao": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido ou data-base futura (REQUEST_VALIDATION_ERROR, DATA_BASE_FUTURA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade `informar_preco_medio`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo, classe do fundo ou ativo não encontrado (FUNDO_NAO_ENCONTRADO, CLASSE_NAO_ENCONTRADA, ATIVO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}/cost-anchors/{anchorId}/annul": {
+      "post": {
+        "summary": "Anular um preço médio informado",
+        "description": "Anula o lançamento com motivo; ele fica no histórico (quem e quando), e o custo volta a seguir o lançamento anterior ou o histórico da carteira. Exige `informar_preco_medio`.\n\n**Campos obrigatórios:** `motivo` (de 3 a 500 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "anchorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do preço médio informado"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "O lançamento anulado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "classe_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "instrumento_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "descricao": {
+                      "type": "string"
+                    },
+                    "data_base": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "quantidade": {
+                      "type": "number"
+                    },
+                    "preco_medio": {
+                      "type": "number"
+                    },
+                    "motivo": {
+                      "type": "string"
+                    },
+                    "registrado_em": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "registrado_por": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "situacao": {
+                      "type": "string",
+                      "enum": ["vigente", "anulado"]
+                    },
+                    "anulado_em": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "anulado_por": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "motivo_anulacao": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade `informar_preco_medio`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lançamento não encontrado neste fundo (PRECO_MEDIO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "O lançamento já foi anulado (PRECO_MEDIO_JA_ANULADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
           }
         }
       }

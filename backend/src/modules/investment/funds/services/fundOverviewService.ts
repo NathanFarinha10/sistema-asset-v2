@@ -17,7 +17,7 @@ import {
 } from '../utils/fundAnalysis';
 import { evolutionPoints, payoutSummary } from '../utils/fundEvolution';
 import { daysBehind, fundTotal, type ClassPosition } from '../utils/fundSummary';
-import { costOfLines, totalCostSummary } from '../utils/linesCost';
+import { costOfLines, totalCostSummary, type LineCost } from '../utils/linesCost';
 import { comparePortfolios } from '../utils/portfolioComparison';
 import { compareProvisions } from '../utils/provisionComparison';
 import { DIFFERENCES_VERSION, groupDifferences } from '../utils/quantityDifferences';
@@ -127,6 +127,66 @@ async function overview(rows: repository.FundRow[], date: string, asOf: AsOf) {
       total: fundTotal(classes.filter((c) => !c.closed).map((c) => c.latest)),
     };
   });
+}
+
+/** A carteira do dia com o custo de cada linha (compartilhada pela posição e pelo preço médio). */
+async function loadDayPortfolio(params: { fundId: string; positionId: string; knownAt: Date }) {
+  const header = await repository.positionHeader(params.positionId);
+  if (!header || header.fundId !== params.fundId) {
+    throw new AppError('Carteira não encontrada neste fundo.', 404, {
+      code: 'CARTEIRA_NAO_ENCONTRADA',
+    });
+  }
+  const previous = header.classId
+    ? await repository.previousPosition(header.classId, header.date, params.knownAt)
+    : null;
+  const current = await repository.positionContent(header.id);
+  const lines = await withQuotaInstruments(current.lines);
+  const instrumentIds = [
+    ...new Set(lines.flatMap((l) => (l.instrumentId ? [l.instrumentId] : []))),
+  ];
+  const quotaCnpjs = [
+    ...new Set(lines.flatMap((l) => (l.block === 'cotas' && l.issuerCnpj ? [l.issuerCnpj] : []))),
+  ];
+  const [categories, classInputs, aliases, history] = await Promise.all([
+    repository.instrumentCategories(instrumentIds),
+    assetClassInputs(),
+    repository.provisionAliases(params.fundId),
+    header.classId
+      ? repository.costHistory({
+          classId: header.classId,
+          upTo: header.date,
+          knownAt: params.knownAt,
+          instrumentIds,
+          quotaCnpjs,
+        })
+      : Promise.resolve({ anchors: [], baselines: [], movements: [], events: [] }),
+  ]);
+  // O custo médio histórico e o resultado acumulado de cada linha (motor `positionCost`).
+  const costs = costOfLines(
+    lines.map((l) => ({
+      order: l.order,
+      block: l.block,
+      instrumentId: l.instrumentId,
+      issuerCnpj: l.issuerCnpj,
+      quantity: l.quantity,
+      marketValue: l.marketValue,
+      operation: l.operation,
+    })),
+    history,
+  );
+  return {
+    header,
+    previous,
+    plVariation: plVariationPct(header.netAssets, previous ? previous.netAssets : null),
+    lines,
+    assetClasses: assetClassesOfLines(lines, categories, classInputs),
+    identity: plIdentity(header),
+    provisions: current.provisions,
+    aliases,
+    costs,
+    costSummary: totalCostSummary(costs.values()),
+  };
 }
 
 export const fundOverviewService = {
@@ -258,62 +318,126 @@ export const fundOverviewService = {
    * identificação que o analista deu a cada código). A carteira tem de ser do fundo.
    */
   async dayPortfolio(params: { fundId: string; positionId: string; knownAt: Date }) {
-    const header = await repository.positionHeader(params.positionId);
-    if (!header || header.fundId !== params.fundId) {
-      throw new AppError('Carteira não encontrada neste fundo.', 404, {
-        code: 'CARTEIRA_NAO_ENCONTRADA',
-      });
+    return loadDayPortfolio(params);
+  },
+
+  /**
+   * O preço médio por ativo da carteira escolhida (Carteira › Preço Médio): para cada ativo do
+   * cadastro, a quantidade, o custo médio que o motor chegou e de onde saiu, mais os lançamentos do
+   * analista na classe (os anulados também). Só lê: o custo é do motor `positionCost`.
+   */
+  async costAnchors(params: { fundId: string; positionId: string; knownAt: Date }) {
+    const r = await fundOverviewService.dayPortfolio(params);
+    const anchors = r.header.classId ? await repository.listCostAnchors(r.header.classId) : [];
+    const assets = new Map<
+      string,
+      {
+        instrumentId: string;
+        description: string;
+        code: string | null;
+        quantity: number;
+        value: number;
+        cost: LineCost;
+      }
+    >();
+    for (const line of r.lines) {
+      const cost = r.costs.get(line.order);
+      if (line.instrumentId === null || !cost || cost.status === 'nao_se_aplica') continue;
+      const open = assets.get(line.instrumentId);
+      if (open) {
+        open.quantity += line.quantity ?? 0;
+        open.value += line.marketValue;
+      } else {
+        assets.set(line.instrumentId, {
+          instrumentId: line.instrumentId,
+          description: line.description,
+          code: line.code,
+          quantity: line.quantity ?? 0,
+          value: line.marketValue,
+          cost,
+        });
+      }
     }
-    const previous = header.classId
-      ? await repository.previousPosition(header.classId, header.date, params.knownAt)
-      : null;
-    const current = await repository.positionContent(header.id);
-    const lines = await withQuotaInstruments(current.lines);
-    const instrumentIds = [
-      ...new Set(lines.flatMap((l) => (l.instrumentId ? [l.instrumentId] : []))),
-    ];
-    const quotaCnpjs = [
-      ...new Set(lines.flatMap((l) => (l.block === 'cotas' && l.issuerCnpj ? [l.issuerCnpj] : []))),
-    ];
-    const [categories, classInputs, aliases, history] = await Promise.all([
-      repository.instrumentCategories(instrumentIds),
-      assetClassInputs(),
-      repository.provisionAliases(params.fundId),
-      header.classId
-        ? repository.costHistory({
-            classId: header.classId,
-            upTo: header.date,
-            knownAt: params.knownAt,
-            instrumentIds,
-            quotaCnpjs,
-          })
-        : Promise.resolve({ baselines: [], movements: [], events: [] }),
-    ]);
-    // O custo médio histórico e o resultado acumulado de cada linha (motor `positionCost`).
-    const costs = costOfLines(
-      lines.map((l) => ({
-        order: l.order,
-        block: l.block,
-        instrumentId: l.instrumentId,
-        issuerCnpj: l.issuerCnpj,
-        quantity: l.quantity,
-        marketValue: l.marketValue,
-        operation: l.operation,
-      })),
-      history,
+    const users = await repository.userNames(
+      anchors.flatMap((a) => [a.recordedBy ?? '', a.annulledBy ?? '']),
     );
     return {
-      header,
-      previous,
-      plVariation: plVariationPct(header.netAssets, previous ? previous.netAssets : null),
-      lines,
-      assetClasses: assetClassesOfLines(lines, categories, classInputs),
-      identity: plIdentity(header),
-      provisions: current.provisions,
-      aliases,
-      costs,
-      costSummary: totalCostSummary(costs.values()),
+      header: r.header,
+      classId: r.header.classId,
+      assets: [...assets.values()].sort((a, b) => b.value - a.value),
+      anchors,
+      users,
     };
+  },
+
+  /**
+   * O analista informa o preço médio de uma posição (adendo de 15/12/2026 ao ADR 0008). Só se
+   * acrescenta: o lançamento seguinte da mesma posição passa a valer, e o anterior fica no
+   * histórico. A data-base não pode ser futura.
+   */
+  async createCostAnchor(params: {
+    fundId: string;
+    classId: string;
+    instrumentId: string;
+    description: string;
+    date: string;
+    quantity: number;
+    averagePrice: number;
+    reason: string;
+    by: string | null;
+    today: string;
+  }) {
+    if (!(await repository.fundExists(params.fundId))) {
+      throw new AppError('Fundo não encontrado.', 404, { code: 'FUNDO_NAO_ENCONTRADO' });
+    }
+    await assertClassOfFund(params.classId, params.fundId);
+    if (!(await repository.instrumentExists(params.instrumentId))) {
+      throw new AppError('Ativo não encontrado no cadastro.', 404, {
+        code: 'ATIVO_NAO_ENCONTRADO',
+      });
+    }
+    if (params.date > params.today) {
+      throw new AppError('A data-base do preço médio não pode ser futura.', 400, {
+        code: 'DATA_BASE_FUTURA',
+      });
+    }
+    return repository.createCostAnchor({
+      fundId: params.fundId,
+      classId: params.classId,
+      instrumentId: params.instrumentId,
+      assetLabel: params.description,
+      anchorDate: params.date,
+      quantity: params.quantity,
+      averagePrice: params.averagePrice,
+      reason: params.reason,
+      by: params.by,
+    });
+  },
+
+  /** Anula um preço médio informado, com motivo; o lançamento fica no histórico. */
+  async annulCostAnchor(params: {
+    fundId: string;
+    anchorId: string;
+    reason: string;
+    by: string | null;
+  }) {
+    const found = await repository.findCostAnchor(params.anchorId);
+    if (!found || found.fundId !== params.fundId) {
+      throw new AppError('Preço médio informado não encontrado neste fundo.', 404, {
+        code: 'PRECO_MEDIO_NAO_ENCONTRADO',
+      });
+    }
+    if (found.annulledAt) {
+      throw new AppError('Este preço médio já foi anulado.', 409, {
+        code: 'PRECO_MEDIO_JA_ANULADO',
+      });
+    }
+    return repository.annulCostAnchor({
+      id: found.id,
+      reason: params.reason,
+      by: params.by,
+      now: new Date(),
+    });
   },
 
   /**

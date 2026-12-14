@@ -91,3 +91,44 @@ export const classDifferencesQuerySchema = z.object({
     .optional(),
 });
 export type ClassDifferencesQuery = z.output<typeof classDifferencesQuerySchema>;
+
+/** Um dia que existe no calendário (a regex sozinha deixaria passar 31/02). */
+const realDay = isoDay.refine(
+  (value) =>
+    !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) &&
+    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value,
+  'Informe uma data que exista',
+);
+
+/** O preço médio que o analista informa para uma posição (adendo de 15/12/2026 ao ADR 0008). */
+export const createCostAnchorBodySchema = z.object({
+  classe_id: z.uuid('Informe a classe'),
+  instrumento_id: z.uuid('Informe o ativo'),
+  /** O nome da posição como a carteira mostra, guardado para o histórico se ler sozinho. */
+  descricao: z.string().trim().min(1, 'Informe o ativo').max(200),
+  /** A posição vale ao fim deste dia. */
+  data_base: realDay,
+  quantidade: z.number().positive('A quantidade tem de ser maior que zero'),
+  preco_medio: z.number().positive('O preço médio tem de ser maior que zero'),
+  motivo: z
+    .string()
+    .trim()
+    .min(3, 'Diga de onde vem o preço médio')
+    .max(500, 'O motivo tem no máximo 500 caracteres'),
+});
+export type CreateCostAnchorBody = z.output<typeof createCostAnchorBodySchema>;
+
+export const costAnchorParamsSchema = z.object({
+  id: z.uuid('Informe um id de fundo válido'),
+  anchorId: z.uuid('Informe um id de preço médio válido'),
+});
+export type CostAnchorParams = z.output<typeof costAnchorParamsSchema>;
+
+export const annulCostAnchorBodySchema = z.object({
+  motivo: z
+    .string()
+    .trim()
+    .min(3, 'Diga por que anula o preço médio')
+    .max(500, 'O motivo tem no máximo 500 caracteres'),
+});
+export type AnnulCostAnchorBody = z.output<typeof annulCostAnchorBodySchema>;

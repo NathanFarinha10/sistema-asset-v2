@@ -400,6 +400,15 @@ export const costStatusSchema = z.enum([
 ]);
 export type CostStatus = z.infer<typeof costStatusSchema>;
 
+/** De onde saiu o custo de partida (o preço médio informado vale mais que o histórico). */
+export const costBasisSchema = z.enum([
+  'preco_medio_informado',
+  'pu_de_compra',
+  'primeira_carteira',
+  'movimentacao',
+]);
+export type CostBasis = z.infer<typeof costBasisSchema>;
+
 /** `/investment/funds/:id/positions/:carteiraId`: a carteira do dia (aba Carteira). */
 export const dayPortfolioResponseSchema = z.object({
   carteira: z.object({
@@ -461,7 +470,7 @@ export const dayPortfolioResponseSchema = z.object({
       /** Valor − custo, em reais. */
       resultado_acumulado: z.number().nullable(),
       custo_situacao: costStatusSchema,
-      custo_base: z.enum(['pu_de_compra', 'primeira_carteira', 'movimentacao']).nullable(),
+      custo_base: costBasisSchema.nullable(),
       custo_desde: z.string().nullable(),
       operacao: z.string().nullable(),
       instrumento_id: z.string().nullable(),
@@ -626,3 +635,55 @@ export const classFeesResponseSchema = z.object({
   }),
 });
 export type ClassFees = z.infer<typeof classFeesResponseSchema>;
+
+/** Um preço médio informado pelo analista (lançar e anular; só se acrescenta). */
+export const costAnchorRecordSchema = z.object({
+  id: z.string(),
+  classe_id: z.string(),
+  instrumento_id: z.string(),
+  descricao: z.string(),
+  data_base: z.string(),
+  quantidade: z.number(),
+  preco_medio: z.number(),
+  motivo: z.string(),
+  registrado_em: z.string(),
+  registrado_por: z.string().nullable(),
+  situacao: z.enum(['vigente', 'anulado']),
+  anulado_em: z.string().nullable(),
+  anulado_por: z.string().nullable(),
+  motivo_anulacao: z.string().nullable(),
+});
+export type CostAnchorRecord = z.infer<typeof costAnchorRecordSchema>;
+
+/** `/investment/funds/:id/positions/:carteiraId/cost-anchors`: Carteira › Preço Médio. */
+export const costAnchorsResponseSchema = z.object({
+  carteira: z.object({ id: z.string(), data: z.string(), classe_id: z.string().nullable() }),
+  versao: z.string(),
+  ativos: z.array(
+    z.object({
+      instrumento_id: z.string(),
+      descricao: z.string(),
+      codigo: z.string().nullable(),
+      quantidade: z.number(),
+      valor: z.number(),
+      custo_medio: z.number().nullable(),
+      custo_situacao: costStatusSchema,
+      custo_base: costBasisSchema.nullable(),
+      custo_desde: z.string().nullable(),
+    })
+  ),
+  lancamentos: z.array(costAnchorRecordSchema),
+});
+export type CostAnchorsView = z.infer<typeof costAnchorsResponseSchema>;
+export type CostAnchorAsset = CostAnchorsView['ativos'][number];
+
+/** O corpo de POST /investment/funds/:id/cost-anchors. */
+export interface NewCostAnchor {
+  classe_id: string;
+  instrumento_id: string;
+  descricao: string;
+  data_base: string;
+  quantidade: number;
+  preco_medio: number;
+  motivo: string;
+}

@@ -64,6 +64,14 @@ export const CAPABILITIES = {
     'Analista de risco e compliance',
   ],
   editar_cadastro: ['Administrador', 'Operações', 'Controller'],
+  /** Informar e anular o preço médio de uma posição (Carteira › Preço Médio). */
+  informar_preco_medio: [
+    'Administrador',
+    'Operações',
+    'Controller',
+    'Analista de investimentos',
+    'Gestor de portfólio',
+  ],
   reconciliar: ['Administrador', 'Operações', 'Controller'],
   lancar_evento: ['Administrador', 'Operações', 'Controller'],
   /** Avaliar o enquadramento e gerir as regras. */

@@ -26,3 +26,30 @@ Além disso, cada consolidado lia cerca de 116 mil posições a cada requisiçã
 - Divergência entre telas vira impossível por construção, e não por disciplina.
 - Os helpers puros e testados do sistema anterior são candidatos naturais a motor (via pacote de migração).
 - Toda tela nova que precisa de um número novo começa pela métrica no catálogo.
+
+## Adendo de 15/12/2026 — o preço médio informado pelo analista
+
+O motor `positionCost` (métrica `resultado_acumulado`, versão 1.1.0) calcula o custo médio histórico
+de cada posição e **nunca deduz operação da diferença entre duas carteiras** (regra de dado 1).
+Com isso, a posição cuja quantidade mudou sem decisão registrada, e a que vem de operações antigas
+que nunca foram registradas, ficava sem custo.
+
+- **O preço médio é dado informado, com proveniência.** A tabela `position_cost_anchors` guarda o
+  que o analista informa por ativo da classe: a data-base (a posição ao fim do dia), a quantidade, o
+  preço médio, o motivo e o autor. Só se acrescenta: corrigir é anular, com motivo, e lançar outro.
+  Informar e anular exigem a capacidade `informar_preco_medio`.
+- **Ele é o ponto de partida do custo e vale mais que o histórico.** Quando há um preço médio
+  informado vigente na data da carteira, o custo parte da quantidade informada × o preço médio, e
+  vale mais que o PU de compra do arquivo e que o PU da primeira carteira. O vigente é o de
+  data-base mais recente até o dia da carteira (e, no mesmo dia, o último lançado).
+- **As operações registradas depois o alteram, pela mecânica de sempre.** Compras, vendas e eventos
+  decididos **depois** da data-base seguem a regra do motor: a compra soma ao custo médio ponderado;
+  venda, vencimento e amortização tiram quantidade ao custo médio; grupamento, desdobramento e
+  bonificação mudam a quantidade e deixam o custo total. O que foi decidido até a data-base já está
+  dentro do número informado e não se aplica de novo.
+- **Não autoriza deduzir.** Se a quantidade informada, mais as decisões depois dela, não chega à
+  quantidade da carteira, a posição segue sem custo e a razão aparece.
+- **Como se sabia.** A leitura respeita o conhecimento (ADR 0004): um lançamento anulado depois de
+  uma data ainda valia nela.
+- **Onde se vê e se edita.** Em Operação › Fundos › Carteira › **Preço Médio**; o custo continua sendo
+  lido pela Posição do dia, que não refaz conta.

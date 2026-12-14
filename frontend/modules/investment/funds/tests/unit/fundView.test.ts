@@ -78,6 +78,7 @@ describe('estado do dado dos fundos', () => {
     expect(defaultFundSubTab('carteira')).toBe('posicao');
     expect(fundSubTabs('carteira')).toEqual([
       'posicao',
+      'preco-medio',
       'comparacao',
       'provisoes',
       'taxas',

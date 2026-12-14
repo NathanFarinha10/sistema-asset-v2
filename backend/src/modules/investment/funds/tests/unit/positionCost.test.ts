@@ -288,7 +288,7 @@ describe('custo das linhas da carteira', () => {
     operation: 'C',
     ...over,
   });
-  const empty: CostHistory = { baselines: [], movements: [], events: [] };
+  const empty: CostHistory = { anchors: [], baselines: [], movements: [], events: [] };
   const first = (over = {}) => ({
     date: '2026-09-01',
     instrumentId: 'i1',
@@ -337,6 +337,7 @@ describe('custo das linhas da carteira', () => {
 
   it('usa a primeira carteira entre as que trazem o ativo e aplica as decisões dele', () => {
     const costs = costOfLines([line({ quantity: 60, marketValue: 720 })], {
+      anchors: [],
       baselines: [first({ date: '2026-10-10', quantity: 90 }), first()],
       movements: [
         { instrumentId: 'i1', date: '2026-10-01', kind: 'venda', quantity: 40, unitPrice: 15 },
@@ -354,5 +355,128 @@ describe('custo das linhas da carteira', () => {
   it('posição vendida fica sem custo', () => {
     const costs = costOfLines([line({ operation: 'V' })], { ...empty, baselines: [first()] });
     expect(costs.get(1)?.status).toBe('posicao_vendida');
+  });
+
+  it('o preço médio informado vale no lugar do histórico e dá custo ao ativo sem histórico', () => {
+    const history: CostHistory = {
+      ...empty,
+      anchors: [{ instrumentId: 'i1', date: '2026-01-02', quantity: 100, averagePrice: 7 }],
+    };
+    const costs = costOfLines([line({ quantity: 100, marketValue: 1_200 })], history);
+    expect(costs.get(1)).toMatchObject({
+      status: 'calculado',
+      averageCost: 7,
+      totalCost: 700,
+      accumulatedResult: 500,
+      basis: 'preco_medio_informado',
+      since: '2026-01-02',
+    });
+  });
+
+  it('com dois preços médios informados, vale o de data-base mais recente (e o último lançado no dia)', () => {
+    const history: CostHistory = {
+      ...empty,
+      baselines: [first()],
+      anchors: [
+        { instrumentId: 'i1', date: '2026-02-01', quantity: 100, averagePrice: 5 },
+        { instrumentId: 'i1', date: '2026-03-01', quantity: 100, averagePrice: 8 },
+        { instrumentId: 'i1', date: '2026-03-01', quantity: 100, averagePrice: 9 },
+        { instrumentId: 'outro', date: '2026-04-01', quantity: 100, averagePrice: 1 },
+      ],
+    };
+    const costs = costOfLines([line({})], history);
+    expect(costs.get(1)).toMatchObject({ averageCost: 9, since: '2026-03-01' });
+  });
+});
+
+describe('preço médio informado pelo analista', () => {
+  const anchor = { date: '2026-06-01', quantity: 100, averagePrice: 10 };
+  const withAnchor = (over: Partial<PositionCostInput> = {}) =>
+    base({ baselineDate: null, baselineLots: [], anchor, ...over });
+
+  it('é o ponto de partida: quantidade informada × preço médio', () => {
+    const r = positionCost(withAnchor());
+    expect(r).toMatchObject({
+      status: 'calculado',
+      averageCost: 10,
+      totalCost: 1_000,
+      accumulatedResult: 200,
+      basis: 'preco_medio_informado',
+      since: '2026-06-01',
+    });
+  });
+
+  it('vale mais que o histórico da carteira e que o PU de compra do arquivo', () => {
+    const r = positionCost(
+      withAnchor({ baselineDate: '2026-01-05', baselineLots: [lot(100, 2, 1)] }),
+    );
+    expect(r).toMatchObject({ totalCost: 1_000, basis: 'preco_medio_informado' });
+  });
+
+  it('a compra depois da data-base soma ao custo médio ponderado', () => {
+    const r = positionCost(
+      withAnchor({
+        currentQuantity: 150,
+        currentValue: 2_000,
+        steps: [buy('2026-07-10', 50, 16)],
+      }),
+    );
+    expect(r).toMatchObject({ totalCost: 1_800, basis: 'preco_medio_informado' });
+    expect(r.averageCost).toBeCloseTo(12);
+    expect(r.accumulatedResult).toBe(200);
+  });
+
+  it('a venda depois da data-base tira quantidade ao custo médio', () => {
+    const r = positionCost(
+      withAnchor({ currentQuantity: 60, currentValue: 900, steps: [sell('2026-07-10', 40, 15)] }),
+    );
+    expect(r).toMatchObject({ totalCost: 600, averageCost: 10 });
+    expect(r.accumulatedResult).toBe(300);
+  });
+
+  it('o que foi decidido até a data-base já está no número informado e não se aplica de novo', () => {
+    const r = positionCost(
+      withAnchor({
+        steps: [buy('2026-05-01', 30, 99), sell('2026-06-01', 10, 99), buy('2026-04-01', 5, 99)],
+      }),
+    );
+    expect(r).toMatchObject({ status: 'calculado', totalCost: 1_000 });
+  });
+
+  it('um evento depois da data-base segue a mecânica: bonificação mantém o custo total', () => {
+    const r = positionCost(
+      withAnchor({
+        currentQuantity: 110,
+        steps: [
+          {
+            type: 'evento',
+            date: '2026-08-01',
+            kind: 'bonificacao',
+            quantityBefore: 100,
+            quantityAfter: 110,
+          },
+        ],
+      }),
+    );
+    expect(r).toMatchObject({ status: 'calculado', totalCost: 1_000 });
+    expect(r.averageCost).toBeCloseTo(1_000 / 110);
+  });
+
+  it('se a quantidade de hoje não bate, não deduz: fica sem custo', () => {
+    const r = positionCost(withAnchor({ currentQuantity: 130 }));
+    expect(r).toMatchObject({ status: 'quantidade_nao_explicada', averageCost: null });
+    expect(r.accumulatedResult).toBeNull();
+  });
+
+  it('compra depois da data-base sem preço deixa a posição sem custo', () => {
+    const r = positionCost(
+      withAnchor({ currentQuantity: 150, steps: [buy('2026-07-10', 50, null)] }),
+    );
+    expect(r.status).toBe('preco_ausente');
+  });
+
+  it('posição vendida e quantidade zero seguem sem custo, com ou sem preço médio informado', () => {
+    expect(positionCost(withAnchor({ short: true })).status).toBe('posicao_vendida');
+    expect(positionCost(withAnchor({ currentQuantity: 0 })).status).toBe('nao_se_aplica');
   });
 });

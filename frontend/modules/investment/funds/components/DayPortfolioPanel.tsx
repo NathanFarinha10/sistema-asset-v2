@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
+import { InfoHint } from '@/shared/components/ui/InfoHint';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { downloadXlsx } from '@/shared/lib/exportXlsx';
@@ -13,7 +14,7 @@ import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/share
 
 import type { DayPortfolio } from '../schemas/funds.schemas';
 import { getDayPortfolio } from '../services/funds.service';
-import { costExplanation, totalResultFigure } from '../utils/dayPortfolioCost';
+import { costExplanation, totalResultValue } from '../utils/dayPortfolioCost';
 import { dayPortfolioSheets } from '../utils/dayPortfolioExport';
 import { byValueDesc } from '../utils/dayPortfolioView';
 
@@ -160,12 +161,7 @@ export function DayPortfolioPanel({
           { label: 'Total de ativos', value: formatCurrency(c.total_ativos) },
           { label: 'A receber', value: formatCurrency(c.a_receber) },
           { label: 'A pagar', value: formatCurrency(c.a_pagar) },
-          {
-            label: 'Resultado Acumulado Total',
-            ...totalResultFigure(d.resultado_acumulado),
-            // Depende de uma premissa (o custo parte da primeira carteira com o ativo).
-            status: 'estimated',
-          },
+          { label: 'Resultado Acumulado Total', value: totalResultValue(d.resultado_acumulado) },
         ]}
       />
 
@@ -181,11 +177,9 @@ export function DayPortfolioPanel({
             key: 'ativo',
             header: 'Ativo',
             render: (row) => (
-              <span className="flex flex-col">
+              <span className="flex items-center gap-1.5">
                 <span>{row.descricao}</span>
-                {row.instrumento_id ? null : (
-                  <span className="text-caption text-ink-mute">sem instrumento no cadastro</span>
-                )}
+                {row.instrumento_id ? null : <InfoHint text="Sem instrumento no cadastro" />}
               </span>
             ),
           },

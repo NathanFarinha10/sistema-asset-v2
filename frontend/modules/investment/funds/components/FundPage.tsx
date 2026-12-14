@@ -64,6 +64,8 @@ export interface FundPageProps {
   canAnnulMovement?: boolean;
   /** Dar a identificação ao código de provisão do fundo (editar_cadastro). */
   canEditProvisionAlias?: boolean;
+  /** Informar e anular o preço médio de uma posição (`informar_preco_medio`). */
+  canEditCostAnchors?: boolean;
   /** Cadastrar e encerrar o benchmark das classes do fundo (editar_cadastro). */
   canEditBenchmark?: boolean;
   /** Gerir os modelos e as apurações das demonstrações da classe (gerir_demonstracoes). */
@@ -87,6 +89,7 @@ export function FundPage({
   canLaunchEvent = false,
   canAnnulMovement = false,
   canEditProvisionAlias = false,
+  canEditCostAnchors = false,
   canEditBenchmark = false,
   canManageStatements = false,
 }: FundPageProps) {
@@ -219,6 +222,7 @@ export function FundPage({
           canLaunchEvent={canLaunchEvent}
           canAnnulMovement={canAnnulMovement}
           canEditAlias={canEditProvisionAlias}
+          canEditCostAnchors={canEditCostAnchors}
         />
       ) : null}
       {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}

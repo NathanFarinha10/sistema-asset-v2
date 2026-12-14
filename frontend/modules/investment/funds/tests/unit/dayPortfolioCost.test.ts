@@ -4,7 +4,7 @@ import type { DayPortfolio } from '../../schemas/funds.schemas';
 import {
   COST_STATUS_REASONS,
   costExplanation,
-  totalResultFigure,
+  totalResultValue,
 } from '../../utils/dayPortfolioCost';
 
 type Line = DayPortfolio['linhas'][number];
@@ -45,6 +45,12 @@ describe('explicação do custo da posição', () => {
     );
   });
 
+  it('o preço médio informado pelo analista tem a sua frase', () => {
+    expect(costExplanation(line({ custo_base: 'preco_medio_informado' }))).toContain(
+      'do preço médio informado pelo analista'
+    );
+  });
+
   it('cada base de custo tem a sua frase', () => {
     expect(costExplanation(line({ custo_base: 'pu_de_compra' }))).toContain(
       'do PU de compra do arquivo'
@@ -78,23 +84,22 @@ describe('cartão Resultado Acumulado Total', () => {
     ...over,
   });
 
-  it('a soma parcial diz quantos ativos entraram', () => {
-    const r = totalResultFigure(summary({}));
-    expect(r.value).toContain('6.190.247,76');
-    expect(r.value.startsWith('-') || r.value.startsWith('−')).toBe(true);
-    expect(r.context).toBe('Parcial: 3 de 14 ativos com custo');
+  it('mostra a soma dos ativos que têm custo, com o sinal', () => {
+    const value = totalResultValue(summary({}));
+    expect(value).toContain('6.190.247,76');
+    expect(value.startsWith('-') || value.startsWith('−')).toBe(true);
   });
 
-  it('a soma completa não leva o aviso de parcial', () => {
-    const r = totalResultFigure(summary({ ativos_com_custo: 14, completo: true, total: 500 }));
-    expect(r.context).toBe('14 de 14 ativos com custo');
+  it('a soma completa é só o valor', () => {
+    expect(
+      totalResultValue(summary({ ativos_com_custo: 14, completo: true, total: 500 }))
+    ).toContain('500,00');
   });
 
   it('sem nenhum ativo com custo, o cartão não mostra zero', () => {
-    expect(totalResultFigure(summary({ ativos_com_custo: 0, total: 0 })).value).toBe('—');
+    expect(totalResultValue(summary({ ativos_com_custo: 0, total: 0 }))).toBe('—');
     expect(
-      totalResultFigure(summary({ ativos_com_custo: 0, ativos_aplicaveis: 0, completo: true }))
-        .context
-    ).toBe('Nenhuma posição com custo a comparar');
+      totalResultValue(summary({ ativos_com_custo: 0, ativos_aplicaveis: 0, completo: true }))
+    ).toBe('—');
   });
 });

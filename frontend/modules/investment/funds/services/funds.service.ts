@@ -15,6 +15,8 @@ import {
   analysisResponseSchema,
   classFeesResponseSchema,
   comparisonResponseSchema,
+  costAnchorRecordSchema,
+  costAnchorsResponseSchema,
   dayPortfolioResponseSchema,
   evolutionResponseSchema,
   fundDetailResponseSchema,
@@ -23,7 +25,10 @@ import {
   provisionsResponseSchema,
   registryResponseSchema,
   type ClassFees,
+  type CostAnchorRecord,
+  type CostAnchorsView,
   type DayPortfolio,
+  type NewCostAnchor,
   type PortfolioComparison,
   type FundAnalysis,
   type FundDetail,
@@ -159,4 +164,43 @@ export async function getHouseEvolution(query: URLSearchParams): Promise<AumEvol
     fallbackError: 'Não foi possível carregar a evolução do AUM.',
   });
   return houseEvolutionResponseSchema.parse(body).evolucao;
+}
+
+/** Carteira › Preço Médio: o custo de cada ativo da carteira e os lançamentos do analista. */
+export async function getCostAnchors(fundId: string, positionId: string): Promise<CostAnchorsView> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/positions/${positionId}/cost-anchors`,
+    { fallbackError: 'Não foi possível carregar o preço médio dos ativos.' }
+  );
+  return costAnchorsResponseSchema.parse(body);
+}
+
+/** O analista informa o preço médio de uma posição (`informar_preco_medio`). */
+export async function createCostAnchor(
+  fundId: string,
+  input: NewCostAnchor
+): Promise<CostAnchorRecord> {
+  const body = await apiFetch<unknown>(`/investment/funds/${fundId}/cost-anchors`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+    fallbackError: 'Não foi possível salvar o preço médio.',
+  });
+  return costAnchorRecordSchema.parse(body);
+}
+
+/** Anula um preço médio informado, com motivo; ele fica no histórico. */
+export async function annulCostAnchor(
+  fundId: string,
+  anchorId: string,
+  reason: string
+): Promise<CostAnchorRecord> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/cost-anchors/${anchorId}/annul`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ motivo: reason }),
+      fallbackError: 'Não foi possível anular o preço médio.',
+    }
+  );
+  return costAnchorRecordSchema.parse(body);
 }

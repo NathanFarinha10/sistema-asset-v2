@@ -42,6 +42,12 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - a última carteira do administrador;
   - (o livro e a cota gerencial saíram em 14/12/2026).
 
+  Além da leitura, `funds` tem uma escrita: o **preço médio informado pelo analista**
+  (`position_cost_anchors`, 15/12/2026): `GET /:id/positions/:carteiraId/cost-anchors` lista o custo
+  por ativo e os lançamentos, `POST /:id/cost-anchors` informa e `POST /:id/cost-anchors/:anchorId/annul`
+  anula, com motivo (`informar_preco_medio`). O motor `positionCost` o usa como ponto de partida do
+  custo médio (ADR 0008, adendo de 15/12/2026).
+
   O PL do fundo só soma as classes quando todas estão no mesmo dia (`utils/fundSummary.ts`).
   A página do fundo tem Panorama, Carteira e Cadastro; as outras abas entram quando tiverem
   conteúdo.

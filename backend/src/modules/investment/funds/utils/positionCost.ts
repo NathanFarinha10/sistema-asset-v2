@@ -7,6 +7,11 @@
  *
  * O método é o do custo médio, sobre as quantidades que ainda estão na carteira:
  *
+ * 0. **Preço médio informado** (adendo de 15/12/2026) — quando o analista informou o preço médio
+ *    da posição, ele é o ponto de partida e vale mais que os dois abaixo: a quantidade informada ×
+ *    o preço médio, como a posição ao fim do dia informado. Só as decisões **depois** desse dia
+ *    mexem no custo (a compra soma ao custo médio ponderado, a venda tira ao custo médio); o que
+ *    foi decidido até lá já está dentro do número informado.
  * 1. **Ponto de partida** — a primeira carteira publicada da classe em que o ativo aparece. O custo
  *    é a quantidade × o PU de compra que o arquivo traz (`pucompra`, nos títulos), e, sem ele, a
  *    quantidade × o PU da própria carteira (o ativo "entra" pelo preço do primeiro dia visto).
@@ -26,7 +31,7 @@
 
 import type { PositionEventKind } from '@shared/domain/positionEvents';
 
-export const POSITION_COST_VERSION = '1.0.0';
+export const POSITION_COST_VERSION = '1.1.0';
 
 /** Por que a posição tem ou não tem custo. */
 export type CostStatus =
@@ -47,7 +52,8 @@ export type CostStatus =
   | 'nao_se_aplica';
 
 /** De onde saiu o custo de partida. */
-export type CostBasis = 'pu_de_compra' | 'primeira_carteira' | 'movimentacao';
+export type CostBasis =
+  'pu_de_compra' | 'primeira_carteira' | 'movimentacao' | 'preco_medio_informado';
 
 /** Uma linha do ativo na primeira carteira em que ele aparece (pode haver mais de uma: lotes). */
 export interface BaselineLot {
@@ -74,6 +80,13 @@ export type CostStep =
       quantityAfter: number;
     };
 
+/** O preço médio que o analista informou: a posição ao fim do dia `date`. */
+export interface CostAnchor {
+  date: string;
+  quantity: number;
+  averagePrice: number;
+}
+
 export interface PositionCostInput {
   currentQuantity: number | null;
   /** O valor de mercado da linha na carteira. */
@@ -83,6 +96,8 @@ export interface PositionCostInput {
   /** A data da primeira carteira em que o ativo aparece; nulo sem histórico. */
   baselineDate: string | null;
   baselineLots: readonly BaselineLot[];
+  /** O preço médio informado vigente na data da carteira, se há; vale mais que o histórico. */
+  anchor?: CostAnchor | null;
   /** As decisões do analista, do ponto de partida até a data da carteira. */
   steps: readonly CostStep[];
 }
@@ -175,6 +190,34 @@ function walk(start: { quantity: number; cost: number }, steps: readonly CostSte
 }
 
 /**
+ * O custo a partir do preço médio informado. A quantidade informada tem de levar, pelas decisões
+ * depois da data-base, à quantidade da carteira; se não leva, há variação sem decisão e a posição
+ * fica sem custo (o preço informado não autoriza deduzir operação).
+ */
+function anchoredCost(input: PositionCostInput, anchor: CostAnchor, current: number): PositionCost {
+  const after = [...input.steps]
+    .filter((step) => step.date > anchor.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const result = walk(
+    { quantity: anchor.quantity, cost: anchor.quantity * anchor.averagePrice },
+    after,
+  );
+  if ('failed' in result) return none(result.failed);
+  if (Math.abs(result.quantity - current) > quantityTolerance(current)) {
+    return none('quantidade_nao_explicada');
+  }
+  return {
+    status: 'calculado',
+    averageCost: result.cost / current,
+    totalCost: result.cost,
+    accumulatedResult: input.currentValue - result.cost,
+    accumulatedReturnPct: result.cost > 0 ? (input.currentValue / result.cost - 1) * 100 : null,
+    basis: 'preco_medio_informado',
+    since: anchor.date,
+  };
+}
+
+/**
  * O custo médio e o resultado acumulado de uma posição. Sem histórico que explique a quantidade
  * de hoje, devolve a situação e nenhum número.
  */
@@ -182,6 +225,7 @@ export function positionCost(input: PositionCostInput): PositionCost {
   if (input.short) return none('posicao_vendida');
   const current = input.currentQuantity;
   if (current === null || current <= 0) return none('nao_se_aplica');
+  if (input.anchor) return anchoredCost(input, input.anchor, current);
   if (input.baselineDate === null) return none('sem_historico');
 
   const baseDate = input.baselineDate;

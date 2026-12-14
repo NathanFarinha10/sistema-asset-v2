@@ -88,17 +88,21 @@ export const METRICS: Metric[] = [
     definition:
       'Quanto a posição vale a mais ou a menos que o custo médio histórico das quantidades que estão na carteira, em reais e em %. A soma das posições é o Resultado acumulado total da carteira.',
     formula:
-      'Resultado = valor de mercado da linha − custo médio × quantidade; rentabilidade = valor de mercado ÷ (custo médio × quantidade) − 1. Custo médio: ponto de partida (PU de compra do arquivo, ou PU da primeira carteira publicada da classe em que o ativo aparece; compra confirmada no dia da entrada vale pelo preço dela) + compras confirmadas, ao custo médio ponderado; venda, vencimento e amortização tiram quantidade ao custo médio; grupamento, desdobramento e bonificação mudam a quantidade e deixam o custo total. Total = Σ resultado das posições com custo.',
+      'Resultado = valor de mercado da linha − custo médio × quantidade; rentabilidade = valor de mercado ÷ (custo médio × quantidade) − 1. Custo médio: ponto de partida (o preço médio que o analista informou, na data-base dele; sem ele, o PU de compra do arquivo, ou PU da primeira carteira publicada da classe em que o ativo aparece; compra confirmada no dia da entrada vale pelo preço dela) + compras confirmadas, ao custo médio ponderado; venda, vencimento e amortização tiram quantidade ao custo médio; grupamento, desdobramento e bonificação mudam a quantidade e deixam o custo total. Total = Σ resultado das posições com custo.',
     unit: 'BRL',
     source:
-      'Carteiras publicadas da classe (linhas e `pucompra` do XML), movimentações confirmadas e eventos de posição decididos pelo analista',
+      'Carteiras publicadas da classe (linhas e `pucompra` do XML), preço médio informado pelo analista, movimentações confirmadas e eventos de posição decididos pelo analista',
     owner: 'Controller',
-    engine: 'investment/funds › positionCost 1.0.0',
+    engine: 'investment/funds › positionCost 1.1.0',
     seal: 'estimado',
-    screens: ['Operação › Fundos › Carteira › Posição do dia'],
+    screens: [
+      'Operação › Fundos › Carteira › Posição do dia',
+      'Operação › Fundos › Carteira › Preço Médio',
+    ],
     notes: [
       'É o resultado não realizado das quantidades em carteira: o que já foi vendido, amortizado ou pago não entra.',
       'Sem custo, a posição mostra "—" e a razão: sem carteira anterior com o ativo, quantidade que o histórico não explica (variação sem decisão do analista), compra sem preço, evento "outro". Nada é deduzido da diferença entre duas fotos da carteira.',
+      'O preço médio informado pelo analista (Carteira › Preço Médio) vale como a posição ao fim da data-base e substitui o histórico anterior a ela; só as decisões depois da data-base mexem no custo. Se a quantidade da carteira não bate, a posição segue sem custo.',
       'Sem `pucompra` no arquivo (ações, cotas), o ponto de partida é o PU do primeiro dia em que o sistema viu o ativo: o resultado conta daí, não da compra original.',
       'O total soma só as posições com custo e diz quantas entraram; é parcial enquanto houver posição sem custo. Caixa e o que não tem quantidade ficam de fora.',
     ],

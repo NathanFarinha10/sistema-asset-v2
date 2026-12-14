@@ -5,7 +5,10 @@ import { dayInSaoPaulo } from '@shared/domain/calendar';
 
 import type {
   ClassDifferencesQuery,
+  AnnulCostAnchorBody,
   ClassFeesQuery,
+  CostAnchorParams,
+  CreateCostAnchorBody,
   FundAnalysisQuery,
   FundDetailQuery,
   FundOverviewQuery,
@@ -729,6 +732,98 @@ export const putProvisionAlias: RequestHandler<ProvisionAliasParams> = async (re
       by: req.auth?.userId ?? null,
     });
     res.json({ codigo: saved.code, apelido: saved.alias });
+  } catch (error) {
+    next(error);
+  }
+};
+
+type CostAnchorRecord = Awaited<ReturnType<typeof fundOverviewService.createCostAnchor>>;
+
+const anchorOut = (a: CostAnchorRecord, users: Map<string, string>) => ({
+  id: a.id,
+  classe_id: a.classId,
+  instrumento_id: a.instrumentId,
+  descricao: a.assetLabel,
+  data_base: a.anchorDate,
+  quantidade: a.quantity,
+  preco_medio: a.averagePrice,
+  motivo: a.reason,
+  registrado_em: a.recordedAt.toISOString(),
+  registrado_por: a.recordedBy ? (users.get(a.recordedBy) ?? null) : null,
+  situacao: a.annulledAt ? 'anulado' : 'vigente',
+  anulado_em: a.annulledAt ? a.annulledAt.toISOString() : null,
+  anulado_por: a.annulledBy ? (users.get(a.annulledBy) ?? null) : null,
+  motivo_anulacao: a.annulReason,
+});
+
+/** O preço médio por ativo da carteira e os lançamentos do analista na classe. */
+export const getCostAnchors: RequestHandler<{ id: string; carteiraId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const query = req.query as unknown as FundOverviewQuery;
+    const asOf = asOfFromDates(query.data, query.conhecido, new Date());
+    const r = await fundOverviewService.costAnchors({
+      fundId: req.params.id,
+      positionId: req.params.carteiraId,
+      knownAt: asOf.knownAt,
+    });
+    res.json({
+      carteira: { id: r.header.id, data: r.header.date, classe_id: r.classId },
+      versao: POSITION_COST_VERSION,
+      ativos: r.assets.map((a) => ({
+        instrumento_id: a.instrumentId,
+        descricao: a.description,
+        codigo: a.code,
+        quantidade: a.quantity,
+        valor: a.value,
+        custo_medio: a.cost.averageCost,
+        custo_situacao: a.cost.status,
+        custo_base: a.cost.basis,
+        custo_desde: a.cost.since,
+      })),
+      lancamentos: r.anchors.map((a) => anchorOut(a, r.users)),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** O analista informa o preço médio de uma posição (`informar_preco_medio`). */
+export const postCostAnchor: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const body = req.body as CreateCostAnchorBody;
+    const now = new Date();
+    const saved = await fundOverviewService.createCostAnchor({
+      fundId: req.params.id,
+      classId: body.classe_id,
+      instrumentId: body.instrumento_id,
+      description: body.descricao,
+      date: body.data_base,
+      quantity: body.quantidade,
+      averagePrice: body.preco_medio,
+      reason: body.motivo,
+      by: req.auth?.userId ?? null,
+      today: dayInSaoPaulo(now),
+    });
+    res.status(201).json(anchorOut(saved, new Map()));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Anula o preço médio informado, com motivo (`informar_preco_medio`). */
+export const postAnnulCostAnchor: RequestHandler<CostAnchorParams> = async (req, res, next) => {
+  try {
+    const saved = await fundOverviewService.annulCostAnchor({
+      fundId: req.params.id,
+      anchorId: req.params.anchorId,
+      reason: (req.body as AnnulCostAnchorBody).motivo,
+      by: req.auth?.userId ?? null,
+    });
+    res.json(anchorOut(saved, new Map()));
   } catch (error) {
     next(error);
   }

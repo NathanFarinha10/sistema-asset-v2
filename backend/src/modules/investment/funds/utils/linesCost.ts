@@ -13,6 +13,7 @@ import {
   positionCost,
   summarizeCosts,
   type BaselineLot,
+  type CostAnchor,
   type CostBasis,
   type CostStatus,
   type CostStep,
@@ -59,7 +60,14 @@ export interface EventRow {
   quantityAfter: number;
 }
 
+/** Um preço médio informado pelo analista (vigente e não anulado). */
+export interface AnchorRow extends CostAnchor {
+  instrumentId: string;
+}
+
 export interface CostHistory {
+  /** Os preços médios informados, do mais antigo para o mais recente (o último vale). */
+  anchors: readonly AnchorRow[];
   baselines: readonly BaselineRow[];
   movements: readonly MovementRow[];
   events: readonly EventRow[];
@@ -143,6 +151,10 @@ export function costOfLines(
     const quantity = group.reduce((sum, line) => sum + (line.quantity as number), 0);
     const value = group.reduce((sum, line) => sum + line.marketValue, 0);
     const baseline = baselineOf(group[0], history.baselines);
+    const anchors = history.anchors
+      .filter((a) => a.instrumentId === instrumentId)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const anchor = anchors.length > 0 ? anchors[anchors.length - 1] : null;
     const steps: CostStep[] = [
       ...history.movements
         .filter((m) => m.instrumentId === instrumentId)
@@ -157,6 +169,7 @@ export function costOfLines(
       short: group.some((line) => line.operation === 'V'),
       baselineDate: baseline?.date ?? null,
       baselineLots: baseline?.lots ?? [],
+      anchor,
       steps,
     });
     for (const line of group) {

@@ -415,7 +415,7 @@ export async function costHistory(params: {
 }): Promise<CostHistory> {
   const { classId, upTo, knownAt, instrumentIds, quotaCnpjs } = params;
   if (instrumentIds.length === 0 && quotaCnpjs.length === 0) {
-    return { baselines: [], movements: [], events: [] };
+    return { anchors: [], baselines: [], movements: [], events: [] };
   }
   const lineFilter = {
     OR: [
@@ -432,7 +432,19 @@ export async function costHistory(params: {
   };
   const stillValid = { OR: [{ annulledAt: null }, { annulledAt: { gt: knownAt } }] };
 
-  const [firsts, movements, events] = await Promise.all([
+  const [anchors, firsts, movements, events] = await Promise.all([
+    // O preço médio que o analista informou (o último vigente vale; a anulação posterior ainda não valia).
+    prisma.positionCostAnchor.findMany({
+      where: {
+        classId,
+        instrumentId: { in: instrumentIds },
+        anchorDate: { lte: day(upTo) },
+        recordedAt: { lte: knownAt },
+        ...stillValid,
+      },
+      orderBy: [{ anchorDate: 'asc' }, { recordedAt: 'asc' }],
+      select: { instrumentId: true, anchorDate: true, quantity: true, averagePrice: true },
+    }),
     // A primeira carteira de cada ativo (a oficial, se há duas no mesmo dia).
     prisma.adminPositionLine.findMany({
       where: { position: positionFilter, ...lineFilter },
@@ -498,6 +510,12 @@ export async function costHistory(params: {
   const firstOf = new Map(firsts.map((f) => [`${f.instrumentId}|${f.issuerCnpj}`, f.positionId]));
 
   return {
+    anchors: anchors.map((a) => ({
+      instrumentId: a.instrumentId,
+      date: iso(a.anchorDate),
+      quantity: Number(a.quantity.toString()),
+      averagePrice: Number(a.averagePrice.toString()),
+    })),
     baselines: baselineLines
       .filter((l) => firstOf.get(`${l.instrumentId}|${l.issuerCnpj}`) === l.positionId)
       .map((l) => ({
@@ -727,4 +745,128 @@ export async function instrumentCategories(ids: string[]): Promise<Map<string, s
   const map = new Map<string, string>();
   for (const v of versions) if (!map.has(v.instrumentId)) map.set(v.instrumentId, v.category);
   return map;
+}
+
+/* ----------------------------- preço médio informado pelo analista ----------------------------- */
+
+/** O ativo existe no cadastro? */
+export async function instrumentExists(instrumentId: string): Promise<boolean> {
+  return (await prisma.instrument.count({ where: { id: instrumentId } })) > 0;
+}
+
+export interface CostAnchorRecord {
+  id: string;
+  fundId: string;
+  classId: string;
+  instrumentId: string;
+  assetLabel: string;
+  anchorDate: string;
+  quantity: number;
+  averagePrice: number;
+  reason: string;
+  recordedAt: Date;
+  recordedBy: string | null;
+  annulledAt: Date | null;
+  annulledBy: string | null;
+  annulReason: string | null;
+}
+
+type AnchorRow = {
+  id: string;
+  fundId: string;
+  classId: string;
+  instrumentId: string;
+  assetLabel: string;
+  anchorDate: Date;
+  quantity: { toString(): string };
+  averagePrice: { toString(): string };
+  reason: string;
+  recordedAt: Date;
+  recordedBy: string | null;
+  annulledAt: Date | null;
+  annulledBy: string | null;
+  annulReason: string | null;
+};
+
+const toAnchorRecord = (row: AnchorRow): CostAnchorRecord => ({
+  id: row.id,
+  fundId: row.fundId,
+  classId: row.classId,
+  instrumentId: row.instrumentId,
+  assetLabel: row.assetLabel,
+  anchorDate: iso(row.anchorDate),
+  quantity: Number(row.quantity.toString()),
+  averagePrice: Number(row.averagePrice.toString()),
+  reason: row.reason,
+  recordedAt: row.recordedAt,
+  recordedBy: row.recordedBy,
+  annulledAt: row.annulledAt,
+  annulledBy: row.annulledBy,
+  annulReason: row.annulReason,
+});
+
+/** Os preços médios informados para a classe, os anulados também, do mais novo para o mais antigo. */
+export async function listCostAnchors(classId: string): Promise<CostAnchorRecord[]> {
+  const rows = await prisma.positionCostAnchor.findMany({
+    where: { classId },
+    orderBy: [{ recordedAt: 'desc' }],
+  });
+  return rows.map(toAnchorRecord);
+}
+
+export async function findCostAnchor(id: string): Promise<CostAnchorRecord | null> {
+  const row = await prisma.positionCostAnchor.findUnique({ where: { id } });
+  return row ? toAnchorRecord(row) : null;
+}
+
+export async function createCostAnchor(input: {
+  fundId: string;
+  classId: string;
+  instrumentId: string;
+  assetLabel: string;
+  anchorDate: string;
+  quantity: number;
+  averagePrice: number;
+  reason: string;
+  by: string | null;
+}): Promise<CostAnchorRecord> {
+  const row = await prisma.positionCostAnchor.create({
+    data: {
+      fundId: input.fundId,
+      classId: input.classId,
+      instrumentId: input.instrumentId,
+      assetLabel: input.assetLabel,
+      anchorDate: day(input.anchorDate),
+      quantity: input.quantity,
+      averagePrice: input.averagePrice,
+      reason: input.reason,
+      recordedBy: input.by,
+    },
+  });
+  return toAnchorRecord(row);
+}
+
+/** Anula o lançamento (nada se apaga): fica no histórico com o motivo e quem anulou. */
+export async function annulCostAnchor(input: {
+  id: string;
+  reason: string;
+  by: string | null;
+  now: Date;
+}): Promise<CostAnchorRecord> {
+  const row = await prisma.positionCostAnchor.update({
+    where: { id: input.id },
+    data: { annulledAt: input.now, annulledBy: input.by, annulReason: input.reason },
+  });
+  return toAnchorRecord(row);
+}
+
+/** Os nomes de quem lançou ou anulou, por id de usuário. */
+export async function userNames(ids: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return new Map();
+  const rows = await prisma.user.findMany({
+    where: { id: { in: unique } },
+    select: { id: true, name: true },
+  });
+  return new Map(rows.map((r) => [r.id, r.name]));
 }

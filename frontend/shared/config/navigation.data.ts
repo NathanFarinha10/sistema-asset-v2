@@ -501,6 +501,7 @@ export const NAVIGATION_DATA: NavigationData = {
       subTabs: {
         carteira: [
           'Posição do dia',
+          'Preço Médio',
           'Comparação Diária',
           'Provisões',
           'Previsão de Taxas',

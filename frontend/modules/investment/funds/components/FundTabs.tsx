@@ -21,6 +21,7 @@ import { FundEventsPanel } from '@/modules/investment/events';
 import { FundMovementsPanel } from '@/modules/investment/movements';
 import { BoletaBoard } from '@/modules/investment/trading';
 
+import { CostAnchorsPanel } from './CostAnchorsPanel';
 import { DayPortfolioPanel } from './DayPortfolioPanel';
 import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaPanels';
 import { ComparisonPanel, FeesPanel } from './FundPortfolioTools';
@@ -50,7 +51,7 @@ export function FundPanorama({
 }
 
 /**
- * Carteira: a posição do dia e as ferramentas da classe (comparação, provisões, taxas e
+ * Carteira: a posição do dia e as ferramentas da classe (preço médio, comparação, provisões, taxas e
  * movimentações). A data escolhida no calendário leva à carteira mais recente até ela, e todas as
  * sub-abas leem essa mesma carteira.
  */
@@ -63,6 +64,7 @@ export function FundPortfolio({
   canLaunchEvent = false,
   canAnnulMovement = false,
   canEditAlias = false,
+  canEditCostAnchors = false,
 }: {
   fund: FundDetail;
   classId: string | null;
@@ -76,7 +78,8 @@ export function FundPortfolio({
   canAnnulMovement?: boolean;
   /** Dar a identificação ao código de provisão (editar_cadastro). */
   canEditAlias?: boolean;
-  /** Corrigir o valor das taxas de um mês do histórico (editar_cadastro). */
+  /** Informar e anular o preço médio de uma posição (`informar_preco_medio`). */
+  canEditCostAnchors?: boolean;
 }) {
   // A classe é a da página (barra de classes); a encerrada não entra na barra.
   const chosen = fund.classes.find((c) => c.id === classId) ?? null;
@@ -144,6 +147,13 @@ export function FundPortfolio({
           className={chosen.nome}
           positionId={selected.carteira_id}
           dateControl={dateControl}
+        />
+      ) : sub === 'preco-medio' ? (
+        <CostAnchorsPanel
+          fundId={fund.id}
+          positionId={selected.carteira_id}
+          dateControl={dateControl}
+          canEdit={canEditCostAnchors}
         />
       ) : sub === 'provisoes' ? (
         <ProvisionsPanel

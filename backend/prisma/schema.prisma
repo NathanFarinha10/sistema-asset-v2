@@ -182,6 +182,7 @@ model Instrument {
   boletas           Boleta[]
   movements         FundMovement[]
   positionEvents    PositionEvent[]
+  costAnchors       PositionCostAnchor[]
 
   @@map("instruments")
 }
@@ -455,6 +456,7 @@ model Fund {
   boletas              Boleta[]
   movements            FundMovement[]
   positionEvents       PositionEvent[]
+  costAnchors          PositionCostAnchor[]
 
   @@map("funds")
 }
@@ -748,6 +750,7 @@ model FundClass {
   boletas              Boleta[]
   movements            FundMovement[]
   positionEvents       PositionEvent[]
+  costAnchors          PositionCostAnchor[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -1416,6 +1419,39 @@ model FundMovement {
 /// compra nem venda (essas são `FundMovement`): o evento guarda o que aconteceu com o ativo, com
 /// os detalhes de cada tipo (fator, valor), para corrigir depois a rentabilidade da posição.
 /// Não se apaga: anula-se, com motivo.
+/// O preço médio que o analista informa para uma posição (adendo de 15/12/2026 ao ADR 0008). É o
+/// ponto de partida do custo médio histórico: vale como a posição ao fim do dia `anchorDate`, e as
+/// compras, vendas e eventos decididos depois dela seguem a mecânica do motor `positionCost`.
+/// Só se acrescenta: corrigir é anular (com motivo) e lançar outro.
+model PositionCostAnchor {
+  id           String     @id @default(uuid())
+  fundId       String     @map("fund_id")
+  fund         Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId      String     @map("class_id")
+  fundClass    FundClass  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// O nome da posição como a carteira trouxe, para o histórico se ler sozinho.
+  assetLabel   String     @map("asset_label")
+  /// Quando valeu: a posição ao fim deste dia.
+  anchorDate   DateTime   @map("anchor_date") @db.Date
+  quantity     Decimal    @db.Decimal(30, 10)
+  /// O preço médio por unidade (custo médio) dessa quantidade.
+  averagePrice Decimal    @map("average_price") @db.Decimal(30, 10)
+  /// Por que o analista informa (de onde saiu o número). Obrigatório.
+  reason       String
+  /// Quando o sistema passou a saber (o conhecimento).
+  recordedAt   DateTime   @default(now()) @map("recorded_at")
+  recordedBy   String?    @map("recorded_by")
+  annulledAt   DateTime?  @map("annulled_at")
+  annulledBy   String?    @map("annulled_by")
+  annulReason  String?    @map("annul_reason")
+
+  @@index([classId, instrumentId, anchorDate])
+  @@index([fundId])
+  @@map("position_cost_anchors")
+}
+
 model PositionEvent {
   id                 String         @id @default(uuid())
   fundId             String         @map("fund_id")
