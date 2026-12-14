@@ -1,4 +1,4 @@
-import { apiFetch } from '@/shared/lib/api';
+import { apiFetch, apiFetchBlob } from '@/shared/lib/api';
 
 import {
   houseEvolutionResponseSchema,
@@ -45,6 +45,13 @@ export async function listFunds(query: URLSearchParams): Promise<FundOverview[]>
     fallbackError: 'Não foi possível carregar os fundos.',
   });
   return fundListResponseSchema.parse(body).fundos;
+}
+
+/** O relatório gerencial da classe, em PDF (a API gera o arquivo; nada se calcula aqui). */
+export async function getFundReport(id: string, query: URLSearchParams): Promise<Blob> {
+  return apiFetchBlob(`/investment/funds/${id}/reports/management${suffix(query)}`, {
+    fallbackError: 'Não foi possível gerar o relatório do fundo.',
+  });
 }
 
 export async function getFund(id: string, query: URLSearchParams): Promise<FundDetail> {

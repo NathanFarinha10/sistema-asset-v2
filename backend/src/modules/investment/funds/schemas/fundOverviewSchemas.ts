@@ -38,6 +38,14 @@ export const fundAnalysisQuerySchema = z.object({
 });
 export type FundAnalysisQuery = z.output<typeof fundAnalysisQuerySchema>;
 
+/** O relatório gerencial em PDF: a classe (sem ela, a que carrega a carteira) e a data-base. */
+export const fundReportQuerySchema = z.object({
+  classe: z.uuid('Informe a classe').optional(),
+  data: isoDay.optional(),
+  conhecido: isoDay.optional(),
+});
+export type FundReportQuery = z.output<typeof fundReportQuerySchema>;
+
 export const fundPositionParamsSchema = z.object({
   id: z.uuid('Informe um id de fundo válido'),
   carteiraId: z.uuid('Informe um id de carteira válido'),

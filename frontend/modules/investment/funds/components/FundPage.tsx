@@ -38,6 +38,7 @@ import {
 } from '../utils/fundView';
 
 import { FundComposition, FundMaturities } from './FundAnalysisPanels';
+import { FundReportButton } from './FundReportButton';
 import { FundPanorama, FundPortfolio, FundRegistryTab } from './FundTabs';
 
 const loadFund = (key: string) => {
@@ -183,7 +184,19 @@ export function FundPage({
           { label: fund.nome },
         ]}
         name={fund.nome}
-        secondaryActions={<ContextDateControl />}
+        secondaryActions={
+          <>
+            <ContextDateControl />
+            <FundReportButton
+              fundId={fund.id}
+              fundName={fund.nome}
+              classId={chosen?.id ?? null}
+              className={chosen?.nome ?? null}
+              contextQuery={contextQuery}
+              referenceDate={context.referenceDate}
+            />
+          </>
+        }
         seals={
           <>
             <Pill>Fundo</Pill>

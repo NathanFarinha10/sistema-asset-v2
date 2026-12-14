@@ -12,10 +12,12 @@ import type {
   FundAnalysisQuery,
   FundDetailQuery,
   FundOverviewQuery,
+  FundReportQuery,
   ProvisionAliasBody,
   ProvisionAliasParams,
 } from '../schemas/fundOverviewSchemas';
 import { fundOverviewService } from '../services/fundOverviewService';
+import { fundReportService } from '../services/fundReportService';
 import { provisionAmount } from '../utils/dayPortfolio';
 import { POSITION_COST_VERSION } from '../utils/positionCost';
 import type { Insights } from '../utils/fundAnalysis';
@@ -158,6 +160,32 @@ export const getFundOverview: RequestHandler<{ id: string }> = async (req, res, 
 };
 
 /** Análise da classe: Composição e Vencimentos da última carteira até a data. */
+/** O relatório gerencial da classe, em PDF (arquivo para baixar). */
+export const getFundReport: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as FundReportQuery;
+    const now = new Date();
+    const today = dayInSaoPaulo(now);
+    const date = query.data ?? today;
+    const asOf = asOfFromDates(date, query.conhecido, now);
+    const { pdf, fileName } = await fundReportService.generate({
+      fundId: req.params.id,
+      classId: query.classe,
+      date,
+      asOf,
+      today,
+      generatedAt: now,
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}.pdf"`);
+    res.setHeader('Content-Length', String(pdf.length));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(pdf);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getFundAnalysis: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const query = req.query as unknown as FundAnalysisQuery;

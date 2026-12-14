@@ -21561,6 +21561,113 @@
         }
       }
     },
+    "/investment/funds/{id}/reports/management": {
+      "get": {
+        "summary": "Relatório gerencial da classe, em PDF",
+        "description": "Gera o relatório gerencial da classe em PDF (`application/pdf`, para baixar). Não calcula nada: junta os resultados que a tela da classe já lê (a carteira e o resultado acumulado do motor `positionCost`, a análise do motor `fundAnalysis`, a evolução da cota ajustada e as taxas do cadastro) e os desenha no documento Highpar (capa, faixa e rodapé em todas as páginas, selo do estado do dado). Seções: resumo, composição, principais posições com custo e resultado acumulado, concentração e liquidez, crédito e PDD (só com crédito), vencimentos (só com vencimento no arquivo) e taxas cadastradas. A data-base é `data` (ausente = hoje) e vale o que se sabia em `conhecido`, como nas telas. Sem `classe`, usa a que carrega a carteira. As versões do documento e dos motores vão no rodapé do arquivo. O arquivo não é guardado: cada chamada o gera de novo.",
+        "tags": ["Operação › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "classe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A classe do relatório. Ausente = a classe que carrega a carteira."
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data-base (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como se sabia em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O arquivo PDF (`Content-Disposition: attachment`).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo ou classe não encontrados na data (FUNDO_NAO_ENCONTRADO, CLASSE_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A classe não tem carteira até a data, não há o que relatar (CLASSE_SEM_CARTEIRA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/funds/{id}/evolution": {
       "get": {
         "summary": "Evolução do PL e da cota patrimonial",

@@ -17,6 +17,7 @@ Uma decisão estrutural por arquivo, numerada e nunca reescrita. Mudar de ideia 
 | [0011](0011-migracao-por-pacotes.md)          | Migração por pacotes pedidos ao sistema anterior                             | Aceita                                        |
 | [0012](0012-organizacao-e-classificacao.md)   | Organização, classes de ativo e papéis como dado (a mesa saiu em 09/12/2026) | Aceita                                        |
 | [0013](0013-planilha-de-fluxos-no-sistema.md) | Planilha de fluxos no sistema: reimportação e ajuste do analista             | Aceita                                        |
+| [0014](0014-relatorios-em-pdf.md)             | Relatórios em PDF gerados no servidor, com o documento Highpar               | Aceita                                        |
 
 Modelo de um ADR novo:
 

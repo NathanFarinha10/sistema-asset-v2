@@ -48,6 +48,10 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   anula, com motivo (`informar_preco_medio`). O motor `positionCost` o usa como ponto de partida do
   custo médio (ADR 0008, adendo de 15/12/2026).
 
+  `funds` também gera o **Relatório Gerencial da classe em PDF** (`GET /:id/reports/management`,
+  ADR 0014): o `fundReportService` junta os resultados que os serviços do fundo já calculam e o
+  `utils/fundReport.ts` os desenha com o kit `@shared/pdf`. Não calcula nada e não guarda o arquivo.
+
   O PL do fundo só soma as classes quando todas estão no mesmo dia (`utils/fundSummary.ts`).
   A página do fundo tem Panorama, Carteira e Cadastro; as outras abas entram quando tiverem
   conteúdo.

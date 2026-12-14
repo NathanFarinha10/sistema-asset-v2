@@ -93,7 +93,8 @@ A **página do fundo é de uma classe por vez** (pacote pagina-fundo, regra 1):
 - com mais de uma classe viva, uma barra de classes sob o cabeçalho troca a classe de todas as abas pelo `?classe=`;
 - a página abre na classe que **carrega a carteira**, a viva com linhas de ativo e a carteira mais recente, e não na de maior PL;
 - classe encerrada fica fora da barra;
-- os números-chave são os da classe, com o PL do fundo inteiro como contexto.
+- os números-chave são os da classe, com o PL do fundo inteiro como contexto;
+- o cabeçalho leva, ao lado da data, o botão **Relatório em PDF** (15/12/2026, ADR 0014): baixa o **Relatório Gerencial da classe da página**, na data-base e no conhecimento do contexto da URL. É ação secundária (a primária de cada página fica com o que ela faz). O documento lê os mesmos resultados das abas, sem recalcular: resumo (PL, cota, retorno acumulado, variação do PL, liquidez, concentração, prazo médio), composição, as dez principais posições com custo médio e resultado acumulado, concentração e liquidez, crédito e PDD e vencimentos (só quando a carteira os tem) e as taxas cadastradas. Cada página leva faixa azul e rodapé com o fundo, a data-base e a paginação, e o fim traz a data da geração e a versão dos motores. O arquivo não é guardado: cada clique o gera de novo.
 
 No **Panorama do fundo** (17/11/2026, como no sistema anterior) ficam:
 

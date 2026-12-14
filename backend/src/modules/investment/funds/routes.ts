@@ -11,6 +11,7 @@ import {
   getFundAnalysis,
   getFundEvolution,
   getFundOverview,
+  getFundReport,
   getProvisions,
   listFundOverview,
   postAnnulCostAnchor,
@@ -31,6 +32,7 @@ import {
   fundIdParamsSchema,
   fundOverviewQuerySchema,
   fundPositionParamsSchema,
+  fundReportQuerySchema,
   houseQuerySchema,
   provisionAliasBodySchema,
   provisionAliasParamsSchema,
@@ -126,6 +128,12 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ params: fundIdParamsSchema, query: fundAnalysisQuerySchema }),
   getFundAnalysis,
+);
+fundOverviewRouter.get(
+  '/:id/reports/management',
+  authenticate,
+  validateRequest({ params: fundIdParamsSchema, query: fundReportQuerySchema }),
+  getFundReport,
 );
 fundOverviewRouter.get(
   '/:id/evolution',
