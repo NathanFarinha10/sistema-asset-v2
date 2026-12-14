@@ -76,7 +76,7 @@ export const CREDIT_SUB_TAB_LABELS: Record<string, string> = {
   'quem-carrega': 'Quem carrega',
   'inadimplencia-e-pdd': 'Inadimplência e PDD',
   'simulador-de-pdd': 'Simulador de PDD',
-  'execucao-9514': 'Execução 9.514',
+  'execucao-9514': 'Execução',
 };
 
 export const creditSubTabs = (tab: string): readonly string[] =>
@@ -168,33 +168,6 @@ export const STEP_STATE_LABELS: Record<'done' | 'current' | 'pending', string> =
   current: 'Atual',
   pending: 'Pendente',
 };
-
-/** O que a pessoa precisa olhar numa CCI: o que não fecha, em frases curtas. */
-export function attentionOf(row: CreditRow): string[] {
-  const items: string[] = [];
-  if (!row.confirmada_no_arquivo_mais_recente) {
-    items.push('Não veio no arquivo mais recente da servicer: a posição está sem confirmar.');
-  }
-  if (row.valor_garantia === null) items.push('Sem valor de garantia: o LTV não se calcula.');
-  if (row.avaliacao?.rating.preliminar) {
-    items.push(
-      `Rating preliminar: a cobertura é de ${formatPoints(row.avaliacao.rating.cobertura * 100, 0)}, abaixo do mínimo da metodologia.`
-    );
-  }
-  if (
-    row.parcelas_pagas !== null &&
-    row.parcelas_total !== null &&
-    row.parcelas_pagas > row.parcelas_total
-  ) {
-    items.push(
-      `${formatNumber(row.parcelas_pagas)} parcelas pagas de ${formatNumber(row.parcelas_total)}.`
-    );
-  }
-  if (row.execucao.etapa && row.execucao.dias_na_etapa === null) {
-    items.push('Em execução sem marco datado: os dias na etapa são desconhecidos.');
-  }
-  return items;
-}
 
 export interface CreditFilter {
   search: string;

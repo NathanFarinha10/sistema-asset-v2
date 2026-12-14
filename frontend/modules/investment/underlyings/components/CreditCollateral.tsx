@@ -411,11 +411,6 @@ export function CollateralPanel({
               : []),
           ]}
         />
-        <p className="text-caption text-ink-mute">
-          O colateral necessário é o saldo dividido pelo LTV-alvo, menos o valor do imóvel; o que
-          passa disso pode ser devolvido na próxima reavaliação. Sem laudo, nada se exige (e não se
-          conclui que dá para devolver tudo).
-        </p>
       </PanelSection>
 
       <PanelSection title="Imóvel e laudo">

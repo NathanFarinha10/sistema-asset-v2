@@ -5,9 +5,6 @@ import type { PaymentsSeries, UploadAnalysis } from '../schemas/upload.schemas';
 /** O mês `AAAA-MM` como `MM/AA`, o rótulo curto do eixo. */
 export const shortMonth = (month: string) => `${month.slice(5, 7)}/${month.slice(2, 4)}`;
 
-/** O mês `AAAA-MM` como `MM/AAAA`. */
-export const fullMonth = (month: string) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
-
 /** Quanto o painel mostra de histórico por padrão. */
 export const SERIES_MONTHS = 15;
 
@@ -25,15 +22,6 @@ export function vintageGroups(series: PaymentsSeries): BarGroup[] {
     label: shortMonth(point.mes),
     values: { pago: point.pago, em_aberto: point.em_aberto },
   }));
-}
-
-/** O texto da cobertura de um veículo: o intervalo e os meses que faltam nele. */
-export function coverageText(row: PaymentsSeries['cobertura'][number]): string {
-  const range = `${fullMonth(row.primeiro_mes)} a ${fullMonth(row.ultimo_mes)}`;
-  const missing = row.meses_sem_dado.length;
-  return missing === 0
-    ? `${range}, sem lacunas`
-    : `${range}, faltam ${missing} ${missing === 1 ? 'mês' : 'meses'}: ${row.meses_sem_dado.map(fullMonth).join(', ')}`;
 }
 
 const TOTAL_LABELS: Record<string, string> = {

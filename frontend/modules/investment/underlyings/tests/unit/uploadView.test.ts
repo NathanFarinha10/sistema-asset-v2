@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { PaymentsSeries, UploadAnalysis } from '../../schemas/upload.schemas';
 import {
   blockerOf,
-  coverageText,
   hasChanges,
   receiptGroups,
   reportOf,
@@ -55,19 +54,6 @@ describe('Painel de CCIs › séries de pagamento', () => {
 
   it('monta o rastro com o pago e o que segue em aberto', () => {
     expect(vintageGroups(series)[0].values).toEqual({ pago: 80, em_aberto: 20 });
-  });
-
-  it('descreve a cobertura com as lacunas', () => {
-    const base = {
-      veiculo: 'V',
-      primeiro_mes: '2026-01',
-      ultimo_mes: '2026-04',
-      meses_com_dado: 3,
-    };
-    expect(coverageText({ ...base, meses_sem_dado: [] })).toBe('01/2026 a 04/2026, sem lacunas');
-    expect(coverageText({ ...base, meses_sem_dado: ['2026-03'] })).toBe(
-      '01/2026 a 04/2026, faltam 1 mês: 03/2026'
-    );
   });
 });
 

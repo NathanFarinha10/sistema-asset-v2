@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const { role } = await getHubContext();
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={page.label} question={page.question} />
+      <PageHeader title={page.label} />
       <Tabs label="Visões de CCIs" items={[...VIEWS]} activeId={view} />
       {view === 'metodologia' ? (
         <CreditMethodology canManage={canDo(role, 'gerir_credito')} />

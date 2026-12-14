@@ -320,10 +320,6 @@ export function DecisionsPanel({
               : []),
           ]}
         />
-        <p className="text-caption text-ink-mute">
-          A servicer não manda DSCR nem as notas qualitativas: elas vêm daqui. O critério sem nota
-          sai da conta (o rating aparece como preliminar); não vale zero.
-        </p>
       </PanelSection>
 
       <PanelSection title="Histórico das decisões">

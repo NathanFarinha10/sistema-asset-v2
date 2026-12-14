@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { CreditRow } from '../../schemas/credit.schemas';
 import {
   APPROVAL_REQUIRED_KINDS,
-  attentionOf,
   creditSubTabs,
   defaultCreditSubTab,
   EXECUTION_STAGE_OPTIONS,
@@ -139,39 +138,6 @@ describe('formatação', () => {
     expect(fieldLabel('outroCampo')).toBe('outroCampo');
     expect(pendencyLabel('cci_ausente_no_arquivo')).toBe('Sumiu do arquivo da servicer');
     expect(pendencyLabel('novo')).toBe('novo');
-  });
-});
-
-describe('o que olhar numa CCI', () => {
-  it('uma CCI sem nenhum problema não tem aviso', () => {
-    expect(attentionOf(row({ id: 'a' }))).toEqual([]);
-  });
-
-  it('diz o que não fecha: sem confirmar, sem garantia, parcelas, execução sem marco', () => {
-    const messages = attentionOf(
-      row({
-        id: 'a',
-        confirmada_no_arquivo_mais_recente: false,
-        valor_garantia: null,
-        parcelas_pagas: 132,
-        parcelas_total: 120,
-        execucao: {
-          ciclo: 'ordinary',
-          ciclo_rotulo: 'Execução extrajudicial',
-          etapa: 'notificacao',
-          etapa_rotulo: 'Notificação',
-          dias_na_etapa: null,
-          meta_dias: 30,
-          dias_acima_da_meta: null,
-          fora_do_fluxo: null,
-        },
-      })
-    );
-    expect(messages).toHaveLength(4);
-    expect(messages.join(' ')).toMatch(/sem confirmar/);
-    expect(messages.join(' ')).toMatch(/LTV não se calcula/);
-    expect(messages.join(' ')).toMatch(/132 parcelas pagas de 120/);
-    expect(messages.join(' ')).toMatch(/dias na etapa são desconhecidos/);
   });
 });
 

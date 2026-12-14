@@ -9,7 +9,7 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatMillions, formatNumber } from '@/shared/utils/format';
 
 import { getPaymentsSeries } from '../services/upload.service';
-import { coverageText, receiptGroups, vintageGroups } from '../utils/uploadView';
+import { receiptGroups, vintageGroups } from '../utils/uploadView';
 
 const ALL = '__todos__';
 
@@ -27,7 +27,7 @@ const VINTAGE_SERIES = [
 /**
  * Recebimentos por mês e rastro de inadimplência por safra de vencimento, do arquivo de pagamentos
  * (Operação › Monitoramento › CCIs). A tela lê as séries prontas do servidor; o mês sem dado aparece
- * como lacuna (`*`), nunca como zero, e a cobertura diz quais meses faltam.
+ * como lacuna (`*`), nunca como zero.
  */
 export function CreditCashPanel({ refresh }: { refresh: number }) {
   const [vehicle, setVehicle] = useState<string>(ALL);
@@ -53,7 +53,7 @@ export function CreditCashPanel({ refresh }: { refresh: number }) {
     );
   }
 
-  const { recebimentos, rastro, cobertura } = series;
+  const { recebimentos, rastro } = series;
   const withGaps = recebimentos.pontos.some((point) => !point.conhecido);
 
   return (
@@ -113,21 +113,6 @@ export function CreditCashPanel({ refresh }: { refresh: number }) {
           />
         </section>
       ) : null}
-
-      <section
-        aria-label="Cobertura do histórico de pagamentos"
-        className="flex flex-col gap-2 rounded-lg border border-hairline bg-canvas p-4"
-      >
-        <h3 className="text-heading-md text-ink-heading">Cobertura do histórico</h3>
-        <ul className="flex flex-col gap-1 text-body-md text-ink-secondary">
-          {cobertura.map((row) => (
-            <li key={row.veiculo}>
-              <span className="font-medium text-ink">{row.veiculo}</span>:{' '}
-              <span className="tnum">{coverageText(row)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

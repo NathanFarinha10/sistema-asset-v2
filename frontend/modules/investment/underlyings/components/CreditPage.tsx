@@ -12,12 +12,11 @@ import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { SubTabs, Tabs } from '@/shared/components/ui/Tabs';
 import { IDENTIFIER_KIND_LABELS, vocabularyLabel } from '@/shared/config/instruments';
 import { entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
-import { formatCurrency, formatDate, formatMillions, formatNumber } from '@/shared/utils/format';
+import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import { useCreditDetail } from '../hooks/useCreditDetail';
 import type { CreditDetail } from '../schemas/credit.schemas';
 import {
-  attentionOf,
   CREDIT_SUB_TAB_LABELS,
   creditSubTabs,
   defaultCreditSubTab,
@@ -47,35 +46,10 @@ interface Editable {
 
 const ratingLabel = (detail: CreditDetail) => detail.avaliacao?.rating.publicado ?? '—';
 
-/** A ficha da CCI com o que a leitura já sabe: a lista de "a olhar" sai das mesmas regras da lista. */
-function toRow(detail: CreditDetail) {
-  return { ...detail.lastro, avaliacao: detail.avaliacao };
-}
-
 function Panorama({ detail }: { detail: CreditDetail }) {
   const credit = detail.lastro;
-  const assessment = detail.avaliacao;
-  const attention = attentionOf(toRow(detail));
   return (
     <div className="flex flex-col gap-6">
-      {attention.length > 0 || detail.pendencias.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-canvas p-4">
-          <h3 className="text-heading-md text-ink-heading">A olhar</h3>
-          <ul className="flex flex-col gap-1 text-body-md text-ink-secondary">
-            {attention.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-            {detail.pendencias.length > 0 ? (
-              <li>
-                <span className="tnum font-medium text-ink">
-                  {formatNumber(detail.pendencias.length)}
-                </span>{' '}
-                pendência(s) aberta(s) na fila de Monitoramento. Estão na aba Governança.
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ) : null}
       <PanelSection title="Condições">
         <FactList
           items={[
@@ -99,13 +73,6 @@ function Panorama({ detail }: { detail: CreditDetail }) {
           ]}
         />
       </PanelSection>
-      {assessment ? (
-        <p className="text-caption text-ink-mute">
-          Rating e provisão da execução do motor de{' '}
-          {formatDate(assessment.execucao.data_referencia)} (metodologia{' '}
-          {assessment.execucao.metodologia}).
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -194,53 +161,25 @@ function Analysis({ detail, canManage, onChanged }: { detail: CreditDetail } & E
           {
             label: 'Rating publicado',
             value: rating.publicado ?? '—',
-            context: rating.preliminar ? 'Preliminar: cobertura abaixo do mínimo' : rating.grau,
-            status: rating.preliminar ? 'estimated' : undefined,
+            context: rating.preliminar ? undefined : rating.grau,
           },
           {
             label: 'Nota composta',
             value: formatScore(rating.nota),
-            context: rating.calculado ? `Calculado: ${rating.calculado}` : 'Nada pôde ser avaliado',
+            context: rating.calculado ? undefined : 'Nada pôde ser avaliado',
           },
-          {
-            label: 'Cobertura',
-            value: formatPoints(rating.cobertura * 100, 0),
-            context: 'Parte do peso que tinha nota',
-          },
+          { label: 'Cobertura', value: formatPoints(rating.cobertura * 100, 0) },
           {
             label: 'Spread indicativo',
             value: rating.spread_bps !== null ? `${formatNumber(rating.spread_bps)} bps` : '—',
-            context: 'Sobre a NTN-B',
           },
         ]}
       />
-      {rating.preliminar ? (
-        <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
-          O rating é preliminar: só o LTV e os dias de atraso têm nota. O DSCR e os critérios
-          qualitativos (garantia, devedor, estrutura) ainda não foram lançados, e o critério sem
-          nota sai da conta; não vale zero.
-        </p>
-      ) : null}
       {rating.comite ? (
         <p className="text-body-md text-ink-secondary">
           Rating do comitê: <span className="font-medium">{rating.comite}</span>. Ele prevalece na
           exibição e não apaga o calculado ({rating.calculado ?? '—'}).
         </p>
-      ) : null}
-      {rating.tetos.length > 0 ? (
-        <PanelSection title="Tetos que limitam o rating">
-          <ul className="flex flex-col gap-1 text-body-md text-ink-secondary">
-            {rating.tetos.map((cap) => (
-              <li key={cap.motivo}>
-                <span className="tnum font-medium text-ink">{cap.rating}</span>: {cap.motivo}
-              </li>
-            ))}
-          </ul>
-          <p className="text-caption text-ink-mute">
-            O teto limita por cima, não é desconto: a nota continua visível, e o rating publicado é
-            o menor entre a banda da nota e o teto.
-          </p>
-        </PanelSection>
       ) : null}
       <PanelSection title="Nota por pilar e critério">
         <DataTable
@@ -287,11 +226,6 @@ function Analysis({ detail, canManage, onChanged }: { detail: CreditDetail } & E
           ]}
         />
       </PanelSection>
-      <p className="text-caption text-ink-mute">
-        Metodologia {assessment.execucao.metodologia}. A nota de cada pilar é a média ponderada dos
-        critérios que têm nota; a nota composta, a dos pilares que têm nota, com o peso
-        redistribuído.
-      </p>
       <DecisionsPanel detail={detail} canManage={canManage} onChanged={onChanged} />
     </div>
   );
@@ -364,12 +298,7 @@ function Governance({ detail, canManage, onChanged }: { detail: CreditDetail } &
             {
               key: 'fonte',
               header: 'Origem',
-              render: (row) => (
-                <span className="inline-flex items-center gap-2">
-                  <StatusSeal status="manual" compact />
-                  {sourceLabel(row.fonte)}
-                </span>
-              ),
+              render: (row) => sourceLabel(row.fonte),
             },
             { key: 'motivo', header: 'Motivo', render: (row) => row.motivo },
             ...(canManage
@@ -389,10 +318,6 @@ function Governance({ detail, canManage, onChanged }: { detail: CreditDetail } &
               : []),
           ]}
         />
-        <p className="text-caption text-ink-mute">
-          A correção vale sobre a servicer até ser solta; se a servicer discordar, abre-se uma
-          pendência.
-        </p>
       </PanelSection>
       <PanelSection title="Marcos da execução">
         <DataTable
@@ -520,10 +445,6 @@ function Registry({ detail }: { detail: CreditDetail }) {
             },
           ]}
         />
-        <p className="text-caption text-ink-mute">
-          Cada linha é o que o sistema soube em um momento. Corrigir um fato fecha o conhecimento da
-          linha antiga e abre outra: nada se apaga.
-        </p>
       </PanelSection>
     </div>
   );
@@ -574,44 +495,37 @@ export function CreditPage({
   const figures: Figure[] = [
     {
       label: 'Saldo devedor',
-      value: formatMillions(credit.saldo_devedor),
-      context: `${formatCurrency(credit.saldo_devedor)} · data-base ${formatDate(credit.data_base)}`,
+      value: formatCurrency(credit.saldo_devedor),
     },
     {
       label: 'Atraso',
       value: credit.dias_atraso !== null ? `${formatNumber(credit.dias_atraso)} d` : '—',
-      context:
-        credit.valor_inadimplente !== null
-          ? `Vencido: ${formatCurrency(credit.valor_inadimplente)}`
-          : undefined,
+    },
+    {
+      label: 'Valor vencido',
+      value: credit.valor_inadimplente !== null ? formatCurrency(credit.valor_inadimplente) : '—',
     },
     {
       label: 'LTV',
       value: formatPoints(assessment?.ltv),
-      context:
-        credit.valor_garantia !== null
-          ? `Garantia ${formatCurrency(credit.valor_garantia)}`
-          : 'Sem valor de garantia',
+      context: credit.valor_garantia !== null ? undefined : 'Sem valor de garantia',
     },
     {
       label: 'Rating',
       value: ratingLabel(detail),
       context: assessment
         ? assessment.rating.preliminar
-          ? 'Preliminar'
+          ? undefined
           : (assessment.rating.grau ?? undefined)
         : 'Sem execução do motor',
-      status: assessment?.rating.preliminar ? 'estimated' : undefined,
     },
     {
-      label: 'Execução 9.514',
+      label: 'Execução',
       value: credit.execucao.etapa ? credit.execucao.etapa_rotulo : 'Fora',
       context:
         credit.execucao.dias_na_etapa !== null
           ? `${formatNumber(credit.execucao.dias_na_etapa)} dias na etapa`
-          : credit.execucao.etapa
-            ? 'Dias na etapa desconhecidos'
-            : undefined,
+          : undefined,
     },
   ];
 
@@ -645,13 +559,11 @@ export function CreditPage({
           }))}
         />
       ) : null}
-      <div className="flex flex-col gap-2">
-        <h2 className="text-heading-lg text-ink-heading">
-          {active?.label}
-          {activeSub ? ` › ${CREDIT_SUB_TAB_LABELS[activeSub] ?? activeSub}` : ''}
-        </h2>
-        {active?.question ? <p className="text-body-lg text-ink-mute">{active.question}</p> : null}
-      </div>
+      {activeSub && subTabs.length > 0 ? null : (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-heading-lg text-ink-heading">{active?.label}</h2>
+        </div>
+      )}
       {tab === 'panorama' ? <Panorama detail={detail} /> : null}
       {tab === 'carteira' && activeSub ? (
         <Portfolio detail={detail} sub={activeSub} canManage={canManage} onChanged={reload} />

@@ -37,7 +37,6 @@ export function PddPanel({ detail }: { detail: CreditDetail }) {
   }
   const provision = assessment.provisao;
   const scale = methodology?.status === 'ready' ? methodology.data : null;
-  const own = scale?.regua_de_provisao.find((band) => band.id === provision.faixa);
   const vehicleScale = credit.veiculo ? scale?.reguas_por_veiculo[credit.veiculo.nome] : undefined;
 
   return (
@@ -47,27 +46,24 @@ export function PddPanel({ detail }: { detail: CreditDetail }) {
           {
             label: 'Provisão',
             value: formatCurrency(provision.valor),
-            context: `${formatPoints(provision.percentual)} do saldo · faixa ${own?.rotulo ?? provision.faixa}`,
-            status: 'managerial',
           },
           {
             label: 'Saldo líquido',
             value: formatCurrency(credit.saldo_devedor - provision.valor),
-            context: `Saldo ${formatCurrency(credit.saldo_devedor)}`,
           },
           {
             label: 'Dias usados',
             value: `${formatNumber(provision.dias_usados)} d`,
             context: provision.arrastada
               ? `Próprios: ${formatNumber(provision.dias_proprios)} d (arrastada)`
-              : 'Os da própria CCI',
+              : undefined,
           },
           {
             label: 'Efeito do arrasto',
             value: formatCurrency(provision.efeito_do_arrasto),
             context: provision.arrastada
               ? 'O pior atraso do devedor contamina esta CCI'
-              : 'Sem arrasto',
+              : undefined,
           },
         ]}
       />
@@ -104,13 +100,6 @@ export function PddPanel({ detail }: { detail: CreditDetail }) {
             ],
           ]}
         />
-        {scale ? (
-          <p className="text-caption text-ink-mute">
-            Elegível: até {formatNumber(scale.elegibilidade.atraso_maximo_dias)} dias de atraso e
-            LTV de até {formatPoints(scale.elegibilidade.ltv_maximo, 0)} (metodologia {scale.versao}
-            ). A decisão do analista prevalece, explícita.
-          </p>
-        ) : null}
       </PanelSection>
       <PanelSection title="A régua de provisão">
         {methodology?.status === 'loading' ? <LoadingSkeleton variant="table" rows={4} /> : null}
@@ -118,36 +107,30 @@ export function PddPanel({ detail }: { detail: CreditDetail }) {
           <ErrorState code={methodology.code}>{methodology.message}</ErrorState>
         ) : null}
         {scale ? (
-          <>
-            <DataTable
-              caption="Régua de provisão por faixa de atraso"
-              rows={scale.regua_de_provisao}
-              getRowKey={(row) => row.id}
-              selectedKey={provision.faixa}
-              density="dense"
-              maxHeight={420}
-              columns={[
-                { key: 'faixa', header: 'Faixa', render: (row) => row.rotulo },
-                {
-                  key: 'pct',
-                  header: 'Percentual',
-                  numeric: true,
-                  render: (row) => formatPoints(vehicleScale?.sem_provisao ? 0 : row.percentual),
-                },
-                {
-                  key: 'valor',
-                  header: 'Nesta CCI',
-                  numeric: true,
-                  render: (row) =>
-                    row.id === provision.faixa ? formatCurrency(provision.valor) : null,
-                },
-              ]}
-            />
-            <p className="text-caption text-ink-mute">
-              A régua é a versão {scale.versao} da metodologia, calibrada (não interpolada): salta
-              de 62,25% para 94,96% entre 240 e 270 dias. A provisão não olha a garantia.
-            </p>
-          </>
+          <DataTable
+            caption="Régua de provisão por faixa de atraso"
+            rows={scale.regua_de_provisao}
+            getRowKey={(row) => row.id}
+            selectedKey={provision.faixa}
+            density="dense"
+            maxHeight={420}
+            columns={[
+              { key: 'faixa', header: 'Faixa', render: (row) => row.rotulo },
+              {
+                key: 'pct',
+                header: 'Percentual',
+                numeric: true,
+                render: (row) => formatPoints(vehicleScale?.sem_provisao ? 0 : row.percentual),
+              },
+              {
+                key: 'valor',
+                header: 'Nesta CCI',
+                numeric: true,
+                render: (row) =>
+                  row.id === provision.faixa ? formatCurrency(provision.valor) : null,
+              },
+            ]}
+          />
         ) : null}
       </PanelSection>
     </div>
@@ -188,14 +171,12 @@ export function ExecutionPanel({
   return (
     <div className="flex flex-col gap-4">
       {action}
-      <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
-        {status.etapa_rotulo}
-        {status.dias_na_etapa !== null
-          ? `: ${formatNumber(status.dias_na_etapa)} dias na etapa${
-              status.meta_dias !== null ? ` (meta: ${formatNumber(status.meta_dias)})` : ''
-            }.`
-          : '. Não há marco datado desta etapa: os dias na etapa são desconhecidos, e não 0.'}
-      </p>
+      {status.dias_na_etapa !== null ? (
+        <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
+          {status.etapa_rotulo}: {formatNumber(status.dias_na_etapa)} dias na etapa
+          {status.meta_dias !== null ? ` (meta: ${formatNumber(status.meta_dias)})` : ''}.
+        </p>
+      ) : null}
       <DataTable
         caption="Etapas da execução da garantia"
         rows={steps}
@@ -238,10 +219,6 @@ export function ExecutionPanel({
           },
         ]}
       />
-      <p className="text-caption text-ink-mute">
-        As metas são internas, em dias corridos, e não prazos legais: os da Lei 9.514/97 (depois da
-        Lei 14.711/2023) só entram quando o jurídico os confirmar.
-      </p>
     </div>
   );
 }
@@ -280,26 +257,15 @@ export function ProvisionSimulator({ detail }: { detail: CreditDetail }) {
           {
             label: 'Provisão atual',
             value: formatCurrency(simulation.provisao_atual),
-            context: `Saldo ${formatCurrency(simulation.saldo_devedor)}`,
           },
           {
             label: 'Provisão simulada',
             value: formatCurrency(simulation.provisao_simulada),
-            context: `${formatNumber(simulation.grupos_simulados)} devedor(es) com cenário`,
-            status: simulation.grupos_simulados > 0 ? 'estimated' : undefined,
           },
-          {
-            label: 'Diferença',
-            value: formatCurrency(simulation.diferenca),
-            context: 'Simulada menos atual',
-          },
+          { label: 'Diferença', value: formatCurrency(simulation.diferenca) },
         ]}
       />
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-body-md text-ink-mute">
-          Escolha a faixa para onde mover o devedor. O cálculo é sobre o saldo do devedor inteiro,
-          porque a faixa vale para todas as CCIs dele. Nada é gravado.
-        </p>
+      <div className="flex justify-end">
         <Button
           variant="secondary"
           onClick={() => setScenarios({})}
