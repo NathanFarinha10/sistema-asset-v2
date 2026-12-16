@@ -55,7 +55,7 @@ function FeeRow({
           <Pill className="ml-2">{FEE_BASE_LABELS[fee.base] ?? fee.base}</Pill>
           {fee.classe ? (
             <Pill tone="tag" className="ml-1">
-              Classe: {fee.classe.nome ?? '—'}
+              Subclasse: {fee.classe.nome ?? '—'}
             </Pill>
           ) : null}
         </div>

@@ -121,7 +121,7 @@ export function HouseOverview({ ExposureEvolution }: HouseOverviewProps) {
           {
             label: 'Fundos',
             value: formatNumber(h.fundos),
-            context: `${formatNumber(h.classes)} classes`,
+            context: `${formatNumber(h.classes)} subclasses`,
           },
           ...comparisonFigures(h),
         ]}

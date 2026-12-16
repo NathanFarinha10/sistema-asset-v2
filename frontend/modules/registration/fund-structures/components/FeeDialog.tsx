@@ -107,7 +107,7 @@ export function FeeDialog({ fundId, fundName, types, classes, onClose, onSaved }
               <option value="">O fundo todo</option>
               {classes.map((klass) => (
                 <option key={klass.id} value={klass.id}>
-                  Classe: {klass.nome}
+                  Subclasse: {klass.nome}
                 </option>
               ))}
             </Select>

@@ -211,7 +211,7 @@ export function ManagerPage({
           {
             label: 'Fundos',
             value: formatNumber(h.fundos),
-            context: `${formatNumber(h.classes)} classes`,
+            context: `${formatNumber(h.classes)} subclasses`,
           },
           {
             label: 'Última carteira',
