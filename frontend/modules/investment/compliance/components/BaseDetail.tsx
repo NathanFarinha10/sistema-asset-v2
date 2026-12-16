@@ -23,7 +23,7 @@ import { ToneBadge } from './ToneBadge';
 
 export interface BaseDetailProps {
   row: BaseRow;
-  /** A base só leva título quando o fundo tem mais de uma avaliada (várias classes). */
+  /** A base só leva título quando o fundo tem mais de uma avaliada (várias subclasses). */
   showTitle?: boolean;
   /** Sem `onClose`, o botão de fechar não aparece (o detalhe é a própria página). */
   onClose?: () => void;
@@ -175,7 +175,7 @@ export function BaseDetail({ row, showTitle = false, onClose }: BaseDetailProps)
               columns={[
                 {
                   key: 'classe',
-                  header: 'Classe',
+                  header: 'Subclasse',
                   render: (item) => item.classe ?? null,
                 },
                 {

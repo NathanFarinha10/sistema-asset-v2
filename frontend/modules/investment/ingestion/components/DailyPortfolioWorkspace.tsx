@@ -92,7 +92,7 @@ export function DailyPortfolioWorkspace({
           </Select>
         </Field>
         {chosen ? (
-          <Field label="Classe">
+          <Field label="Subclasse">
             <Select value={chosen.id} onChange={(event) => select({ classe: event.target.value })}>
               {data.classes
                 .filter((item) => item.fundo_id === chosen.fundo_id)
@@ -107,7 +107,7 @@ export function DailyPortfolioWorkspace({
       </div>
       {!chosen ? (
         <EmptyState title="Selecione um fundo">
-          Escolha o fundo e a classe para subir uma carteira. A data vem do próprio XML.
+          Escolha o fundo e a subclasse para subir uma carteira. A data vem do próprio XML.
         </EmptyState>
       ) : null}
       {chosen && !date ? (
@@ -158,7 +158,7 @@ export function DailyPortfolioWorkspace({
       {chosen && date ? (
         <div>
           <Button variant="ghost" onClick={() => select({ day: null })}>
-            Voltar às carteiras da classe
+            Voltar às carteiras da subclasse
           </Button>
         </div>
       ) : null}

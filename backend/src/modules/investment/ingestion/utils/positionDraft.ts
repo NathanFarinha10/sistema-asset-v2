@@ -27,11 +27,11 @@ import {
 import { normalizeLines } from './anbima/normalize';
 import type { ParsedFund } from './anbima/parser';
 
-/** O cadastro mestre como a ingestão o consulta: fundos, classes e correspondência. */
+/** O cadastro mestre como a ingestão o consulta: fundos, subclasses e correspondência. */
 export interface RegistrySnapshot {
   fundsByCnpj: ReadonlyMap<string, { fundId: string; classes: FundClassRef[] }>;
   correspondence: CorrespondenceIndex;
-  /** ISINs das classes de todos os fundos da casa (ISIN suspeito em título privado). */
+  /** ISINs das subclasses de todos os fundos da casa (ISIN suspeito em título privado). */
   houseClassIsins: ReadonlySet<string>;
 }
 
@@ -74,7 +74,7 @@ export interface PositionDraft {
   issues: MatchIssue[];
   /**
    * De que fonte é a carteira e se é reconstrução do sistema anterior. Cada fonte é uma série:
-   * a versão nova fecha só a anterior da mesma fonte, classe e dia. Ausente = XML lido agora.
+   * a versão nova fecha só a anterior da mesma fonte, subclasse e dia. Ausente = XML lido agora.
    */
   provenance?: PositionProvenance;
   /**
@@ -112,11 +112,11 @@ export const ASSET_CLASS_OF: Record<AnbimaLineBlock, AnbimaAssetClass> = {
 };
 
 /**
- * Monta a carteira de um `<fundo>` lido (função pura): normaliza, confere, casa a classe e
+ * Monta a carteira de um `<fundo>` lido (função pura): normaliza, confere, casa a subclasse e
  * cada linha com o cadastro e decide se ela pode ser publicada.
  *
- * - **Pendente** quando o leitor achou erro ou a classe não casou: o dia fica guardado, mas
- *   não é publicado como ABOR daquela classe.
+ * - **Pendente** quando o leitor achou erro ou a subclasse não casou: o dia fica guardado, mas
+ *   não é publicado como ABOR daquela subclasse.
  * - **Linha sem par ou em conflito não impede a publicação.** Ela fica sem instrumento e vira
  *   pendência; nada vira instrumento automático (ADR 0005), e a ingestão não grava na
  *   tabela de correspondência (é do cadastro).
@@ -238,15 +238,15 @@ export function issueToFinding(issue: MatchIssue, fundIndex: number): IngestionF
     case 'classe_nao_casada': {
       const why: Record<string, string> = {
         isin_de_preenchimento:
-          'O header traz um ISIN de preenchimento; a classe precisa ser indicada no cadastro.',
-        isin_sem_classe: 'O ISIN do header não é de nenhuma classe cadastrada do fundo.',
-        sem_isin: 'O header não traz o ISIN da classe.',
+          'O header traz um ISIN de preenchimento; a subclasse precisa ser indicada no cadastro.',
+        isin_sem_classe: 'O ISIN do header não é de nenhuma subclasse cadastrada do fundo.',
+        sem_isin: 'O header não traz o ISIN da subclasse.',
       };
       return {
         code: issue.kind,
         severity: 'erro',
         path: `${fundPath}/header/isin`,
-        message: why[issue.reason] ?? 'A classe do header não casou com o cadastro.',
+        message: why[issue.reason] ?? 'A subclasse do header não casou com o cadastro.',
         ...(issue.headerIsin ? { value: issue.headerIsin } : {}),
         details: { motivo: issue.reason },
       };

@@ -64,7 +64,7 @@ interface Informing {
 }
 
 /**
- * Operação › Backoffice › Preços: todo ativo da carteira mais recente de cada classe até a data,
+ * Gestão › Backoffice › Preços: todo ativo da carteira mais recente de cada subclasse até a data,
  * o preço que a hierarquia escolhe, de qual fonte e com que marca. A tela lê o resultado.
  */
 export function PricesWorkspace({ title, question, canWrite, asOf }: PricesWorkspaceProps) {

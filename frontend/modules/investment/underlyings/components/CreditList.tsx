@@ -27,7 +27,7 @@ const loadSeries = () => getCreditSeries(new URLSearchParams());
 const ALL = '__todos__';
 
 /**
- * Operação › Ativos › Lastros: as CCIs que os fundos carregam. Os fatos vêm da servicer (por
+ * Gestão › Ativos › Lastros: as CCIs que os fundos carregam. Os fatos vêm da servicer (por
  * data-base), e o rating e a provisão, da última execução do motor de crédito: a tela lê o resultado
  * e não refaz a conta (ADR 0008). A linha abre a página do lastro.
  */

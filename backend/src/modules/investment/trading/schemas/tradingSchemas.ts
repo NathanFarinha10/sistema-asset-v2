@@ -35,13 +35,13 @@ export const listOperationsQuerySchema = z.object({
 export type ListOperationsQuery = z.output<typeof listOperationsQuerySchema>;
 
 export const previewQuerySchema = z.object({
-  classe_id: z.uuid('Informe um id de classe válido'),
+  classe_id: z.uuid('Informe um id de subclasse válido'),
   valor: z.coerce.number().positive('O valor tem de ser positivo').optional(),
 });
 export type PreviewQuery = z.output<typeof previewQuerySchema>;
 
 export const newOperationBodySchema = z.object({
-  classe_id: z.uuid('Informe um id de classe válido'),
+  classe_id: z.uuid('Informe um id de subclasse válido'),
   lado: z.enum(SIDES, { message: 'O lado é compra ou venda' }),
   segmento: z.enum(SEGMENTS, { message: 'Segmento inválido' }),
   /** Quem solicita decide se a operação vai ao comitê (sem alçada, 15/12/2026). */

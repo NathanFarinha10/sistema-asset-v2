@@ -25,7 +25,7 @@ import {
 import { AnnulModal } from './AnnulModal';
 import { ToneBadge } from './ToneBadge';
 
-/** A chave (`<classe>#<versão>#<data>`) leva tudo o que define o recurso. */
+/** A chave (`<subclasse>#<versão>#<data>`) leva tudo o que define o recurso. */
 const loadClass = (key: string) => {
   const [classId = '', , asOf = ''] = key.split('#');
   return getClassDetail(classId, asOf || null);
@@ -59,7 +59,7 @@ export interface ClassDetailProps {
   onChanged: () => void;
 }
 
-/** A classe aberta: resumo da concentração, cotistas, papéis sem posição e movimentações. */
+/** A subclasse aberta: resumo da concentração, cotistas, papéis sem posição e movimentações. */
 export function ClassDetail({
   classId,
   asOf,
@@ -248,7 +248,7 @@ export function ClassDetail({
 
   return (
     <section
-      aria-label={`Detalhe da classe ${current.classe}`}
+      aria-label={`Detalhe da subclasse ${current.classe}`}
       className="flex flex-col gap-6 rounded-lg border border-hairline bg-canvas p-5"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -333,7 +333,7 @@ export function ClassDetail({
           caption={`Cotistas de ${current.classe} com posição`}
           rows={current.cotistas}
           getRowKey={(row) => row.papel_id ?? row.nome}
-          emptyMessage="Nenhum cotista com posição nesta classe."
+          emptyMessage="Nenhum cotista com posição nesta subclasse."
           columns={holderColumns}
         />
       </Section>
@@ -341,7 +341,7 @@ export function ClassDetail({
       {current.papeis_sem_posicao.length > 0 ? (
         <Section title="Papéis sem posição">
           <p className="text-caption text-ink-mute">
-            Têm o papel de cotista na classe, mas nenhuma movimentação lançada.
+            Têm o papel de cotista na subclasse, mas nenhuma movimentação lançada.
           </p>
           <ul className="flex flex-col gap-1">
             {current.papeis_sem_posicao.map((item) => (
@@ -367,7 +367,7 @@ export function ClassDetail({
             caption={`Movimentações de ${current.classe}`}
             rows={current.movimentacoes}
             getRowKey={(row) => row.id}
-            emptyMessage="Nenhuma movimentação lançada nesta classe."
+            emptyMessage="Nenhuma movimentação lançada nesta subclasse."
             columns={movementColumns}
           />
         </Section>

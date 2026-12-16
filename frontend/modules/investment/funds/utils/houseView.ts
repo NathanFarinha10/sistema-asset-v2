@@ -20,7 +20,7 @@ const csvCell = (value: string | number | null) => {
 export function houseCsv(h: HouseOverview): string {
   const header = [
     'Fundo',
-    'Classe',
+    'Subclasse',
     'Gestora',
     'Data da carteira',
     'Fonte',

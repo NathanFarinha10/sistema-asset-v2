@@ -29,7 +29,7 @@ O que já existe na plataforma nova e deve ser reaproveitado:
 
 - **Pessoas e cotistas:** Cadastro › Pessoas, com papéis (cotista, contato, contraparte…),
   KYC e documentos.
-- **Esteira e comitê:** Operação › Trading, onde a operação nasce. A prospecção deve
+- **Esteira e comitê:** Gestão › Trading, onde a operação nasce. A prospecção deve
   desaguar nela.
 - **Atividades:** tarefas com dono, prazo e fila; a tarefa comercial deve ser uma atividade.
 - **Fundos e classes:** Cadastro › Fundos e Classes; a captação e o PL vêm da carteira.

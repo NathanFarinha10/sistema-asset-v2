@@ -44,3 +44,9 @@ O HighSDK tem quatro domínios (`registration`, `opportunity`, `management`, `ta
 - **Relatórios** ficam para outro momento, e as Configurações foram retiradas.
 - **Auditoria de verdade:** trilha só de acréscimo (`audit_events`) das escritas e dos acessos, sem guardar o conteúdo enviado, visível só com `ver_auditoria` (Administrador e Diretor de risco e compliance). Detalhes em `backend/src/modules/management/README.md`.
 - **Acesso editável (2026-12-08):** o padrão de capacidades e de visibilidade de páginas continua no código; o Administrador ajusta por papel (editar e ver) e abre exceção por pessoa (editar), e o banco guarda só os ajustes. Esconder página vale só na tela. Administrador e Desenvolvimento não se editam. Detalhes em `backend/src/modules/management/README.md`.
+
+## Adendo (2026-12-16): os nomes na barra lateral
+
+- **Só o rótulo mudou:** a seção que se chamava **Operação** passa a se chamar **Gestão**, e a que se chamava **Gestão** passa a se chamar **Admin**. Os ids (`operacao`, `gestao`), as rotas (`/operacao`, `/gestao`), os route groups e os domínios do código (`investment`, `management`) ficam como estavam.
+- **Gestão não é mais só a seção de usuários:** a palavra "Gestão" também nomeia a área de equipe (fila de tarefas), o papel Diretor de gestão e a Gestão Diária (hoje Nova Carteira). Ao ler "Gestão" num texto, o contexto diz qual é: a seção da barra, a área de equipe ou o papel.
+- Os textos dos ADRs anteriores seguem com os nomes da época; os caminhos "Operação › …" e "Gestão › …" da documentação viva foram atualizados para "Gestão › …" e "Admin › …".

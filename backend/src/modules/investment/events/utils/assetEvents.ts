@@ -1,5 +1,5 @@
 /**
- * Eventos de ativos (Operação › Backoffice › Eventos, fase B; decisões do usuário de
+ * Eventos de ativos (Gestão › Backoffice › Eventos, fase B; decisões do usuário de
  * 15/11/2026). Função pura: confere o evento antes de pedir e de novo antes de aprovar. O
  * sistema anterior não tinha evento de ativo (pacote atividades): é construção nova.
  *

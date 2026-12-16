@@ -6,7 +6,7 @@ import { getEvents, getExport, getOptions } from './controllers/auditController'
 import { eventsQuerySchema, exportQuerySchema } from './schemas/auditSchemas';
 
 /**
- * Gestão › Auditoria: a trilha de ações e acessos. Só leitura, e só de quem tem `ver_auditoria`
+ * Admin › Auditoria: a trilha de ações e acessos. Só leitura, e só de quem tem `ver_auditoria`
  * (Administrador e Diretor de risco e compliance). Não há rota que altere ou apague uma linha:
  * a trilha só recebe acréscimos, gravados por `@shared/database/auditLog` (o `auditTrail` e o
  * módulo de acesso).

@@ -115,7 +115,7 @@ export async function endFee(id: string, until: string, by: string | null, now: 
   });
 }
 
-/** Os nomes das classes (o nome vigente), para dizer a que classe a taxa se aplica. */
+/** Os nomes das subclasses (o nome vigente), para dizer a que subclasse a taxa se aplica. */
 export async function classNames(fundId: string) {
   const rows = await prisma.fundClassVersion.findMany({
     where: { knownTo: null, fundClass: { fundId } },

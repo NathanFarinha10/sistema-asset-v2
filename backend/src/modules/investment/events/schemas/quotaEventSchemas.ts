@@ -5,11 +5,11 @@ import { QUOTA_EVENT_KINDS } from '@shared/domain/quotaEvents';
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
 const positive = z.number({ message: 'Informe um número' }).positive('O valor tem de ser positivo');
 
-export const classIdParamsSchema = z.object({ id: z.uuid('Informe um id de classe válido') });
+export const classIdParamsSchema = z.object({ id: z.uuid('Informe um id de subclasse válido') });
 export const eventIdParamsSchema = z.object({ id: z.uuid('Informe um id de evento válido') });
 
 export const previewBodySchema = z.object({
-  classe_id: z.uuid('Escolha a classe'),
+  classe_id: z.uuid('Escolha a subclasse'),
   tipo: z.enum(['amortizacao', 'rendimento'], {
     message: 'A lista é de amortização ou rendimento',
   }),
@@ -18,7 +18,7 @@ export const previewBodySchema = z.object({
 export type PreviewBody = z.output<typeof previewBodySchema>;
 
 export const requestBodySchema = z.object({
-  classe_id: z.uuid('Escolha a classe'),
+  classe_id: z.uuid('Escolha a subclasse'),
   tipo: z.enum(QUOTA_EVENT_KINDS, { message: 'Tipo de evento inválido' }),
   eventos: z
     .array(

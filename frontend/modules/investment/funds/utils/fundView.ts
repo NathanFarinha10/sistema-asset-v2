@@ -10,7 +10,7 @@ export function positionStatus(position: Pick<PositionSummary, 'fonte'>): DataSt
   return position.fonte === 'xml_anbima' ? 'official' : 'manual';
 }
 
-/** O estado do PL do fundo: oficial só se todas as classes vivas vêm do administrador. */
+/** O estado do PL do fundo: oficial só se todas as subclasses vivas vêm do administrador. */
 export function fundStatus(fund: FundOverview): DataStatus | undefined {
   const live = fund.classes.filter((c) => !c.encerrada && c.ultima_carteira);
   if (fund.pl === null || live.length === 0) return undefined;
@@ -24,8 +24,8 @@ export const SOURCE_LABELS: Record<string, string> = {
 
 export const GAP_LABELS: Record<NonNullable<FundOverview['pl_ausente']>, string> = {
   sem_carteira: 'Sem carteira até a data',
-  classe_sem_carteira: 'Alguma classe ainda sem carteira',
-  datas_diferentes: 'Classes com carteiras de dias diferentes',
+  classe_sem_carteira: 'Alguma subclasse ainda sem carteira',
+  datas_diferentes: 'Subclasses com carteiras de dias diferentes',
 };
 
 export const CLASS_KIND_LABELS: Record<string, string> = {
@@ -36,7 +36,7 @@ export const CLASS_KIND_LABELS: Record<string, string> = {
 };
 
 /**
- * As classes da barra da página (pacote pagina-fundo, regra 1, decisão de 17/11/2026): só as
+ * As subclasses da barra da página (pacote pagina-fundo, regra 1, decisão de 17/11/2026): só as
  * vivas, a que carrega a carteira primeiro, as outras pela ordem do cadastro.
  */
 export function pageClasses<T extends { id: string; encerrada: boolean }>(
@@ -48,8 +48,8 @@ export function pageClasses<T extends { id: string; encerrada: boolean }>(
 }
 
 /**
- * A classe da página: a pedida em `?classe=`, se estiver na barra; senão a que carrega a
- * carteira; senão a primeira viva. Nula só quando o fundo não tem classe viva.
+ * A subclasse da página: a pedida em `?subclasse=`, se estiver na barra; senão a que carrega a
+ * carteira; senão a primeira viva. Nula só quando o fundo não tem subclasse viva.
  */
 export function chosenClassId(
   classes: { id: string; encerrada: boolean }[],

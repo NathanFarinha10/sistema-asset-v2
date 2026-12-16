@@ -11,7 +11,7 @@ import { TrackRecordTable } from './TrackRecordTable';
 const load = (key: string) => getEquityDashboard(new URLSearchParams(key));
 
 /**
- * Operação › Monitoramento › Real Estate Equity › Empreendimentos: um empreendimento por linha, com o filtro por
+ * Gestão › Monitoramento › Real Estate Equity › Empreendimentos: um empreendimento por linha, com o filtro por
  * fase. O nome abre a página do empreendimento. Os números são do fluxo da planilha, a 100% do
  * projeto.
  */

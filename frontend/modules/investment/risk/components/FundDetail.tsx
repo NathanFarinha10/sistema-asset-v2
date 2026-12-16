@@ -10,7 +10,7 @@ export interface FundDetailProps {
   fund: FundDetailData;
 }
 
-/** O fundo aberto: mercado por classe, concentração, exposição, liquidez e carteiras lidas. */
+/** O fundo aberto: mercado por subclasse, concentração, exposição, liquidez e carteiras lidas. */
 export function FundDetail({ fund }: FundDetailProps) {
   const result = fund.ultima_execucao?.resultado ?? null;
 

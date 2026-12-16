@@ -115,7 +115,7 @@ function Node({
   );
 }
 /**
- * Operação › Monitoramento › Real Estate Equity › Organograma: a cadeia de participação desenhada A PARTIR DO
+ * Gestão › Monitoramento › Real Estate Equity › Organograma: a cadeia de participação desenhada A PARTIR DO
  * CADASTRO (decisão de 24/11/2026), não uma prancha livre. Quem detém quem vem do quadro societário
  * dos instrumentos, com vigência; corrigir o desenho é corrigir o quadro no Cadastro. A efetiva é o
  * produto dos percentuais ao longo do caminho e fica "incompleta" onde falta um percentual.

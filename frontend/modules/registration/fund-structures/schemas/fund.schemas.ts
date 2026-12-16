@@ -199,7 +199,7 @@ export const fundDraftSchema = z.object({
 export type FundDraft = z.infer<typeof fundDraftSchema>;
 
 export const classFormSchema = z.object({
-  nome: z.string().trim().min(2, 'Dê um nome à classe'),
+  nome: z.string().trim().min(2, 'Dê um nome à subclasse'),
   tipo: z.string().min(1, 'Escolha o tipo'),
   isin: z.string().trim(),
   taxa_gestao: feeField,

@@ -17,7 +17,7 @@ const VIEWS = [
 ] as const;
 
 /**
- * Operação › Monitoramento › CCIs: as CCIs que os fundos carregam, com rating e provisão do motor.
+ * Gestão › Monitoramento › CCIs: as CCIs que os fundos carregam, com rating e provisão do motor.
  * A aba Metodologia (que morava em Gestão) mostra a metodologia de crédito que o motor usa; a
  * versão nova passa pelo segundo olho.
  */

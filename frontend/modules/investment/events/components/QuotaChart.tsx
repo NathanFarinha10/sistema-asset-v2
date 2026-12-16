@@ -27,7 +27,7 @@ function anchorFor(index: number, total: number): 'start' | 'middle' | 'end' {
 }
 
 export interface QuotaChartProps {
-  /** A série inteira da classe, em ordem crescente de data. */
+  /** A série inteira da subclasse, em ordem crescente de data. */
   series: SeriesPoint[];
   /** Dias da série em que um evento entrou no ajuste. */
   eventDates: string[];

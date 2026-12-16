@@ -24,7 +24,7 @@ export async function getOverview(asOf: string | null): Promise<LiabilitiesOverv
 export async function getClassDetail(id: string, asOf: string | null): Promise<ClassDetailData> {
   const path = withDate(`${BASE}/classes/${encodeURIComponent(id)}`, asOf);
   const body = await apiFetch<unknown>(path, {
-    fallbackError: 'Não foi possível carregar a classe.',
+    fallbackError: 'Não foi possível carregar a subclasse.',
   });
   return classDetailResponseSchema.parse(body).classe;
 }

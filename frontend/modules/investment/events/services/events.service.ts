@@ -33,7 +33,7 @@ export async function getOverview(): Promise<EventsOverview> {
 
 export async function getClassDetail(id: string): Promise<ClassDetail> {
   const body = await apiFetch<unknown>(`${BASE}/classes/${encodeURIComponent(id)}`, {
-    fallbackError: 'Não foi possível carregar a classe.',
+    fallbackError: 'Não foi possível carregar a subclasse.',
   });
   return classDetailResponseSchema.parse(body).classe;
 }

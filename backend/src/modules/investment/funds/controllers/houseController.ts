@@ -111,7 +111,7 @@ export const getHouse: RequestHandler = async (req, res, next) => {
           parada: c.stale,
           gestora: c.manager?.label ?? null,
         })),
-        // Um fundo por linha: as classes somadas, com a participação no AUM.
+        // Um fundo por linha: as subclasses somadas, com a participação no AUM.
         fundos_no_aum: h.funds.map((f) => ({
           fundo_id: f.fundId,
           fundo_nome: f.fundName,

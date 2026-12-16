@@ -18,7 +18,7 @@ import { GAP_LABELS, isLate } from '../utils/fundView';
 
 const loadList = (key: string) => listFunds(new URLSearchParams(key));
 
-/** A carteira mais atrasada das classes vivas: é ela que diz se o fundo está em dia. */
+/** A carteira mais atrasada das subclasses vivas: é ela que diz se o fundo está em dia. */
 function oldest(fund: FundOverview) {
   return fund.classes
     .filter((c) => !c.encerrada && c.ultima_carteira)
@@ -26,7 +26,7 @@ function oldest(fund: FundOverview) {
 }
 
 /**
- * Operação › Fundos: como está cada fundo no dia (PL e data da última carteira, em vermelho
+ * Gestão › Fundos: como está cada fundo no dia (PL e data da última carteira, em vermelho
  * quando atrasada). A linha abre a página do fundo.
  */
 export function FundList() {
@@ -129,7 +129,7 @@ export function FundList() {
                 },
                 {
                   key: 'classes',
-                  header: 'Classes',
+                  header: 'Subclasses',
                   numeric: true,
                   render: (row) => formatNumber(row.classes.filter((c) => !c.encerrada).length),
                 },

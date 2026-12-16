@@ -32,15 +32,15 @@ export const houseQuerySchema = z.object({
 export type HouseQuery = z.output<typeof houseQuerySchema>;
 
 export const fundAnalysisQuerySchema = z.object({
-  classe: z.uuid('Informe a classe'),
+  classe: z.uuid('Informe a subclasse'),
   data: isoDay.optional(),
   conhecido: isoDay.optional(),
 });
 export type FundAnalysisQuery = z.output<typeof fundAnalysisQuerySchema>;
 
-/** O relatório gerencial em PDF: a classe (sem ela, a que carrega a carteira) e a data-base. */
+/** O relatório gerencial em PDF: a subclasse (sem ela, a que carrega a carteira) e a data-base. */
 export const fundReportQuerySchema = z.object({
-  classe: z.uuid('Informe a classe').optional(),
+  classe: z.uuid('Informe a subclasse').optional(),
   data: isoDay.optional(),
   conhecido: isoDay.optional(),
 });
@@ -74,7 +74,7 @@ export type ProvisionAliasBody = z.output<typeof provisionAliasBodySchema>;
 
 export const classFeesParamsSchema = z.object({
   id: z.uuid('Informe um id de fundo válido'),
-  classId: z.uuid('Informe uma classe válida'),
+  classId: z.uuid('Informe uma subclasse válida'),
 });
 
 export const classFeesQuerySchema = z.object({
@@ -110,7 +110,7 @@ const realDay = isoDay.refine(
 
 /** O preço médio que o analista informa para uma posição (adendo de 15/12/2026 ao ADR 0008). */
 export const createCostAnchorBodySchema = z.object({
-  classe_id: z.uuid('Informe a classe'),
+  classe_id: z.uuid('Informe a subclasse'),
   instrumento_id: z.uuid('Informe o ativo'),
   /** O nome da posição como a carteira mostra, guardado para o histórico se ler sozinho. */
   descricao: z.string().trim().min(1, 'Informe o ativo').max(200),

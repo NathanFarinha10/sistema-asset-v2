@@ -1,9 +1,9 @@
 import type { ClassPosition } from './fundSummary';
 
 /**
- * A classe como unidade da página do fundo e a estrutura de classes (pacote pagina-fundo,
- * regras 1 a 3, com as decisões de 17/11/2026). Puro: recebe as classes com a última carteira e
- * devolve qual classe a página abre e a subordinação do fundo.
+ * A subclasse como unidade da página do fundo e a estrutura de subclasses (pacote pagina-fundo,
+ * regras 1 a 3, com as decisões de 17/11/2026). Puro: recebe as subclasses com a última carteira e
+ * devolve qual subclasse a página abre e a subordinação do fundo.
  */
 
 export interface StructureClass {
@@ -13,7 +13,7 @@ export interface StructureClass {
   kind: string;
   closed: boolean;
   position: ClassPosition | null;
-  /** Quantas linhas de ativo a última carteira tem: é a classe que carrega a carteira. */
+  /** Quantas linhas de ativo a última carteira tem: é a subclasse que carrega a carteira. */
   lines: number;
 }
 
@@ -28,7 +28,7 @@ export const SENIORITY: Record<string, number> = {
 const seniorityOf = (kind: string) => SENIORITY[kind] ?? 1;
 
 /**
- * A classe que a página abre: a que **carrega a carteira** (decisão de 17/11/2026), não a de
+ * A subclasse que a página abre: a que **carrega a carteira** (decisão de 17/11/2026), não a de
  * maior PL. Entre as vivas com carteira: primeiro as que têm linhas de ativo, depois a carteira
  * mais recente, depois a com mais linhas, depois o maior PL. Sem nenhuma viva com carteira, a
  * primeira viva; sem viva, nenhuma.
@@ -54,7 +54,7 @@ export interface StructureRow {
   kind: string;
   seniority: number;
   netAssets: number;
-  /** Fração do PL somado das classes vivas (0,5 = 50%). */
+  /** Fração do PL somado das subclasses vivas (0,5 = 50%). */
   share: number;
   quotaValue: number;
   date: string;
@@ -73,13 +73,13 @@ export interface ClassStructure {
   overcollateralization: number | null;
   /** O colchão em reais: mezanino + subordinada. */
   cushion: number;
-  /** As classes estão todas na mesma data? Se não, a tela avisa. */
+  /** As subclasses estão todas na mesma data? Se não, a tela avisa. */
   sameDate: boolean;
 }
 
 /**
- * A estrutura do fundo com mais de uma classe viva com carteira: cada classe na sua última
- * carteira, ordenada pela senioridade, e os índices. Com uma classe só, não há estrutura.
+ * A estrutura do fundo com mais de uma subclasse viva com carteira: cada subclasse na sua última
+ * carteira, ordenada pela senioridade, e os índices. Com uma subclasse só, não há estrutura.
  */
 export function classStructure(classes: StructureClass[]): ClassStructure | null {
   const live = classes.filter(

@@ -44,7 +44,7 @@ const eventOut = (
   pedido_de_anulacao_id: pendingAnnulmentId,
 });
 
-/** As classes, com os eventos de cada uma e o que eles fazem com o retorno. */
+/** As subclasses, com os eventos de cada uma e o que eles fazem com o retorno. */
 export const getOverview: RequestHandler = async (_req, res, next) => {
   try {
     const rows = await quotaEventService.overview();
@@ -79,7 +79,7 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
   }
 };
 
-/** A classe por inteiro: a série (cota do arquivo e ajustada), os eventos e os candidatos. */
+/** A subclasse por inteiro: a série (cota do arquivo e ajustada), os eventos e os candidatos. */
 export const getClass: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const d = await quotaEventService.classDetail(req.params.id);

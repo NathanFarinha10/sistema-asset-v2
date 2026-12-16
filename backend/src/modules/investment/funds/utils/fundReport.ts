@@ -21,7 +21,7 @@ const TOP_POSITIONS = 10;
 export interface ReportLine {
   description: string;
   marketValue: number;
-  /** % do PL da classe. */
+  /** % do PL da subclasse. */
   pctPl: number | null;
   averageCost: number | null;
   accumulatedResult: number | null;
@@ -33,7 +33,7 @@ export interface ReportLine {
 
 /**
  * Tudo que o relatório gerencial lê, já calculado pelos motores. O documento não soma nem refaz
- * conta (ADR 0008): cada número daqui é o mesmo que a tela da classe mostra.
+ * conta (ADR 0008): cada número daqui é o mesmo que a tela da subclasse mostra.
  */
 export interface FundReportData {
   generatedAt: Date;
@@ -79,12 +79,12 @@ const DISCLAIMER =
 
 const feeText = (pct: number | null) => (pct === null ? '—' : `${formatNumber(pct, 2)}% a.a.`);
 
-/** O nome do arquivo: fundo, classe e data-base, sem acento nem espaço. */
+/** O nome do arquivo: fundo, subclasse e data-base, sem acento nem espaço. */
 export function fundReportFileName(data: FundReportData): string {
   return `Relatorio_Gerencial_${fileSafe(data.fund.name)}_${fileSafe(data.className)}_${data.position.date}`;
 }
 
-/** Monta o relatório gerencial da classe e devolve o PDF. */
+/** Monta o relatório gerencial da subclasse e devolve o PDF. */
 export async function renderFundReport(data: FundReportData): Promise<Buffer> {
   const { position: p, composition, insights, maturities } = data;
   const reference = formatDate(p.date);
@@ -105,7 +105,7 @@ export async function renderFundReport(data: FundReportData): Promise<Buffer> {
     reference: `Posição de ${reference}`,
     details: [
       { label: 'CNPJ', value: data.fund.cnpj },
-      { label: 'Classe', value: data.className },
+      { label: 'Subclasse', value: data.className },
       { label: 'Administrador', value: data.fund.administrator ?? '—' },
       { label: 'Gestor', value: data.fund.manager ?? '—' },
       { label: 'Data-base', value: reference },
@@ -117,7 +117,7 @@ export async function renderFundReport(data: FundReportData): Promise<Buffer> {
   });
 
   /* --------------------------------------- resumo --------------------------------------- */
-  doc.section('Resumo da classe', {
+  doc.section('Resumo da subclasse', {
     seal: dataSeal,
     note: p.previousDate
       ? `Posição de ${reference}, comparada com a carteira de ${formatDate(p.previousDate)}.`
@@ -152,7 +152,7 @@ export async function renderFundReport(data: FundReportData): Promise<Buffer> {
     {
       label: 'Cinco maiores ativos',
       value: formatPercent(insights.concentration.top5PctPl, 1),
-      hint: 'do PL da classe',
+      hint: 'do PL da subclasse',
     },
     {
       label: 'Prazo médio',
@@ -182,7 +182,7 @@ export async function renderFundReport(data: FundReportData): Promise<Buffer> {
   /* ------------------------------------- composição ------------------------------------- */
   doc.section('Composição da carteira', {
     seal: dataSeal,
-    note: 'Percentuais sobre o patrimônio líquido da classe.',
+    note: 'Percentuais sobre o patrimônio líquido da subclasse.',
   });
   doc.table({
     columns: [
@@ -397,7 +397,7 @@ export async function renderFundReport(data: FundReportData): Promise<Buffer> {
 
   /* ----------------------------------------- taxas ----------------------------------------- */
   doc.section('Taxas cadastradas', {
-    note: 'As taxas do cadastro da classe; não são o valor cobrado nem o pago.',
+    note: 'As taxas do cadastro da subclasse; não são o valor cobrado nem o pago.',
   });
   doc.fields(
     [

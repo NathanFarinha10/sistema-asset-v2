@@ -9,7 +9,7 @@ import type { InstrumentInfo, LiquidityLine } from '../utils/liquidity';
 import { QUEUE_ORIGIN } from '../utils/policy';
 
 /**
- * A Liquidez lê o cadastro (fundos, classes, instrumentos), a carteira do administrador e a
+ * A Liquidez lê o cadastro (fundos, subclasses, instrumentos), a carteira do administrador e a
  * captação lançada pelas tabelas, sem importar os módulos deles. Escreve só as suas: perfis de
  * liquidez, execuções e política de caixa. Nada se apaga.
  */
@@ -38,7 +38,7 @@ export interface FundRow {
   classes: { classId: string; className: string }[];
 }
 
-/** Os fundos com as classes vigentes e os prazos de resgate do cadastro. */
+/** Os fundos com as subclasses vigentes e os prazos de resgate do cadastro. */
 export async function funds(now: Date): Promise<FundRow[]> {
   const [fundVersions, classVersions] = await Promise.all([
     prisma.fundVersion.findMany({
@@ -113,7 +113,7 @@ export interface ClassPortfolio {
   lines: (LiquidityLine & { exposure: string })[];
 }
 
-/** A carteira vigente mais recente da classe até o dia; no mesmo dia, pela precedência de fonte. */
+/** A carteira vigente mais recente da subclasse até o dia; no mesmo dia, pela precedência de fonte. */
 export async function latestPortfolio(
   classId: string,
   upTo: string,
@@ -315,7 +315,7 @@ export async function pendingCapitalFlows(from: string) {
 }
 
 /**
- * As cotas de cada pessoa em cada classe do fundo até a data, das movimentações do Passivo (lidas
+ * As cotas de cada pessoa em cada subclasse do fundo até a data, das movimentações do Passivo (lidas
  * da tabela, sem importar o módulo): aplicação soma; resgate e come-cotas subtraem; anulada não
  * conta.
  */

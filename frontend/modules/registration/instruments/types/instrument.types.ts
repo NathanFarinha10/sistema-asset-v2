@@ -38,8 +38,8 @@ export type IssueFilter = 'todos' | 'com_pendencia' | QualityIssue;
 
 export const UNION_REASON_LABELS: Record<string, string> = {
   mesmo_rotulo: 'Mesmo nome na mesma fonte',
-  mesma_classe_pelo_nome: 'Mesma classe pelo nome',
-  classe_a_confirmar: 'Classe a confirmar pela cota do dia',
+  mesma_classe_pelo_nome: 'Mesma subclasse pelo nome',
+  classe_a_confirmar: 'Subclasse a confirmar pela cota do dia',
 };
 
 /** Os tipos de identificador que uma pessoa pode digitar, e a dica de cada um. */

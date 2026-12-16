@@ -10,7 +10,7 @@ export function WindowReturn({
   seal = true,
 }: {
   item: PerformanceWindow;
-  /** Sem o selo, para a leitura da classe aberta, que é toda gerencial. */
+  /** Sem o selo, para a leitura da subclasse aberta, que é toda gerencial. */
   seal?: boolean;
 }) {
   return (

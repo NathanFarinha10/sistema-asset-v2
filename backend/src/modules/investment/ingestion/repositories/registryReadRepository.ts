@@ -29,8 +29,8 @@ export async function loadRegistrySnapshot(asOf: AsOf): Promise<RegistrySnapshot
         classes: {
           select: {
             id: true,
-            // Toda vigência, como sabemos hoje: a carteira de 2022 de uma classe encerrada em
-            // 2025 ainda é daquela classe.
+            // Toda vigência, como sabemos hoje: a carteira de 2022 de uma subclasse encerrada em
+            // 2025 ainda é daquela subclasse.
             identifiers: {
               where: { kind: { in: ['isin', 'chave_provisoria'] }, knownTo: null },
               select: { kind: true, value: true },
@@ -51,7 +51,7 @@ export async function loadRegistrySnapshot(asOf: AsOf): Promise<RegistrySnapshot
         category: { in: ['cota_fidc', 'cota_fii', 'cota_fundo'] },
         issuerCnpj: { not: null },
         // Instrumento sem nenhum identificador (resto da carga do sistema anterior, ex.: "Cota sem
-        // classe identificada") não é alcançável por fonte nenhuma e não é candidato.
+        // subclasse identificada") não é alcançável por fonte nenhuma e não é candidato.
         instrument: { identifiers: { some: { knownTo: null } } },
       },
       select: { instrumentId: true, issuerCnpj: true },

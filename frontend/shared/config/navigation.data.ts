@@ -159,8 +159,8 @@ export const NAVIGATION_DATA: NavigationData = {
               label: 'Fundos',
               route: '/cadastro/fundos',
               question: 'Como cada fundo está estruturado?',
-              content: 'Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora',
-              actions: ['Novo fundo', 'Nova classe'],
+              content: 'Fundo e subclasses da 175; prestadores; taxas; prazos; gestora',
+              actions: ['Novo fundo', 'Nova subclasse'],
             },
             {
               id: 'instrumentos',
@@ -243,7 +243,7 @@ export const NAVIGATION_DATA: NavigationData = {
     },
     {
       id: 'operacao',
-      label: 'Operação',
+      label: 'Gestão',
       icon: 'Cog',
       description: 'Fundos, ativos e o acompanhamento da carteira.',
       domain: 'investment',
@@ -284,8 +284,8 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/operacao/carteiras/gestao-diaria',
               question: 'Escolha o fundo e a data para conferir e publicar a carteira.',
               content:
-                'Dias pendentes, XML, ajustes do consolidado, leitura de movimentações e boletas, validação e publicação',
-              actions: ['Ler XML', 'Validar carteira', 'Publicar carteira'],
+                'Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação',
+              actions: ['Ler XML', 'Validar carteira', 'Enviar para aprovação'],
             },
             {
               id: 'esteira',
@@ -444,7 +444,7 @@ export const NAVIGATION_DATA: NavigationData = {
     },
     {
       id: 'gestao',
-      label: 'Gestão',
+      label: 'Admin',
       icon: 'Users2',
       description: 'Usuários, acessos, organização e a trilha de auditoria da plataforma.',
       domain: 'management',
@@ -514,7 +514,7 @@ export const NAVIGATION_DATA: NavigationData = {
     },
     {
       id: 'classe',
-      label: 'Classe',
+      label: 'Subclasse',
       route: '/operacao/fundos/:id/classes/:classe/:aba',
       tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
       subTabs: {},
@@ -591,12 +591,12 @@ export const NAVIGATION_DATA: NavigationData = {
     {
       id: 'nova-operacao',
       label: 'Nova Operação',
-      steps: ['Instrumento', 'Fundo e classe', 'Lado e tamanho', 'Tese', 'Pré-operação'],
+      steps: ['Instrumento', 'Fundo e subclasse', 'Lado e tamanho', 'Tese', 'Pré-operação'],
     },
     {
       id: 'nova-boleta',
       label: 'Boleta',
-      steps: ['Fundo e classe', 'Ativo ou cotas', 'Datas e valores', 'Documento'],
+      steps: ['Fundo e subclasse', 'Ativo ou cotas', 'Datas e valores', 'Documento'],
     },
     {
       id: 'lancar-evento',
@@ -606,7 +606,7 @@ export const NAVIGATION_DATA: NavigationData = {
     {
       id: 'movimentacao-passivo',
       label: 'Aplicação ou Resgate',
-      steps: ['Cotista', 'Classe', 'Valor ou cotas', 'Datas de cotização e liquidação'],
+      steps: ['Cotista', 'Subclasse', 'Valor ou cotas', 'Datas de cotização e liquidação'],
     },
     {
       id: 'novo-instrumento',

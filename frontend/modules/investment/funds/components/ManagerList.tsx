@@ -21,7 +21,7 @@ import { comparisonFigure, CompositionGrid, concentrationFigures } from './House
 const load = (key: string) => getHouse(new URLSearchParams(key));
 
 /**
- * Operação › Gestão de Fundos › Gestoras: quanto cada gestora da casa administra na data
+ * Gestão › Gestão de Fundos › Gestoras: quanto cada gestora da casa administra na data
  * escolhida. Os números vêm prontos dos Big Numbers da casa (o mesmo cálculo do Dashboard
  * Geral); a tela só mostra. Aqui mora o que é contínuo e estratégico, não o movimento do dia:
  * crescimento e concentração por gestora, a evolução do AUM e a composição do AUM Total.

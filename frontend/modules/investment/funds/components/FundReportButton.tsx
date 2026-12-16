@@ -12,7 +12,7 @@ import { fundReportFileName, fundReportQuery } from '../utils/fundReportFile';
 export interface FundReportButtonProps {
   fundId: string;
   fundName: string;
-  /** A classe da página: o relatório é de uma classe por vez. */
+  /** A subclasse da página: o relatório é de uma subclasse por vez. */
   classId: string | null;
   className: string | null;
   /** O contexto da URL (data-base e conhecimento), como a página o lê. */
@@ -21,7 +21,7 @@ export interface FundReportButtonProps {
 }
 
 /**
- * Baixa o relatório gerencial da classe em PDF. É ação secundária do cabeçalho: a primária de cada
+ * Baixa o relatório gerencial da subclasse em PDF. É ação secundária do cabeçalho: a primária de cada
  * página fica com o que a página faz (uma ação primária por tela).
  */
 export function FundReportButton({

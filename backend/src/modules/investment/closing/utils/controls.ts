@@ -1,7 +1,7 @@
 /**
  * Os controles no Fechamento do dia: para cada fundo, o Enquadramento, a Liquidez e o Risco
  * rodaram sobre a carteira mais recente dele? A execução lê a carteira mais recente de cada
- * classe até a data dela; está em dia quando a carteira que leu não é mais antiga que a última
+ * subclasse até a data dela; está em dia quando a carteira que leu não é mais antiga que a última
  * que o fundo tem até a data do fechamento. Puro.
  */
 

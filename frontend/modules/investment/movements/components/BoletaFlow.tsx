@@ -197,7 +197,7 @@ export function BoletaFlow({
   } else if (step === 0) {
     body = (
       <div className="flex flex-col gap-4">
-        <Field label="Fundo e classe">
+        <Field label="Fundo e subclasse">
           {classes?.status === 'error' ? (
             <p role="alert" className="text-body-md text-destructive">
               {classes.message}

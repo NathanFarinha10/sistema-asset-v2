@@ -16,9 +16,9 @@ O que já veio em pacotes anteriores, e por isso aqui só se pede o que falta:
 ```markdown
 ## Pedido de base — Esteira de operações, alçadas e comitê
 
-Estou construindo a **esteira de operações** na plataforma nova: Operação › Trading ›
+Estou construindo a **esteira de operações** na plataforma nova: Gestão › Trading ›
 Esteira (`/operacao/trading/esteira`; a operação abre em `/operacao/trading/operacoes/:id`)
-e Operação › Trading › Comitê (`/operacao/trading/comite`). O domínio é `investment`,
+e Gestão › Trading › Comitê (`/operacao/trading/comite`). O domínio é `investment`,
 módulo `trading`.
 
 Na plataforma nova:

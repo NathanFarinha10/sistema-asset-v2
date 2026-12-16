@@ -28,7 +28,7 @@ export async function getClassPerformance(
 ): Promise<ClassPerformance> {
   const body = await apiFetch<unknown>(
     `${BASE}/classes/${encodeURIComponent(id)}${dateQuery(asOf)}`,
-    { fallbackError: 'Não foi possível carregar a performance da classe.' }
+    { fallbackError: 'Não foi possível carregar a performance da subclasse.' }
   );
   return classResponseSchema.parse(body).classe;
 }
@@ -40,7 +40,7 @@ export async function getBenchmarks(): Promise<BenchmarksCatalog> {
   return benchmarksResponseSchema.parse(body);
 }
 
-/** Cadastra o benchmark; o anterior da classe é encerrado na véspera. */
+/** Cadastra o benchmark; o anterior da subclasse é encerrado na véspera. */
 export async function createBenchmark(body: CreateBenchmarkBody): Promise<string> {
   const result = await apiFetch<unknown>(`${BASE}/benchmarks`, {
     method: 'POST',

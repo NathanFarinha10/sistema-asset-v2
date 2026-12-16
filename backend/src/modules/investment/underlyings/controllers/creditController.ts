@@ -22,7 +22,7 @@ import { creditAssessmentService } from '../services/creditAssessmentService';
 import { creditReadService, type AssessmentMeta } from '../services/creditReadService';
 
 /**
- * Operação › Monitoramento › CCIs: leitura das CCIs e o motor de crédito (pacote gestao-de-ccis). O contrato
+ * Gestão › Monitoramento › CCIs: leitura das CCIs e o motor de crédito (pacote gestao-de-ccis). O contrato
  * externo é em português `snake_case`; a conversão dos motores (em inglês) é feita aqui.
  */
 

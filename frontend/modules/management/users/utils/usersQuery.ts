@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { USER_STATUSES, type UserStatus } from '../schemas/users.schemas';
 
 /**
- * Estado de Gestão › Usuários e acessos na URL: `?busca=`, `?situacao=`, `?usuario=` (painel
+ * Estado de Admin › Usuários e acessos na URL: `?busca=`, `?situacao=`, `?usuario=` (painel
  * aberto) e `?convidar=1` (fluxo "Convidar").
  */
 export interface UsersState {

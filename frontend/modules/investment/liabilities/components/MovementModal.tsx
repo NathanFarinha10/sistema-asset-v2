@@ -21,7 +21,7 @@ import {
   type MovementForm,
 } from '../utils/liabilities';
 
-/** A chave (`<classe>#<data>`) leva tudo o que define o recurso. */
+/** A chave (`<subclasse>#<data>`) leva tudo o que define o recurso. */
 const loadClass = (key: string) => {
   const [classId = '', asOf = ''] = key.split('#');
   return getClassDetail(classId, asOf || null);
@@ -30,7 +30,7 @@ const loadClass = (key: string) => {
 export interface MovementModalProps {
   classes: ClassSummary[];
   kinds: Option[];
-  /** A classe aberta na página, se houver; vem pré-selecionada. */
+  /** A subclasse aberta na página, se houver; vem pré-selecionada. */
   initialClassId: string;
   asOf: string | null;
   onClose: () => void;
@@ -115,9 +115,9 @@ export function MovementModal({
         </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Classe">
+          <Field label="Subclasse">
             <Select value={form.classId} onChange={(event) => changeClass(event.target.value)}>
-              <option value="">Escolha a classe…</option>
+              <option value="">Escolha a subclasse…</option>
               {sortClasses(classes).map((item) => (
                 <option key={item.classe_id} value={item.classe_id}>
                   {item.fundo} › {item.classe}
@@ -145,12 +145,12 @@ export function MovementModal({
 
         {current && hiddenNames ? (
           <p className="text-body-md text-ink-mute">
-            Seu papel não permite ver os cotistas desta classe.
+            Seu papel não permite ver os cotistas desta subclasse.
           </p>
         ) : null}
         {current && !hiddenNames && holders.length === 0 ? (
           <p className="text-body-md text-ink-mute">
-            Esta classe não tem cotista com papel. O cadastro de cotistas ainda não tem tela no
+            Esta subclasse não tem cotista com papel. O cadastro de cotistas ainda não tem tela no
             Cadastro.
           </p>
         ) : null}

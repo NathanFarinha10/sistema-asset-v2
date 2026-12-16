@@ -27,12 +27,12 @@ export const CLASS_MATCH_LABELS: Record<string, string> = {
   isin: 'Identificada pelo ISIN do arquivo',
   decisao: 'por decisão registrada',
   isin_de_preenchimento: 'O arquivo informa um ISIN genérico',
-  isin_sem_classe: 'ISIN sem classe no cadastro',
+  isin_sem_classe: 'ISIN sem subclasse no cadastro',
   sem_isin: 'O arquivo não informa um ISIN',
   fundo_sem_cadastro: 'fundo sem cadastro',
   classe_unica: 'pela classe única do fundo',
   chave_provisoria: 'pela chave provisória da memória',
-  chave_provisoria_sem_classe: 'chave provisória sem classe no cadastro',
+  chave_provisoria_sem_classe: 'chave provisória sem subclasse no cadastro',
 };
 
 export const FINDING_LABELS: Record<string, string> = {
@@ -52,7 +52,7 @@ export const FINDING_LABELS: Record<string, string> = {
   operacao_invalida: 'Operação inválida',
   credito_debito_invalido: 'Sentido da provisão inválido',
   fundo_sem_cadastro: 'Fundo sem cadastro',
-  classe_nao_casada: 'Classe sem casamento',
+  classe_nao_casada: 'Subclasse sem casamento',
   linha_sem_par: 'Papel sem cadastro',
   linha_em_conflito: 'Papel com dois cadastros',
 };

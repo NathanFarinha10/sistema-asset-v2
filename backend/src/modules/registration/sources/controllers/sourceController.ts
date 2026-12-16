@@ -41,7 +41,7 @@ export const listSources: RequestHandler = async (_req, res, next) => {
   }
 };
 
-/** A tabela de correspondência: como cada fonte chama cada instrumento, fundo e classe. */
+/** A tabela de correspondência: como cada fonte chama cada instrumento, fundo e subclasse. */
 export const listCorrespondences: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as CorrespondenceQuery;

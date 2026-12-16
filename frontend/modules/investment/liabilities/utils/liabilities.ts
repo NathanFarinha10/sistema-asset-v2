@@ -47,12 +47,12 @@ export function coverageChip(
   return null;
 }
 
-/** Classe sem papel de cotista e sem movimentação: nada a mostrar além da dica. */
+/** Subclasse sem papel de cotista e sem movimentação: nada a mostrar além da dica. */
 export function isEmptyClass(row: ClassSummary): boolean {
   return row.cotistas_com_papel === 0 && row.movimentacoes === 0;
 }
 
-/** As classes com cotista primeiro; depois por fundo e por classe. */
+/** As subclasses com cotista primeiro; depois por fundo e por subclasse. */
 export function sortClasses(rows: ClassSummary[]): ClassSummary[] {
   const rank = (row: ClassSummary) => (row.cotistas_com_papel > 0 ? 0 : 1);
   return [...rows].sort(

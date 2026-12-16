@@ -53,7 +53,7 @@ export interface TemplateRow {
   createdBy: string | null;
   createdAt: Date;
   lineCount: number;
-  /** As classes em que este modelo vale hoje. */
+  /** As subclasses em que este modelo vale hoje. */
   classCount: number;
 }
 
@@ -182,7 +182,7 @@ export async function createTemplate(input: {
 }
 
 /**
- * Edita um modelo: abre a versão seguinte, encerra a anterior e passa as classes que usavam a
+ * Edita um modelo: abre a versão seguinte, encerra a anterior e passa as subclasses que usavam a
  * anterior para a nova, tudo numa transação. As apurações já feitas guardam as próprias linhas.
  */
 export async function replaceTemplate(
@@ -373,7 +373,7 @@ export async function findEntryById(id: string): Promise<EntryFull | null> {
   return r ? toFull(r) : null;
 }
 
-/** As apurações fechadas da classe num ano, da mais antiga para a mais nova. */
+/** As apurações fechadas da subclasse num ano, da mais antiga para a mais nova. */
 export async function closedEntries(classId: string, year: number): Promise<EntryFull[]> {
   const rows = await prisma.statementEntry.findMany({
     where: { classId, status: 'fechado', period: { startsWith: `${year}-` } },
@@ -495,7 +495,7 @@ export async function setStatus(
 
 const knownNow = { knownTo: null, status: 'publicada' } as const;
 
-/** As competências (`AAAA-MM`) em que a classe tem carteira publicada. */
+/** As competências (`AAAA-MM`) em que a subclasse tem carteira publicada. */
 export async function portfolioMonths(classId: string): Promise<string[]> {
   const rows = await prisma.adminPosition.findMany({
     where: { classId, ...knownNow },

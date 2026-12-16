@@ -13,21 +13,21 @@ function windowText(item: MarketClass): string | null {
   return `${formatDate(item.janela.de)} a ${formatDate(item.janela.ate)}`;
 }
 
-/** Risco de mercado por classe, lido da execução gravada: VaR, CVaR, volatilidade e queda. */
+/** Risco de mercado por subclasse, lido da execução gravada: VaR, CVaR, volatilidade e queda. */
 export function MarketSection({ market }: MarketSectionProps) {
   const calculated = market.filter((item) => item.calculado);
   const notCalculated = market.filter((item) => !item.calculado);
   return (
-    <section aria-label="Mercado por classe" className="flex flex-col gap-3">
-      <h4 className="text-heading-md text-ink-heading">Mercado por classe</h4>
+    <section aria-label="Mercado por subclasse" className="flex flex-col gap-3">
+      <h4 className="text-heading-md text-ink-heading">Mercado por subclasse</h4>
       <DataTable<MarketClass>
-        caption="Volatilidade, VaR, CVaR, pior dia e queda máxima por classe do fundo"
+        caption="Volatilidade, VaR, CVaR, pior dia e queda máxima por subclasse do fundo"
         rows={calculated}
         getRowKey={(item) => item.classe_id}
         maxHeight={320}
-        emptyMessage="Nenhuma classe com risco de mercado calculado."
+        emptyMessage="Nenhuma subclasse com risco de mercado calculado."
         columns={[
-          { key: 'classe', header: 'Classe', render: (item) => item.classe ?? item.classe_id },
+          { key: 'classe', header: 'Subclasse', render: (item) => item.classe ?? item.classe_id },
           { key: 'janela', header: 'Janela', numeric: true, render: windowText },
           {
             key: 'obs',

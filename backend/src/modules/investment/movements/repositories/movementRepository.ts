@@ -9,7 +9,7 @@ const currentName = {
   versions: { where: { knownTo: null, validTo: null }, select: { name: true }, take: 1 },
 } as const;
 
-/** A classe com o fundo dela (para gravar a boleta no fundo certo). */
+/** A subclasse com o fundo dela (para gravar a boleta no fundo certo). */
 export function findClass(classId: string) {
   return prisma.fundClass.findUnique({
     where: { id: classId },

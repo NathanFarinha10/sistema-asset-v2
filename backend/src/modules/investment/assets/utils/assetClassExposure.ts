@@ -1,7 +1,7 @@
 /**
  * Exposição por classe de ativo (catálogo de métricas: `exposicao_por_classe_ativo`): a soma do
  * valor das posições próprias, pela classe de ativo de topo do ativo (exceção do ativo, senão o
- * padrão da categoria). A participação intra-fundo fica fora, como no total de Operação ›
+ * padrão da categoria). A participação intra-fundo fica fora, como no total de Gestão ›
  * Ativos; a posição sem classe resolvida aparece como "Sem classe".
  */
 

@@ -50,16 +50,16 @@ export const EXAMPLE_ENTITIES: ExampleEntity[] = [
   {
     type: 'classe',
     id: 'classe-senior-exemplo',
-    name: 'Classe Sênior Exemplo',
+    name: 'Subclasse Sênior Exemplo',
     parentId: 'fundo-exemplo-fim',
     chain: [
       { type: 'gestora', id: 'gestora-exemplo' },
       { type: 'fundo', id: 'fundo-exemplo-fim' },
     ],
-    category: 'Classe sênior',
+    category: 'Subclasse sênior',
     status: 'official',
     figures: [
-      { label: 'PL da classe', value: 'R$ 96,3 mi', status: 'official' },
+      { label: 'PL da subclasse', value: 'R$ 96,3 mi', status: 'official' },
       { label: 'Cota', value: '1,102450', status: 'official' },
       { label: 'Subordinação', value: '25,0%', context: 'mínimo 20%', status: 'estimated' },
       { label: 'Retorno no mês', value: '+1,05%' },

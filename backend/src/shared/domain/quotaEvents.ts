@@ -24,7 +24,7 @@ export const QUOTA_EVENT_KIND_LABELS: Record<QuotaEventKind, string> = {
   grupamento: 'Grupamento ou desdobramento',
 };
 
-/** Um dia da série da classe: a cota e a quantidade de cotas da carteira. */
+/** Um dia da série da subclasse: a cota e a quantidade de cotas da carteira. */
 export interface QuotaPoint {
   date: string;
   quotaValue: number;
@@ -360,7 +360,7 @@ export function checkDraft(
   const day = draft.date.split('-').reverse().join('/');
   if (draft.date > today) return refuse('DATA_FUTURA', `${day}: não se lança evento futuro.`);
   if (registered.some((e) => e.date === draft.date && e.kind === draft.kind)) {
-    return refuse('EVENTO_JA_EXISTE', `${day}: já há um evento deste tipo na classe.`);
+    return refuse('EVENTO_JA_EXISTE', `${day}: já há um evento deste tipo na subclasse.`);
   }
   if (draft.kind === 'grupamento') {
     if (!draft.factor || draft.factor <= 0 || draft.factor === 1) {

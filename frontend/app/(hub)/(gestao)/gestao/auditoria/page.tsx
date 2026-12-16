@@ -10,7 +10,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/gestao/auditoria';
 
-/** Gestão › Auditoria: a trilha do que cada pessoa fez e de quando entrou (só leitura). */
+/** Admin › Auditoria: a trilha do que cada pessoa fez e de quando entrou (só leitura). */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

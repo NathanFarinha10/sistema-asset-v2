@@ -27,7 +27,7 @@ import {
 } from './schemas/equitySchemas';
 
 /**
- * Operação › Monitoramento › Real Estate Equity. Ler é livre; criar, editar e encerrar book pede
+ * Gestão › Monitoramento › Real Estate Equity. Ler é livre; criar, editar e encerrar book pede
  * `gerir_books_equity`. Os números de capital são modelados pela planilha (não caixa), e o NAV é a
  * 100% do projeto (não a fatia do fundo).
  */

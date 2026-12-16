@@ -10,7 +10,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/imoveis/estoque';
 
-/** Operação › Monitoramento › Imóveis › Estoque: os imóveis e o que se edita neles. */
+/** Gestão › Monitoramento › Imóveis › Estoque: os imóveis e o que se edita neles. */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

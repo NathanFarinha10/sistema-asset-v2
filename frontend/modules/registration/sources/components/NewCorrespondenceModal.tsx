@@ -20,7 +20,7 @@ import {
 const loadFunds = () => listFundOptions();
 const loadClasses = (fundId: string) => listClassOptions(fundId);
 
-/** Os tipos que uma pessoa cria num instrumento. O fundo e a classe só recebem o nome na fonte. */
+/** Os tipos que uma pessoa cria num instrumento. O fundo e a subclasse só recebem o nome na fonte. */
 const INSTRUMENT_KINDS = [
   'isin',
   'cetip',
@@ -44,7 +44,7 @@ export interface NewCorrespondenceModalProps {
 
 /**
  * Nova correspondência: dizer que um código, ou um nome numa fonte, é de um instrumento, de um
- * fundo ou de uma classe. O código que já tem dono é recusado, com o nome do dono.
+ * fundo ou de uma subclasse. O código que já tem dono é recusado, com o nome do dono.
  */
 export function NewCorrespondenceModal({ onClose, onCreated }: NewCorrespondenceModalProps) {
   const [entityType, setEntityType] = useState<EntityType>('instrumento');
@@ -113,7 +113,7 @@ export function NewCorrespondenceModal({ onClose, onCreated }: NewCorrespondence
           >
             <option value="instrumento">Instrumento</option>
             <option value="fundo">Fundo</option>
-            <option value="classe">Classe de fundo</option>
+            <option value="classe">Subclasse de fundo</option>
           </Select>
         </Field>
         {entityType === 'instrumento' ? (
@@ -146,9 +146,9 @@ export function NewCorrespondenceModal({ onClose, onCreated }: NewCorrespondence
               </Select>
             </Field>
             {entityType === 'classe' ? (
-              <Field label="Classe">
+              <Field label="Subclasse">
                 <Select value={classId} onChange={(event) => setClassId(event.target.value)}>
-                  <option value="">Escolha a classe</option>
+                  <option value="">Escolha a subclasse</option>
                   {(classes?.status === 'ready' ? classes.data : []).map((fundClass) => (
                     <option key={fundClass.id} value={fundClass.id}>
                       {fundClass.nome}
@@ -187,7 +187,7 @@ export function NewCorrespondenceModal({ onClose, onCreated }: NewCorrespondence
           label={isLabel ? 'Nome, como a fonte escreve' : 'Código'}
           hint={
             entityType === 'classe'
-              ? 'O ISIN da classe entra pela edição da classe, em Fundos.'
+              ? 'O ISIN da subclasse entra pela edição da subclasse, em Fundos.'
               : undefined
           }
         >

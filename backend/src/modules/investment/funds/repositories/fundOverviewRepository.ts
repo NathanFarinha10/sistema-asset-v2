@@ -67,7 +67,7 @@ export interface FundRow {
   classes: { id: string; name: string; kind: string; closed: boolean }[];
 }
 
-/** Os fundos do cadastro na data, com as classes que existiam até ela. */
+/** Os fundos do cadastro na data, com as subclasses que existiam até ela. */
 export async function funds(asOf: AsOf, fundId?: string): Promise<FundRow[]> {
   const byFund = fundId ? { fundId } : {};
   const [versions, classes] = await Promise.all([
@@ -105,7 +105,7 @@ export async function funds(asOf: AsOf, fundId?: string): Promise<FundRow[]> {
   }));
 }
 
-/** A carteira mais recente de cada classe até o dia (de qualquer fonte, ou só das listadas). */
+/** A carteira mais recente de cada subclasse até o dia (de qualquer fonte, ou só das listadas). */
 export async function latestPositions(
   classIds: string[],
   upTo: string,
@@ -127,7 +127,7 @@ export async function latestPositions(
   return new Map(rows.flatMap((row) => (row.classId ? [[row.classId, toPosition(row)]] : [])));
 }
 
-/** As últimas carteiras de uma classe até o dia, de todas as fontes (o histórico curto). */
+/** As últimas carteiras de uma subclasse até o dia, de todas as fontes (o histórico curto). */
 export async function recentPositions(
   classId: string,
   upTo: string,
@@ -143,7 +143,7 @@ export async function recentPositions(
   return rows.map(toPosition);
 }
 
-/** Quantas linhas de ativo cada carteira tem (a classe que carrega a carteira tem linhas). */
+/** Quantas linhas de ativo cada carteira tem (a subclasse que carrega a carteira tem linhas). */
 export async function lineCounts(positionIds: string[]): Promise<Map<string, number>> {
   if (positionIds.length === 0) return new Map();
   const rows = await prisma.adminPositionLine.groupBy({
@@ -155,7 +155,7 @@ export async function lineCounts(positionIds: string[]): Promise<Map<string, num
 }
 
 /**
- * Os eventos de cota das classes como sabíamos em `knownAt`: lançados até lá e não anulados
+ * Os eventos de cota das subclasses como sabíamos em `knownAt`: lançados até lá e não anulados
  * até lá (a tabela de eventos é a do módulo Eventos; aqui só se lê).
  */
 export async function quotaEvents(
@@ -191,7 +191,7 @@ export async function quotaEvents(
 
 /* ------------------------------------ análise ------------------------------------ */
 
-/** As linhas e as provisões de uma carteira, para a Análise da classe. */
+/** As linhas e as provisões de uma carteira, para a Análise da subclasse. */
 export async function positionContent(positionId: string) {
   const [position, lines, provisions] = await Promise.all([
     prisma.adminPosition.findUnique({
@@ -378,7 +378,7 @@ export async function positionHeader(positionId: string) {
   };
 }
 
-/** A carteira anterior da mesma classe, de qualquer fonte, como sabíamos em `knownAt`. */
+/** A carteira anterior da mesma subclasse, de qualquer fonte, como sabíamos em `knownAt`. */
 export async function previousPosition(classId: string, before: string, knownAt: Date) {
   const row = await prisma.adminPosition.findFirst({
     where: { classId, positionDate: { lt: day(before) }, ...knownAtFilter(knownAt) },
@@ -401,7 +401,7 @@ const numberField = (fields: unknown, key: string): number | null => {
 };
 
 /**
- * O que o custo médio precisa do histórico da classe até o dia da carteira: as linhas da primeira
+ * O que o custo médio precisa do histórico da subclasse até o dia da carteira: as linhas da primeira
  * carteira em que cada ativo aparece, e as movimentações e os eventos que o analista decidiu, como
  * sabíamos em `knownAt`. A movimentação ou o evento anulado depois de `knownAt` ainda valia.
  */
@@ -600,7 +600,7 @@ export async function setProvisionAlias(input: {
 
 /* ------------------------------ comparação, taxas e provisões ------------------------------ */
 
-/** A carteira (classe e data) de um id, para saber de quem é. */
+/** A carteira (subclasse e data) de um id, para saber de quem é. */
 export async function positionOwner(positionId: string) {
   const row = await prisma.adminPosition.findUnique({
     where: { id: positionId },
@@ -609,7 +609,7 @@ export async function positionOwner(positionId: string) {
   return row;
 }
 
-/** A classe pertence ao fundo? */
+/** A subclasse pertence ao fundo? */
 export async function classBelongsToFund(classId: string, fundId: string): Promise<boolean> {
   const row = await prisma.fundClass.findUnique({
     where: { id: classId },
@@ -622,7 +622,7 @@ const percent = (value: { toString(): string } | null): number | null =>
   value === null ? null : Number(value.toString());
 
 /**
- * As taxas vigentes da classe em `asOf` (% ao ano): as da classe valem sobre as do fundo, campo a
+ * As taxas vigentes da subclasse em `asOf` (% ao ano): as da subclasse valem sobre as do fundo, campo a
  * campo (ficha efetiva, pacote pagina-fundo, regra 4).
  */
 export async function classFees(classId: string, fundId: string, asOf: AsOf) {
@@ -647,7 +647,7 @@ export async function classFees(classId: string, fundId: string, asOf: AsOf) {
 }
 
 /**
- * O PL da classe em cada dia com carteira entre `from` e `to` (inclusive), de qualquer fonte, com
+ * O PL da subclasse em cada dia com carteira entre `from` e `to` (inclusive), de qualquer fonte, com
  * a versão mais recente conhecida de cada dia.
  */
 export async function classNetAssetsByDay(
@@ -674,7 +674,7 @@ export async function classNetAssetsByDay(
 
 /**
  * As cotas de fundo do cadastro (o que vale hoje) por CNPJ do fundo investido: um CNPJ pode ter
- * várias (uma por classe). Serve para reconhecer a linha de cota que o XML manda com ISIN de
+ * várias (uma por subclasse). Serve para reconhecer a linha de cota que o XML manda com ISIN de
  * preenchimento (`BR0000000000`) mas com o CNPJ do fundo investido.
  */
 export async function quotasByCnpj(cnpjs: string[]): Promise<Map<string, string[]>> {
@@ -704,7 +704,7 @@ export async function quotasByCnpj(cnpjs: string[]): Promise<Map<string, string[
 }
 
 /**
- * As carteiras da classe de cada dia do período (a versão mais recente conhecida de cada dia), da
+ * As carteiras da subclasse de cada dia do período (a versão mais recente conhecida de cada dia), da
  * mais antiga para a mais nova, mais a última anterior ao período (a base do primeiro dia).
  */
 export async function classPositionsOfPeriod(
@@ -805,7 +805,7 @@ const toAnchorRecord = (row: AnchorRow): CostAnchorRecord => ({
   annulReason: row.annulReason,
 });
 
-/** Os preços médios informados para a classe, os anulados também, do mais novo para o mais antigo. */
+/** Os preços médios informados para a subclasse, os anulados também, do mais novo para o mais antigo. */
 export async function listCostAnchors(classId: string): Promise<CostAnchorRecord[]> {
   const rows = await prisma.positionCostAnchor.findMany({
     where: { classId },

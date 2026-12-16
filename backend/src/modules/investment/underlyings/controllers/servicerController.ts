@@ -18,7 +18,7 @@ import type { ServicerPlan } from '../utils/servicerIngestion';
 import { SERVICER_FIELDS, templateCsv } from '../utils/servicerSheet';
 
 /**
- * Operação › Lastros › arquivo da servicer: prévia, envio, reprocessamento e histórico dos lotes. O
+ * Gestão › Lastros › arquivo da servicer: prévia, envio, reprocessamento e histórico dos lotes. O
  * contrato externo é em português `snake_case`; a conversão é feita aqui.
  */
 

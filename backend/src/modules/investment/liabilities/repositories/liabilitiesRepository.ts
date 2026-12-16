@@ -3,7 +3,7 @@ import { prisma } from '@shared/database/prisma';
 import type { Movement, MovementKind } from '../utils/liabilities';
 
 /**
- * O Passivo lê o cadastro (fundos, classes, pessoas e os papéis de cotista) e a carteira do
+ * O Passivo lê o cadastro (fundos, subclasses, pessoas e os papéis de cotista) e a carteira do
  * administrador pelas tabelas, sem importar os módulos deles. Escreve só as movimentações do
  * cotista. Nada se apaga: anula-se.
  */
@@ -27,7 +27,7 @@ export interface ClassRow {
   fundName: string;
 }
 
-/** As classes vigentes, com o nome do fundo. */
+/** As subclasses vigentes, com o nome do fundo. */
 export async function classes(now: Date): Promise<ClassRow[]> {
   const [classVersions, fundVersions] = await Promise.all([
     prisma.fundClassVersion.findMany({
@@ -66,7 +66,7 @@ export interface ClassPortfolio {
   netAssets: number;
 }
 
-/** A carteira mais recente de cada classe até a data: as cotas do fundo e a cota. */
+/** A carteira mais recente de cada subclasse até a data: as cotas do fundo e a cota. */
 export async function latestPortfolios(upTo: string): Promise<Map<string, ClassPortfolio>> {
   const latest = await prisma.adminPosition.findMany({
     where: { knownTo: null, classId: { not: null }, positionDate: { lte: day(upTo) } },
@@ -127,7 +127,7 @@ export interface ShareholderRole {
   validTo: string | null;
 }
 
-/** Os papéis de cotista com classe (vigentes e encerrados: a posição pode sobreviver ao papel). */
+/** Os papéis de cotista com subclasse (vigentes e encerrados: a posição pode sobreviver ao papel). */
 export async function shareholderRoles(classIds?: string[]): Promise<ShareholderRole[]> {
   const rows = await prisma.personRole.findMany({
     where: {

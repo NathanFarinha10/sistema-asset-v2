@@ -57,7 +57,7 @@ const label = (line: SourceLine, value: string | null): DerivedIdentifier[] => {
  * - título público, pelo ISIN da STN ou, sem ele, pelo tipo SELIC e o vencimento do nome;
  *   o código SELIC sozinho é só o tipo;
  * - título privado, pelo ISIN real (salvo o suspeito) e pelo código CETIP;
- * - ação e opção, pelo ISIN e pelo ticker; cota, pelo ISIN da classe;
+ * - ação e opção, pelo ISIN e pelo ticker; cota, pelo ISIN da subclasse;
  * - imóvel, pela matrícula;
  * - o que sobra é o rótulo daquela fonte, que só vale para ela.
  */

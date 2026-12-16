@@ -21,7 +21,7 @@ import { formatAmount, GRANULARITY_OPTIONS, STATEMENT_LABELS } from '../utils/st
 
 import { BalanceNote } from './EntryView';
 
-/** A chave leva a classe, a granularidade, o ano e a versão: `<classe>|<g>|<ano>#<n>`. */
+/** A chave leva a subclasse, a granularidade, o ano e a versão: `<subclasse>|<g>|<ano>#<n>`. */
 const loadConsolidation = (key: string) => {
   const [classId = '', granularity = 'trimestral', rest = ''] = key.split('|');
   return getConsolidation(classId, granularity as Granularity, Number(rest.split('#')[0]));

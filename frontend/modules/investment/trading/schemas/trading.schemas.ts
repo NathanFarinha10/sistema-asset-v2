@@ -207,7 +207,7 @@ export const instrumentSearchSchema = z.object({
 /* ------------------------------------ formulários ------------------------------------ */
 
 export const newOperationFormSchema = z.object({
-  classe_id: z.string().min(1, 'Escolha o fundo e a classe'),
+  classe_id: z.string().min(1, 'Escolha o fundo e a subclasse'),
   lado: z.enum(['compra', 'venda']),
   segmento: z.enum([
     'credito_privado',

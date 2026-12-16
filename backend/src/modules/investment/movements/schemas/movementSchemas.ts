@@ -26,7 +26,7 @@ export const DOCUMENT_KINDS = [
  */
 export const createBoletaBodySchema = z
   .object({
-    classe_id: z.uuid('Informe um id de classe válido'),
+    classe_id: z.uuid('Informe um id de subclasse válido'),
     tipo: z.enum(['compra', 'venda'], { message: 'Tipo de boleta inválido' }),
     data_operacao: isoDay,
     data_liquidacao: isoDay.nullable().optional(),
@@ -55,7 +55,7 @@ export type CreateBoletaBody = z.output<typeof createBoletaBodySchema>;
  */
 export const editBoletaBodySchema = z
   .object({
-    classe_id: z.uuid('Informe um id de classe válido').optional(),
+    classe_id: z.uuid('Informe um id de subclasse válido').optional(),
     tipo: z.enum(['compra', 'venda'], { message: 'Tipo de boleta inválido' }).optional(),
     data_operacao: isoDay.optional(),
     data_liquidacao: isoDay.nullable().optional(),
@@ -88,7 +88,7 @@ export type ReasonBody = z.output<typeof reasonBodySchema>;
 export const listMovementsQuerySchema = z
   .object({
     fundo_id: z.uuid('Informe um id de fundo válido').optional(),
-    classe_id: z.uuid('Informe um id de classe válido').optional(),
+    classe_id: z.uuid('Informe um id de subclasse válido').optional(),
     instrumento_id: z.uuid('Informe um id de instrumento válido').optional(),
     de: isoDay.optional(),
     ate: isoDay.optional(),

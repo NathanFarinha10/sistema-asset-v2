@@ -8,7 +8,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/fundos';
 
-/** Operação › Fundos: como está cada fundo no dia. */
+/** Gestão › Fundos: como está cada fundo no dia. */
 export default function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

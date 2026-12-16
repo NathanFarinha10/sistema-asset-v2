@@ -107,7 +107,7 @@ export const roleBodySchema = z.object({
   fundo_id: optionalId,
   de_quem_id: optionalId,
   desde: optionalDay,
-  // Só no papel de cotista (pacote cotistas): pessoa × classe, com o distribuidor e o perfil.
+  // Só no papel de cotista (pacote cotistas): pessoa × subclasse, com o distribuidor e o perfil.
   classe_id: optionalId,
   distribuidor_id: optionalId,
   conta: z

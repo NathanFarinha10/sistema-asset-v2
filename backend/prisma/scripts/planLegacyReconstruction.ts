@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   }
 
   console.log('Totais:', totals);
-  console.log('Classe por fonte e forma de casar:', classMatch);
+  console.log('Subclasse por fonte e forma de casar:', classMatch);
   console.log('Conferências recalculadas × marcadas no sistema anterior:', checksAgree);
   console.log(`Linhas sem par ou em conflito (${unmatched.size} papéis distintos):`);
   for (const [id, count] of [...unmatched].sort((a, b) => b[1] - a[1]).slice(0, 25)) {

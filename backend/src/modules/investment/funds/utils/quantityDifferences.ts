@@ -1,5 +1,5 @@
 /**
- * As diferenças de quantidade entre carteiras vizinhas de uma classe (pacote
+ * As diferenças de quantidade entre carteiras vizinhas de uma subclasse (pacote
  * taxas-provisoes-extrato, ponto de investigação, não movimentação).
  *
  * O sistema anterior chamava isso de "negociação detectada" e a gravava como compra e venda. Aqui

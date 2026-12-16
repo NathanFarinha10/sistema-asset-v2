@@ -34,7 +34,7 @@ import {
 
 /**
  * Os formulários da ficha completa (pacote pagina-fundo, decisão 4): a ficha do fundo, a ficha
- * da classe (vazio = vale o do fundo) e a conta. Só vai para a API o que mudou.
+ * da subclasse (vazio = vale o do fundo) e a conta. Só vai para a API o que mudou.
  */
 
 type Status = { busy: boolean; error: string | null };
@@ -237,7 +237,7 @@ export function FundSheetModal({
   return (
     <SheetModal
       title="Ficha completa do fundo"
-      subtitle="Vale para todas as classes; a ficha da classe pode mudar campo a campo."
+      subtitle="Vale para todas as subclasses; a ficha da subclasse pode mudar campo a campo."
       status={status}
       onClose={onClose}
       onSubmit={() => void submit()}
@@ -333,7 +333,7 @@ export function FundSheetModal({
   );
 }
 
-/* ------------------------------------ classe ------------------------------------ */
+/* ------------------------------------ subclasse ------------------------------------ */
 
 export function ClassSheetModal({
   fundClass,
@@ -360,7 +360,7 @@ export function ClassSheetModal({
       await updateClass(fundClass.id, { ficha: parsed.value });
       onSaved();
     } catch (error) {
-      setStatus({ busy: false, error: errorText(error, 'A ficha da classe não foi salva.') });
+      setStatus({ busy: false, error: errorText(error, 'A ficha da subclasse não foi salva.') });
     }
   };
 
@@ -377,8 +377,8 @@ export function ClassSheetModal({
 
   return (
     <SheetModal
-      title={`Ficha da classe ${fundClass.nome}`}
-      subtitle="Campo em branco vale o do fundo. Preencha só o que a classe tem de diferente."
+      title={`Ficha da subclasse ${fundClass.nome}`}
+      subtitle="Campo em branco vale o do fundo. Preencha só o que a subclasse tem de diferente."
       status={status}
       onClose={onClose}
       onSubmit={() => void submit()}
@@ -494,7 +494,7 @@ export function AccountModal({
             <option value="">O fundo</option>
             {liveClasses.map((c) => (
               <option key={c.id} value={c.id}>
-                Classe {c.nome}
+                Subclasse {c.nome}
               </option>
             ))}
           </Select>

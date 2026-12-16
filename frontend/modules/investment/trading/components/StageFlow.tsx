@@ -246,8 +246,8 @@ export function StageFlow({ mode, operation, today, onClose, onDone }: StageFlow
             <legend className="mb-1 text-body-md text-ink">Boletas que a executaram</legend>
             {operation.boletas_candidatas.length === 0 ? (
               <p className="text-body-md text-ink-mute">
-                Nenhuma boleta da classe, do mesmo sentido e sem operação desde a aprovação. O
-                backoffice registra a boleta em Operação › Trading › Boletas.
+                Nenhuma boleta da subclasse, do mesmo sentido e sem operação desde a aprovação. O
+                backoffice registra a boleta em Gestão › Trading › Boletas.
               </p>
             ) : (
               operation.boletas_candidatas.map((b) => (

@@ -7,7 +7,7 @@ Enviado em 04/11/2026. Resposta esperada: o pacote de migração, a guardar em
 ## Pedido de base — Livro de transações e cota gerencial (piloto DAMA FII)
 
 Estou construindo o **livro de transações da gestora** (IBOR) na plataforma nova
-(Operação › Backoffice › Livro de transações; domínio `investment`). A carteira diária deixa
+(Gestão › Backoffice › Livro de transações; domínio `investment`). A carteira diária deixa
 de ser montada pelo backoffice — por XML, memória de cálculo ou carteira manual — e passa a ser
 **calculada**:
 

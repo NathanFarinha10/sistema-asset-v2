@@ -167,7 +167,7 @@ export function SimulationResult({ simulation }: { simulation: Simulation }) {
 
       <Card title="Enquadramento">
         {simulation.enquadramento.length === 0 ? (
-          <p className="text-body-md text-ink-mute">A classe não tem regra cadastrada.</p>
+          <p className="text-body-md text-ink-mute">A subclasse não tem regra cadastrada.</p>
         ) : (
           <Table
             caption="Enquadramento antes e depois"

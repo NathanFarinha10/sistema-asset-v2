@@ -3,7 +3,7 @@ import type { QuotaPoint } from '@shared/domain/quotaEvents';
 import { prisma } from './prisma';
 
 /**
- * A série de cota de cada classe e a lista de classes, lidas da carteira do administrador e do
+ * A série de cota de cada subclasse e a lista de subclasses, lidas da carteira do administrador e do
  * cadastro. Promovido a `shared/` porque Eventos e Performance leem a mesma série e um módulo
  * não importa o outro.
  */
@@ -17,7 +17,7 @@ const rank = (source: string) => {
 };
 
 /**
- * As classes, com o nome do fundo. A classe encerrada (zerada no resgate
+ * As subclasses, com o nome do fundo. A subclasse encerrada (zerada no resgate
  * total) também entra, com a última versão que teve: ela pode ter evento.
  */
 export async function classes() {
@@ -39,7 +39,7 @@ export async function classes() {
     }),
   ]);
   const fundNames = new Map(funds.map((f) => [f.fundId, f.name]));
-  // A versão mais recente de cada classe (a lista vem em ordem de vigência).
+  // A versão mais recente de cada subclasse (a lista vem em ordem de vigência).
   const latest = new Map(versions.map((v) => [v.classId, v]));
   return [...latest.values()]
     .map((v) => ({
@@ -58,7 +58,7 @@ export interface QuotaSeriesOptions {
   knownAt?: Date;
 }
 
-/** A série de cota da classe: um ponto por dia, pela precedência de fonte. */
+/** A série de cota da subclasse: um ponto por dia, pela precedência de fonte. */
 export async function quotaSeries(
   classId: string,
   options: QuotaSeriesOptions = {},
@@ -102,7 +102,7 @@ export async function quotaSeries(
   });
 }
 
-/** Quantas carteiras cada classe tem (para a lista de classes). */
+/** Quantas carteiras cada subclasse tem (para a lista de subclasses). */
 export async function portfolioCounts() {
   const rows = await prisma.adminPosition.groupBy({
     by: ['classId'],

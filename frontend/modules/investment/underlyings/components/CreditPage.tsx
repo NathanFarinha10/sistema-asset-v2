@@ -533,7 +533,7 @@ export function CreditPage({
     <div className="flex flex-col gap-6">
       <EntityHeader
         path={[
-          { label: 'Operação', href: '/operacao' },
+          { label: 'Gestão', href: '/operacao' },
           { label: 'CCIs', href: '/operacao/ccis' },
           { label: code },
         ]}

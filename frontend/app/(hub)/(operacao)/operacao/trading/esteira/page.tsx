@@ -10,7 +10,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/trading/esteira';
 
-/** Operação › Trading › Esteira (pacote esteira-e-comite; ADR 0012, fase 3). */
+/** Gestão › Trading › Esteira (pacote esteira-e-comite; ADR 0012, fase 3). */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

@@ -24,10 +24,10 @@ import {
 } from '../utils/performance';
 
 /**
- * Operação › Controle › Performance (pacote performance; decisões do usuário de 12/11/2026).
- * O retorno é o da cota ajustada por eventos, numa janela com uma regra só. A classe sem
+ * Gestão › Controle › Performance (pacote performance; decisões do usuário de 12/11/2026).
+ * O retorno é o da cota ajustada por eventos, numa janela com uma regra só. A subclasse sem
  * benchmark cadastrado é comparada com o CDI, marcado como provisório. A data de referência é
- * por classe (a última carteira até a data pedida), e a resposta diz qual é.
+ * por subclasse (a última carteira até a data pedida), e a resposta diz qual é.
  */
 
 const PROVISIONAL_INDEX = 'CDI';
@@ -45,7 +45,7 @@ export interface ResolvedBenchmark {
   spec: BenchmarkSpec;
   index: MarketIndex;
   label: string;
-  /** Não há benchmark cadastrado para a classe na data: vale o CDI, provisório. */
+  /** Não há benchmark cadastrado para a subclasse na data: vale o CDI, provisório. */
   provisional: boolean;
   id: string | null;
   validFrom: string | null;
@@ -64,7 +64,7 @@ async function loadContext(asOf: string): Promise<Context> {
   return { asOf, events, indexes, benchmarks };
 }
 
-/** O benchmark que vale para a classe numa data; sem cadastro, o CDI provisório. */
+/** O benchmark que vale para a subclasse numa data; sem cadastro, o CDI provisório. */
 function resolveBenchmark(classId: string, date: string, ctx: Context): ResolvedBenchmark | null {
   const stored = ctx.benchmarks.find(
     (b) =>
@@ -116,7 +116,7 @@ async function classPerformance(label: ClassLabel, ctx: Context) {
 }
 
 export const performanceService = {
-  /** Todas as classes numa data: o retorno em cada janela, contra o benchmark de cada uma. */
+  /** Todas as subclasses numa data: o retorno em cada janela, contra o benchmark de cada uma. */
   async ranking(date: string | null) {
     const asOf = date ?? dayInSaoPaulo(new Date());
     const [classes, ctx] = await Promise.all([repository.classes(), loadContext(asOf)]);
@@ -139,15 +139,15 @@ export const performanceService = {
     return { asOf, rows, references };
   },
 
-  /** Uma classe por inteiro: estatísticas, janelas, tabela mensal, gráfico e avisos. */
+  /** Uma subclasse por inteiro: estatísticas, janelas, tabela mensal, gráfico e avisos. */
   async classDetail(classId: string, date: string | null) {
     const asOf = date ?? dayInSaoPaulo(new Date());
     const [classes, ctx] = await Promise.all([repository.classes(), loadContext(asOf)]);
     const label = classes.find((c) => c.classId === classId);
-    if (!label) throw notFound('Classe', 'CLASSE_NAO_ENCONTRADA');
+    if (!label) throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
     const p = await classPerformance(label, ctx);
     if (p.points.length === 0) {
-      throw new AppError('Esta classe não tem cota até a data pedida.', 404, {
+      throw new AppError('Esta subclasse não tem cota até a data pedida.', 404, {
         code: 'SEM_SERIE_DE_COTA',
       });
     }
@@ -232,7 +232,7 @@ export const performanceService = {
       repository.benchmarks(),
     ]);
     if (!classes.some((c) => c.classId === input.classId)) {
-      throw notFound('Classe', 'CLASSE_NAO_ENCONTRADA');
+      throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
     }
     const index = indexes.get(input.indexCode);
     if (!index) {
@@ -266,7 +266,7 @@ export const performanceService = {
     const open = list.find((b) => b.classId === input.classId && b.validTo === null);
     if (open && open.validFrom >= input.validFrom) {
       throw new AppError(
-        `A classe já tem benchmark desde ${open.validFrom.split('-').reverse().join('/')}: o novo começa depois dessa data.`,
+        `A subclasse já tem benchmark desde ${open.validFrom.split('-').reverse().join('/')}: o novo começa depois dessa data.`,
         409,
         { code: 'VIGENCIA_SOBREPOSTA' },
       );

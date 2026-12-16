@@ -40,7 +40,7 @@ export function useOpenProperty() {
 }
 
 /**
- * Operação › Monitoramento › Imóveis › Estoque: os imóveis, um por linha, com o valor que a
+ * Gestão › Monitoramento › Imóveis › Estoque: os imóveis, um por linha, com o valor que a
  * carteira conta e o estado comercial dos fatos. A linha abre o imóvel, onde se edita o que não é
  * cadastro.
  */

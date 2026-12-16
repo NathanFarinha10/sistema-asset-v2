@@ -98,7 +98,7 @@ export function FundFormModal({
           ? `CNPJ ${formatCnpj(fund.cnpj) ?? fund.cnpj}. A versão anterior fica no histórico.`
           : structuringId
             ? 'Preenchido com o fundo em estruturação de Oportunidades. Digite o CNPJ e confira.'
-            : 'O fundo é o CNPJ; as classes são a unidade da carteira.'
+            : 'O fundo é o CNPJ; as subclasses são a unidade da carteira.'
       }
       open
       onClose={onClose}
@@ -209,7 +209,7 @@ export function FundFormModal({
                 checked={singleClass}
                 onChange={(event) => setSingleClass(event.target.checked)}
               />
-              Fundo de classe única (cria a classe junto). Desmarque para criar as classes com
+              Fundo de classe única (cria a subclasse junto). Desmarque para criar as subclasses com
               senioridade depois.
             </label>
           )}

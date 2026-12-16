@@ -68,7 +68,7 @@ const pu = (value: number | null) => (value === null ? '—' : formatNumber(valu
 const qty = (value: number | null) => (value === null ? '—' : formatNumber(value, 6));
 
 /**
- * A carteira contra a anterior da mesma classe, linha a linha. O que entrou ou saiu não é
+ * A carteira contra a anterior da mesma subclasse, linha a linha. O que entrou ou saiu não é
  * compra nem venda: é só a diferença entre duas carteiras.
  */
 export function ComparisonPanel({
@@ -155,7 +155,7 @@ export function ComparisonPanel({
       <section className="flex flex-col gap-4">
         {header}
         <EmptyState title="Sem carteira anterior">
-          Esta classe não tem carteira anterior para comparar.
+          Esta subclasse não tem carteira anterior para comparar.
         </EmptyState>
       </section>
     );
@@ -305,7 +305,7 @@ export function ComparisonPanel({
 const BASES = [252, 360, 365] as const;
 
 /**
- * A previsão das taxas de administração e gestão da classe na competência, dia a dia: a taxa
+ * A previsão das taxas de administração e gestão da subclasse na competência, dia a dia: a taxa
  * cadastrada × o PL do dia anterior ÷ a base. É simulação, não valor cobrado nem pago; quem
  * compara com o que o administrador provisionou é o analista, na aba Provisões.
  */

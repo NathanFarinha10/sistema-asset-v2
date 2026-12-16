@@ -13,7 +13,7 @@ import type { Assignment, PeriodRow } from '../schemas/statements.schemas';
 import { listPeriods, startEntry } from '../services/statements.service';
 import { monthLabel, PERIOD_STATUS_LABELS } from '../utils/statements';
 
-/** A chave leva a classe e a versão: `<classe>#<n>`. */
+/** A chave leva a subclasse e a versão: `<subclasse>#<n>`. */
 const loadPeriods = (key: string) => listPeriods(key.split('#')[0] ?? '');
 
 export interface PeriodsPaneProps {
@@ -26,8 +26,8 @@ export interface PeriodsPaneProps {
 }
 
 /**
- * As competências da classe, da mais nova para a mais antiga, com o status da apuração de cada
- * uma. Abrir uma apuração existente ou iniciar a do mês (com o modelo que vale para a classe).
+ * As competências da subclasse, da mais nova para a mais antiga, com o status da apuração de cada
+ * uma. Abrir uma apuração existente ou iniciar a do mês (com o modelo que vale para a subclasse).
  */
 export function PeriodsPane({
   classId,
@@ -59,11 +59,11 @@ export function PeriodsPane({
   };
 
   return (
-    <section aria-label="Competências da classe" className="flex flex-col gap-4">
+    <section aria-label="Competências da subclasse" className="flex flex-col gap-4">
       {assignment === null ? (
-        <EmptyState title="Esta classe ainda não tem modelo de demonstração">
+        <EmptyState title="Esta subclasse ainda não tem modelo de demonstração">
           <span className="flex flex-col items-center gap-3">
-            Escolha o modelo que a classe usa para poder apurar os meses.
+            Escolha o modelo que a subclasse usa para poder apurar os meses.
             <Button variant="secondary" onClick={onGoToTemplates}>
               Escolher o modelo
             </Button>

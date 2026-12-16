@@ -1,5 +1,5 @@
 /**
- * O estado do quadro de boletas (Operação › Trading › Boletas) na URL: período, fundo e vínculo
+ * O estado do quadro de boletas (Gestão › Trading › Boletas) na URL: período, fundo e vínculo
  * com a esteira. Sem período, a API abre nos últimos 30 dias.
  */
 

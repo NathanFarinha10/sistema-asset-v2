@@ -160,7 +160,7 @@ export interface Concentration {
 }
 
 /**
- * A concentração de cotistas de uma classe. A base é a quantidade de cotas da carteira; sem
+ * A concentração de cotistas de uma subclasse. A base é a quantidade de cotas da carteira; sem
  * carteira, o próprio cadastro, e a cobertura fica nula. Quem zerou não conta.
  */
 export function concentration(list: Holder[], fundQuotas: number | null): Concentration {

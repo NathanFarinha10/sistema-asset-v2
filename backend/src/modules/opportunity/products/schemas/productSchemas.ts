@@ -17,12 +17,12 @@ const id = z.string().trim().min(1).max(40);
 
 export const classSchema = z.object({
   id,
-  nome: z.string().trim().min(1, 'Dê um nome à classe').max(80),
+  nome: z.string().trim().min(1, 'Dê um nome à subclasse').max(80),
   tipo: z.enum(['senior', 'mezanino', 'subordinada', 'unica'], {
-    message: 'Tipo de classe inválido',
+    message: 'Tipo de subclasse inválido',
   }),
   indice: z.enum(['CDI', 'IPCA', 'PRE'], { message: 'Índice inválido' }),
-  spread: num('Spread da classe', -100, 100),
+  spread: num('Spread da subclasse', -100, 100),
   capital_inicial: num('Capital inicial'),
   captacao_mensal: num('Captação mensal'),
   meses_de_captacao: z.number().int().min(0).max(600),
@@ -42,7 +42,7 @@ export const premissasSchema = z
     tipo: z.enum(['FIDC', 'FII'], { message: 'Tipo de fundo inválido' }),
     horizonte_meses: z.number().int().min(1, 'O horizonte é de ao menos 1 mês').max(360),
     data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD'),
-    classes: z.array(classSchema).min(1, 'O fundo tem ao menos uma classe').max(10),
+    classes: z.array(classSchema).min(1, 'O fundo tem ao menos uma subclasse').max(10),
     cdi_aa: num('CDI', -10, 100),
     ipca_aa: num('IPCA', -10, 100),
     ativos: z.array(assetSchema).max(30),
@@ -61,7 +61,7 @@ export const premissasSchema = z
     percentual_distribuido: num('Percentual distribuído', 0, 100),
   })
   .refine((p) => new Set(p.classes.map((c) => c.id)).size === p.classes.length, {
-    message: 'Duas classes com o mesmo id',
+    message: 'Duas subclasses com o mesmo id',
   });
 export type Premissas = z.output<typeof premissasSchema>;
 

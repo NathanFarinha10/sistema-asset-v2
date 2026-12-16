@@ -174,16 +174,16 @@ export interface ClassPayload {
   isin?: string | null;
   taxas?: { gestao?: number | null; administracao?: number | null; custodia?: number | null };
   vigente_desde?: string | null;
-  /** A ficha da classe: só os campos que mudaram; vazio = vale o do fundo. */
+  /** A ficha da subclasse: só os campos que mudaram; vazio = vale o do fundo. */
   ficha?: ClassSheetPayload;
 }
 
 export async function createClass(fundId: string, payload: ClassPayload): Promise<void> {
-  await send('POST', `/${fundId}/classes`, payload, 'Não foi possível criar a classe.');
+  await send('POST', `/${fundId}/classes`, payload, 'Não foi possível criar a subclasse.');
 }
 
 export async function updateClass(classId: string, payload: ClassPayload): Promise<void> {
-  await send('PATCH', `/classes/${classId}`, payload, 'Não foi possível salvar a classe.');
+  await send('PATCH', `/classes/${classId}`, payload, 'Não foi possível salvar a subclasse.');
 }
 
 export async function endClass(classId: string, encerradaEm: string): Promise<void> {
@@ -191,11 +191,11 @@ export async function endClass(classId: string, encerradaEm: string): Promise<vo
     'POST',
     `/classes/${classId}/end`,
     { encerrada_em: encerradaEm },
-    'Não foi possível encerrar a classe.'
+    'Não foi possível encerrar a subclasse.'
   );
 }
 
-/** Pede a mudança do tipo da classe: outra pessoa aprova em Atividades › Aprovações. */
+/** Pede a mudança do tipo da subclasse: outra pessoa aprova em Atividades › Aprovações. */
 export async function requestClassKind(
   classId: string,
   tipo: string,

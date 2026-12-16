@@ -8,7 +8,7 @@ import { QUEUE_ORIGIN } from '../utils/policy';
 import type { InstrumentInfo, PortfolioLine } from '@shared/domain/portfolioPositions';
 
 /**
- * O enquadramento lê o cadastro (fundos, classes, instrumentos, emissores) e a carteira do
+ * O enquadramento lê o cadastro (fundos, subclasses, instrumentos, emissores) e a carteira do
  * administrador pelas tabelas, sem importar os módulos deles. Escreve só as suas: configuração,
  * regras, execuções, rompimentos e o histórico dos rompimentos. Nada se apaga.
  */
@@ -36,7 +36,7 @@ export interface FundRow {
   classes: { classId: string; className: string }[];
 }
 
-/** Os fundos com as classes vigentes (a classe encerrada não se avalia). */
+/** Os fundos com as subclasses vigentes (a subclasse encerrada não se avalia). */
 export async function funds(now: Date): Promise<FundRow[]> {
   const [fundVersions, classVersions] = await Promise.all([
     prisma.fundVersion.findMany({
@@ -54,7 +54,7 @@ export async function funds(now: Date): Promise<FundRow[]> {
       },
     }),
   ]);
-  // A versão mais nova de cada classe diz se ela ainda vale.
+  // A versão mais nova de cada subclasse diz se ela ainda vale.
   const latest = new Map<string, (typeof classVersions)[number]>();
   for (const v of classVersions) latest.set(v.classId, v);
   return fundVersions
@@ -118,7 +118,7 @@ export interface ClassPortfolio {
   lines: PortfolioLine[];
 }
 
-/** A carteira vigente mais recente da classe até o dia; no mesmo dia, pela precedência de fonte. */
+/** A carteira vigente mais recente da subclasse até o dia; no mesmo dia, pela precedência de fonte. */
 export async function latestPortfolio(
   classId: string,
   upTo: string,
@@ -325,7 +325,7 @@ export async function applyRun(params: {
   breachCount: number;
   blockingCount: number;
   plan: BreachPlan;
-  /** "FUNDO › Classe" ou "FUNDO (fundo inteiro)". */
+  /** "FUNDO › Subclasse" ou "FUNDO (fundo inteiro)". */
   subjectLabel: string;
   dueDates: { bloqueante: string; alerta: string };
   by: string | null;
@@ -336,7 +336,7 @@ export async function applyRun(params: {
     origin: QUEUE_ORIGIN,
     kind: check.severity === 'bloqueante' ? 'rompimento_bloqueante' : 'rompimento_alerta',
     title: `Fora do limite: ${check.name}`,
-    description: `${params.subjectLabel}, carteira de ${br(params.baseDate)}. Abra o rompimento em Operação › Controle › Enquadramento.`,
+    description: `${params.subjectLabel}, carteira de ${br(params.baseDate)}. Abra o rompimento em Gestão › Controle › Enquadramento.`,
     // O risco e o compliance deixaram de ser área (26/11/2026): o enquadramento é do Backoffice.
     areaSlug: 'backoffice',
     priority: check.severity === 'bloqueante' ? ('HIGH' as const) : ('MEDIUM' as const),
@@ -466,8 +466,8 @@ export async function applyRun(params: {
 }
 
 /**
- * Fecha os rompimentos das bases que deixaram de ser avaliadas (o fundo passou de "cada classe"
- * a "fundo inteiro", ou a classe foi encerrada): ninguém mais os mede, então não ficam abertos.
+ * Fecha os rompimentos das bases que deixaram de ser avaliadas (o fundo passou de "cada subclasse"
+ * a "fundo inteiro", ou a subclasse foi encerrada): ninguém mais os mede, então não ficam abertos.
  */
 export async function closeOrphanBreaches(validScopeKeys: string[], by: string | null, now: Date) {
   const orphans = await prisma.complianceBreach.findMany({
@@ -484,7 +484,7 @@ export async function closeOrphanBreaches(validScopeKeys: string[], by: string |
           closedAt: now,
           closedBy: by,
           closeNote:
-            'A base deixou de ser avaliada (mudou a configuração do fundo ou a classe foi encerrada).',
+            'A base deixou de ser avaliada (mudou a configuração do fundo ou a subclasse foi encerrada).',
         },
       });
       await tx.complianceBreachEvent.create({

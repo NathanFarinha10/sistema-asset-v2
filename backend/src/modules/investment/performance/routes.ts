@@ -18,8 +18,8 @@ import {
 } from './schemas/performanceSchemas';
 
 /**
- * Operação › Controle › Performance (pacote performance). Todos leem; cadastrar e encerrar o
- * benchmark de uma classe pede `editar_cadastro`.
+ * Gestão › Controle › Performance (pacote performance). Todos leem; cadastrar e encerrar o
+ * benchmark de uma subclasse pede `editar_cadastro`.
  */
 export const performanceRouter = Router();
 

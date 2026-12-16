@@ -78,7 +78,7 @@ async function runExport(state: AuditState, format: ExportFormat): Promise<strin
 }
 
 /**
- * Gestão › Auditoria: a trilha só de acréscimo do que cada pessoa fez no sistema (criar, alterar,
+ * Admin › Auditoria: a trilha só de acréscimo do que cada pessoa fez no sistema (criar, alterar,
  * excluir) e dos acessos (entrada, saída, senha). Só leitura: filtra, pagina e exporta.
  */
 export function AuditTrail() {

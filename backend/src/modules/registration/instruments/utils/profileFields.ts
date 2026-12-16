@@ -276,7 +276,7 @@ const SECURITIZATION: ProfileField[] = [
   { key: 'securitizadora_cnpj', label: 'CNPJ da securitizadora', type: 'cnpj' },
   {
     key: 'classe',
-    label: 'Classe',
+    label: 'Subclasse',
     type: 'enum',
     options: opts([
       ['unica', 'Única'],
@@ -667,7 +667,7 @@ const CREDIT_FUND_QUOTA_GROUPS: ProfileGroup[] = [
       { key: 'cnpj_fundo', label: 'CNPJ do fundo', type: 'cnpj' },
       {
         key: 'classe',
-        label: 'Classe da cota',
+        label: 'Subclasse da cota',
         type: 'enum',
         options: opts([
           ['unica', 'Única'],

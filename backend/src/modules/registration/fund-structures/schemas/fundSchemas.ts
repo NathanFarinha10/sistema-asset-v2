@@ -139,7 +139,7 @@ const fundSheet = z
   })
   .optional();
 
-/** A ficha da classe: vazio = vale o do fundo. */
+/** A ficha da subclasse: vazio = vale o do fundo. */
 const classSheet = z
   .object({
     taxa_performance: performance,
@@ -188,7 +188,7 @@ export const createFundBodySchema = z.object({
   cnpj,
   nome: z.string().trim().min(2, 'Dê um nome ao fundo').max(200),
   ...fundFields,
-  /** Cria junto a classe única (padrão). Fundo com senioridade: mande `false` e crie as classes. */
+  /** Cria junto a classe única (padrão). Fundo com senioridade: mande `false` e crie as subclasses. */
   classe_unica: z.boolean().default(true),
   vigente_desde: requiredDay.nullable().optional(),
   /** O fundo em estruturação (Oportunidades) de onde o fundo veio; ele passa a apontar para cá. */
@@ -209,13 +209,13 @@ export const updateFundBodySchema = z.object({
 });
 export type UpdateFundBody = z.output<typeof updateFundBodySchema>;
 
-export const classIdParamsSchema = z.object({ id: z.uuid('Informe um id de classe válido') });
+export const classIdParamsSchema = z.object({ id: z.uuid('Informe um id de subclasse válido') });
 
 const classFees = z.object({ gestao: fee, administracao: fee, custodia: fee }).optional();
 
 export const createClassBodySchema = z.object({
-  nome: z.string().trim().min(2, 'Dê um nome à classe').max(120),
-  tipo: z.enum(CLASS_KINDS, { message: 'Tipo de classe inválido' }),
+  nome: z.string().trim().min(2, 'Dê um nome à subclasse').max(120),
+  tipo: z.enum(CLASS_KINDS, { message: 'Tipo de subclasse inválido' }),
   isin: clearableText(12),
   taxas: classFees,
   vigente_desde: requiredDay.nullable().optional(),
@@ -223,7 +223,7 @@ export const createClassBodySchema = z.object({
 export type CreateClassBody = z.output<typeof createClassBodySchema>;
 
 export const updateClassBodySchema = z.object({
-  nome: z.string().trim().min(2, 'Dê um nome à classe').max(120).optional(),
+  nome: z.string().trim().min(2, 'Dê um nome à subclasse').max(120).optional(),
   isin: clearableText(12),
   taxas: classFees,
   ficha: classSheet,
@@ -233,12 +233,12 @@ export type UpdateClassBody = z.output<typeof updateClassBodySchema>;
 export const endClassBodySchema = z.object({ encerrada_em: requiredDay });
 
 export const classKindBodySchema = z.object({
-  tipo: z.enum(CLASS_KINDS, { message: 'Tipo de classe inválido' }),
+  tipo: z.enum(CLASS_KINDS, { message: 'Tipo de subclasse inválido' }),
   motivo: z.string().trim().min(5, 'Diga o motivo (ao menos 5 letras)').max(1000),
 });
 export type ClassKindBody = z.output<typeof classKindBodySchema>;
 
-/** O nome que uma fonte de arquivo dá ao fundo ou à classe. */
+/** O nome que uma fonte de arquivo dá ao fundo ou à subclasse. */
 export const labelBodySchema = z.object({
   valor: z.string().trim().min(2, 'Informe o nome como a fonte escreve').max(200),
   fonte: z.enum(['xml_anbima', 'memoria_de_calculo', 'sistema_anterior'], {
@@ -259,7 +259,7 @@ export const accountParamsSchema = z.object({
 });
 
 const accountFields = {
-  classe_id: z.uuid('Informe um id de classe válido').nullable().optional(),
+  classe_id: z.uuid('Informe um id de subclasse válido').nullable().optional(),
   rotulo: z.string().trim().min(2, 'Dê um rótulo à conta (a finalidade)').max(120),
   tipo: z.enum(ACCOUNT_KINDS, { message: 'Tipo de conta inválido' }),
   banco_codigo: z

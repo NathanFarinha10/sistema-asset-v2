@@ -21,7 +21,7 @@ Estou trazendo os **cotistas** para a plataforma nova. Lá, a página Cadastro �
 - **Documentos** anexos, guardados por hash.
 
 O que ainda não existe lá: a **posição** do cotista (cotas, aplicações, resgates), que vai
-para Operação › Backoffice › Passivo, e o relatório ao cotista. Não vou construir isso agora,
+para Gestão › Backoffice › Passivo, e o relatório ao cotista. Não vou construir isso agora,
 mas preciso saber o que o cadastro tem de carregar para não refazer depois.
 
 Pelo mapa de módulos, o equivalente no Sistema Asset é `lib/cotistas-*` e

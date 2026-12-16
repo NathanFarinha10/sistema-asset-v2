@@ -106,7 +106,7 @@ export type SimulatedFlow = z.infer<typeof simulatedFlowSchema>;
 
 export const simulationBodySchema = z
   .object({
-    classe_id: z.string().min(1, 'Escolha a classe'),
+    classe_id: z.string().min(1, 'Escolha a subclasse'),
     data: z.string().nullable(),
     operacoes: z.array(simulatedOperationSchema).max(50, 'No máximo 50 operações'),
     fluxos: z.array(simulatedFlowSchema).max(20, 'No máximo 20 fluxos'),

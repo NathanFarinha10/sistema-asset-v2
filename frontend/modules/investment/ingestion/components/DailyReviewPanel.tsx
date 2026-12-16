@@ -487,7 +487,7 @@ export function DailyReviewPanel({
             {valid ? (
               <p className="text-body-md text-ink-secondary">
                 Ao publicar, a carteira de {formatDate(review.data)} passa a valer no histórico
-                oficial da classe. A versão anterior do dia, se houver, fica guardada.
+                oficial da subclasse. A versão anterior do dia, se houver, fica guardada.
               </p>
             ) : null}
             {error ? (

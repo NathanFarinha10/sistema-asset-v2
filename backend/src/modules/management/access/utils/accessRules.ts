@@ -13,7 +13,7 @@ import {
 import { ROLES } from '@shared/domain/roles';
 
 /**
- * Regras de acesso (Gestão › Usuários e Acessos): funções puras, sem banco nem `req/res`.
+ * Regras de acesso (Admin › Usuários e Acessos): funções puras, sem banco nem `req/res`.
  *
  * O padrão mora no código (`capabilities.ts`); o Administrador só guarda o que muda: o papel que
  * passa a ter ou deixa de ter uma capacidade, a página que um papel passa a ver ou deixa de ver

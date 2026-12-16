@@ -1,7 +1,7 @@
 import type { FieldSource } from './fundEdit';
 
 /**
- * A ficha completa do fundo e da classe (pacote pagina-fundo, regra 4 e decisão 4, de
+ * A ficha completa do fundo e da subclasse (pacote pagina-fundo, regra 4 e decisão 4, de
  * 17/11/2026). No sistema anterior eram campos de texto livre, nunca preenchidos; aqui são
  * listas fechadas e uma taxa de performance com régua, periodicidade e método. Puro.
  */
@@ -94,7 +94,7 @@ export interface Terms {
   termsDayCount: string | null;
 }
 
-/** A ficha da classe: tudo nulo = vale o do fundo (regra 4). */
+/** A ficha da subclasse: tudo nulo = vale o do fundo (regra 4). */
 export interface ClassSheet {
   performance: Performance;
   maxAdministrationFee: number | null;
@@ -262,7 +262,7 @@ export type ClassSheetPatch = Partial<Omit<ClassSheet, 'performance' | 'terms'>>
   terms?: Partial<Terms>;
 };
 
-/** Aplica a edição da ficha da classe; os prazos seguem a regra do fundo (contagem obrigatória). */
+/** Aplica a edição da ficha da subclasse; os prazos seguem a regra do fundo (contagem obrigatória). */
 export function applyClassSheetPatch(
   current: ClassSheet,
   patch: ClassSheetPatch,
@@ -332,9 +332,9 @@ export function sheetSources(
   return next;
 }
 
-/* ------------------------------ classe sobre o fundo ------------------------------ */
+/* ------------------------------ subclasse sobre o fundo ------------------------------ */
 
-/** De onde veio cada campo da ficha efetiva: da classe ou do fundo. */
+/** De onde veio cada campo da ficha efetiva: da subclasse ou do fundo. */
 export type Origin = 'classe' | 'fundo';
 
 export interface Effective<T> {
@@ -363,9 +363,9 @@ export interface ClassLevel {
 }
 
 /**
- * A ficha que vale para a classe (regra 4): campo a campo, o da classe quando preenchido;
+ * A ficha que vale para a subclasse (regra 4): campo a campo, o da subclasse quando preenchido;
  * senão o do fundo. A taxa de performance e os prazos valem em bloco (uma régua sem a taxa da
- * classe não faz sentido sozinha).
+ * subclasse não faz sentido sozinha).
  */
 export function effectiveSheet(fund: FundLevel, klass: ClassLevel) {
   const classTerms = Object.values(klass.sheet.terms).some((v) => v !== null);

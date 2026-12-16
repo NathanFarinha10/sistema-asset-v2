@@ -13,11 +13,11 @@ export interface ClassSnapshot {
   kindSource: string;
   validFrom: Date;
   validTo: Date | null;
-  /** Taxas da classe; nulas = valem as do fundo. */
+  /** Taxas da subclasse; nulas = valem as do fundo. */
   managementFee: number | null;
   administrationFee: number | null;
   custodyFee: number | null;
-  /** A ficha da classe: nulo = vale o do fundo. */
+  /** A ficha da subclasse: nulo = vale o do fundo. */
   sheet: ClassSheet;
   identifiers: { kind: string; value: string; source: string }[];
 }
@@ -41,7 +41,7 @@ export interface AccountSnapshot {
   validFrom: Date;
 }
 
-/** Um fundo como o cadastro o via numa data, com as classes e os nomes por fonte. */
+/** Um fundo como o cadastro o via numa data, com as subclasses e os nomes por fonte. */
 export interface FundSnapshot {
   id: string;
   cnpj: string;
@@ -77,13 +77,13 @@ export interface FundSnapshot {
   validFrom: Date;
   knownFrom: Date;
   labels: { value: string; source: string; firstSeenOn: Date | null; lastSeenOn: Date | null }[];
-  /** Todas as classes que o fundo já teve até a data, inclusive as encerradas. */
+  /** Todas as subclasses que o fundo já teve até a data, inclusive as encerradas. */
   classes: ClassSnapshot[];
 }
 
 /**
  * Linhas conhecidas em `knownAt` que já valiam em `validAt`, com qualquer fim: é o que deixa
- * a classe encerrada aparecer na estrutura do fundo, marcada como encerrada.
+ * a subclasse encerrada aparecer na estrutura do fundo, marcada como encerrada.
  */
 const knownSince = (asOf: AsOf) => ({
   validFrom: { lte: asOf.validAt },

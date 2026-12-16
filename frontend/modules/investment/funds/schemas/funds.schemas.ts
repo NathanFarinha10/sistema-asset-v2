@@ -42,7 +42,7 @@ export type FundClassOverview = FundOverview['classes'][number];
 
 export const fundListResponseSchema = z.object({ data: z.string(), fundos: z.array(fundSchema) });
 
-/** A estrutura do fundo com mais de uma classe viva (subordinação e índices, do backend). */
+/** A estrutura do fundo com mais de uma subclasse viva (subordinação e índices, do backend). */
 const structureSchema = z.object({
   classes: z.array(
     z.object({
@@ -66,7 +66,7 @@ export type FundStructure = z.infer<typeof structureSchema>;
 export const fundDetailResponseSchema = z.object({
   data: z.string(),
   fundo: fundSchema.extend({
-    /** A classe que a página abre: a que carrega a carteira. */
+    /** A subclasse que a página abre: a que carrega a carteira. */
     classe_da_carteira: z.string().nullable(),
     classes: z.array(
       classSchema.extend({ linhas_da_ultima: z.number(), historico: z.array(positionSchema) })
@@ -124,7 +124,7 @@ export const registryResponseSchema = z.object({
 });
 export type FundRegistry = z.infer<typeof registryResponseSchema>['fundo'];
 
-/** `/investment/funds/:id/evolution`: a série de PL e cota patrimonial de cada classe. */
+/** `/investment/funds/:id/evolution`: a série de PL e cota patrimonial de cada subclasse. */
 export const evolutionResponseSchema = z.object({
   data: z.string(),
   fundo_id: z.string(),
@@ -156,7 +156,7 @@ const bucketSchema = z.object({
   quantidade: z.number(),
 });
 
-/** `/investment/funds/:id/analysis`: Composição e Vencimentos da classe (números prontos). */
+/** `/investment/funds/:id/analysis`: Composição e Vencimentos da subclasse (números prontos). */
 export const analysisResponseSchema = z.object({
   data: z.string(),
   classe: z.object({ id: z.string(), nome: z.string() }),
@@ -432,7 +432,7 @@ export const dayPortfolioResponseSchema = z.object({
     fecha: z.boolean(),
   }),
   anterior: z.object({ id: z.string(), data: z.string() }).nullable(),
-  /** O PL contra a carteira anterior da mesma classe, em %; nulo sem carteira anterior. */
+  /** O PL contra a carteira anterior da mesma subclasse, em %; nulo sem carteira anterior. */
   variacao_pl_pct: z.number().nullable(),
   /** A soma do resultado acumulado das linhas com custo, e quantas entraram (motor `positionCost`). */
   resultado_acumulado: z.object({
@@ -498,7 +498,7 @@ const provisionTotalsSchema = z.object({
 
 /**
  * /investment/funds/:id/positions/:carteiraId/provisions: as provisões contra as da carteira
- * anterior da mesma classe. Sem carteira anterior, nterior é nulo e a situação e a variação
+ * anterior da mesma subclasse. Sem carteira anterior, nterior é nulo e a situação e a variação
  * vêm nulas.
  */
 export const provisionsResponseSchema = z.object({
@@ -600,7 +600,7 @@ export const comparisonResponseSchema = z.object({
 export type PortfolioComparison = z.infer<typeof comparisonResponseSchema>;
 export type ComparisonRow = NonNullable<PortfolioComparison['comparacao']>['linhas'][number];
 
-/** `/investment/funds/:id/classes/:classId/fees`: a simulação das taxas apropriadas no mês. */
+/** `/investment/funds/:id/subclasses/:classId/fees`: a simulação das taxas apropriadas no mês. */
 export const classFeesResponseSchema = z.object({
   competencia: z.string(),
   base: z.number(),

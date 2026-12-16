@@ -30,7 +30,7 @@ export function MonthlyMatrix({ months }: { months: MonthlyRow[] }) {
       <div className="overflow-auto rounded-lg border border-hairline bg-canvas shadow-level-1">
         <table className="w-full border-collapse text-body-tabular">
           <caption className="sr-only">
-            Rentabilidade mensal da classe, com o benchmark do mês abaixo de cada retorno
+            Rentabilidade mensal da subclasse, com o benchmark do mês abaixo de cada retorno
           </caption>
           <thead className="bg-canvas-soft">
             <tr>

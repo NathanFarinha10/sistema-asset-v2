@@ -1,4 +1,4 @@
-# Domínio `management` — Gestão
+# Domínio `management` — Admin
 
 > Quem usa o sistema e como ele está regulado?
 
@@ -7,13 +7,13 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | Módulo            | O que guarda ou faz                                                            | Tela                                        |
 | ----------------- | ------------------------------------------------------------------------------ | ------------------------------------------- |
 | `auth`            | Login, sessão por cookie, recuperação de senha (HighSDK)                       | — (já existe)                               |
-| `users`           | Usuários, áreas e escopo (HighSDK + escopo)                                    | Gestão › Usuários e acessos (já existe)     |
-| `permissions`     | Papéis (HighSDK)                                                               | Gestão › Usuários e acessos (já existe)     |
-| `access`          | Ajustes de acesso: capacidade por papel, página por papel e exceção por pessoa | Gestão › Usuários e acessos (já existe)     |
+| `users`           | Usuários, áreas e escopo (HighSDK + escopo)                                    | Admin › Usuários e acessos (já existe)      |
+| `permissions`     | Papéis (HighSDK)                                                               | Admin › Usuários e acessos (já existe)      |
+| `access`          | Ajustes de acesso: capacidade por papel, página por papel e exceção por pessoa | Admin › Usuários e acessos (já existe)      |
 | `metrics-catalog` | Catálogo de métricas (ADR 0008)                                                | — (só API; vira explicação no ponto de uso) |
 | `panels`          | Painéis salvos, montados com métricas do catálogo                              | Dashboard Geral › Painéis salvos            |
-| `audit`           | Trilha de ações e acessos                                                      | Gestão › Auditoria (já existe)              |
-| `people-org`      | Estrutura (grupo, gestoras e áreas)                                            | Gestão › Organização (já existe)            |
+| `audit`           | Trilha de ações e acessos                                                      | Admin › Auditoria (já existe)               |
+| `people-org`      | Estrutura (grupo, gestoras e áreas)                                            | Admin › Organização (já existe)             |
 
 ## Permissão por capacidade
 
@@ -42,13 +42,13 @@ recebe 403 com `SEM_PERMISSAO`.
   09/11/2026 (ADR 0012, fase 3), com a segregação de funções conferida no serviço da esteira.
 - O frontend tem um espelho dela (`modules/management/auth/capabilities.ts`), só para esconder
   botões; quem decide é a API.
-- A tela Gestão › Usuários e acessos gerencia pessoas, papéis e áreas e tem as abas de edição e de visualização por papel (módulo `access`, abaixo). Só o
+- A tela Admin › Usuários e acessos gerencia pessoas, papéis e áreas e tem as abas de edição e de visualização por papel (módulo `access`, abaixo). Só o
   Administrador a usa, porque as rotas de usuários pedem esse papel.
 - Ainda falta o escopo por fundo (`user_scopes`), que não tem rota. O escopo por mesa (`DESK`) não será feito: a mesa saiu do sistema.
 
 ## Organização (`people-org`, ADR 0012)
 
-A tela Gestão › Organização (`/gestao/organizacao`) e a API `/management/organization`.
+A tela Admin › Organização (`/gestao/organizacao`) e a API `/management/organization`.
 
 - **O organograma:** grupo, gestoras e áreas (a área é a folha); nome e lugar editáveis, com
   histórico.
@@ -88,7 +88,7 @@ Não há tela de catálogo (foi retirada em 08/12/2026): o catálogo vira explic
 
 ## Acesso editável (`access`)
 
-A API é `/management/access`; a tela é Gestão › Usuários e acessos (abas Edição por papel e Visualização por papel, e as exceções no painel da pessoa).
+A API é `/management/access`; a tela é Admin › Usuários e acessos (abas Edição por papel e Visualização por papel, e as exceções no painel da pessoa).
 
 - **O padrão mora no código** (`shared/domain/capabilities.ts`, espelhado no frontend). O banco guarda só o que o Administrador mudou: `access_role_capabilities` (papel × capacidade), `access_role_pages` (papel × página do `navegacao.json`) e `access_user_capabilities` (exceção por pessoa, com motivo). Linha ausente = vale o padrão; "restaurar" apaga a linha.
 - **Quem decide a capacidade:** a exceção da pessoa, se houver; senão, qualquer um dos papéis dela, já com os ajustes (`hasCapability(roles, capacidade, userId)`). A política fica em memória (`setCapabilityPolicy`), carregada pelo middleware `refreshAccessPolicy` (relê a cada 10 s) e recarregada na hora a cada edição.
@@ -99,7 +99,7 @@ A API é `/management/access`; a tela é Gestão › Usuários e acessos (abas E
 
 ## Auditoria (`audit`)
 
-A tela é Gestão › Auditoria (`/gestao/auditoria`) e a API é `/management/audit` (`options`, `events`, `export`), só leitura. Só quem tem a capacidade `ver_auditoria` (Administrador e Diretor de risco e compliance) abre.
+A tela é Admin › Auditoria (`/gestao/auditoria`) e a API é `/management/audit` (`options`, `events`, `export`), só leitura. Só quem tem a capacidade `ver_auditoria` (Administrador e Diretor de risco e compliance) abre.
 
 - **O que guarda (tabela `audit_events`, só de acréscimo):** quando, quem (id e e-mail), tipo (`acao` ou `acesso`), o que (`METODO /caminho/:id`) e um resumo ("Registrou · Área"), a área e a entidade tocadas, o status HTTP, o resultado (`ok`, `recusada`, `erro`) e o IP.
 - **Nunca guarda o conteúdo enviado** (corpo e consulta), para a trilha não virar uma segunda cópia de dado sensível.

@@ -6,7 +6,7 @@ import { z } from 'zod';
  */
 export const FUND_RECORD_TABS = [
   { id: 'resumo', label: 'Resumo' },
-  { id: 'classes', label: 'Classes' },
+  { id: 'classes', label: 'Subclasses' },
   { id: 'taxas', label: 'Taxas e prazos' },
   { id: 'ficha', label: 'Ficha completa' },
   { id: 'contas', label: 'Contas' },

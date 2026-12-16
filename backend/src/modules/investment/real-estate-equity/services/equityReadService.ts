@@ -25,7 +25,7 @@ export interface ParticipationValue {
   /** O instrumento que a carteira do administrador conta (a HDI, no topo da cadeia). */
   instrumentId: string;
   name: string;
-  /** Soma da última carteira de cada classe que a detém, exposição própria. */
+  /** Soma da última carteira de cada subclasse que a detém, exposição própria. */
   value: number;
   /** A data mais antiga e a mais nova das carteiras somadas. */
   fromDate: string | null;

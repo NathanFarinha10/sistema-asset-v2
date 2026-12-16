@@ -180,7 +180,7 @@ export function BreachPanel({ id, canWrite, onClose, onChanged }: BreachPanelPro
             <PanelSection title="Fatos">
               <FactList
                 items={[
-                  ['Fundo › classe', baseLabel(breach.fundo, breach.classe)],
+                  ['Fundo › subclasse', baseLabel(breach.fundo, breach.classe)],
                   ['Tipo', breach.tipo_nome],
                   ['Fonte', breach.fonte_nome],
                   ['Severidade', breach.severidade],

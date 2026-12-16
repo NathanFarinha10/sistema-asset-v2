@@ -23,14 +23,14 @@ const PART_OPTIONS: { id: Part; label: string }[] = [
   { id: 'modelos', label: 'Modelos' },
 ];
 
-/** A atribuição pode ser nula (classe sem modelo): vai embrulhada para o "último dado pronto". */
+/** A atribuição pode ser nula (subclasse sem modelo): vai embrulhada para o "último dado pronto". */
 const loadAssignment = (key: string) =>
   getAssignment(key.split('#')[0] ?? '').then((current) => ({ current }));
 const loadYears = (key: string) =>
   listPeriods(key.split('#')[0] ?? '').then((rows) => yearsOf(rows));
 
 export interface FundStatementsPanelProps {
-  /** A classe da página; nula quando o fundo não tem classe viva. */
+  /** A subclasse da página; nula quando o fundo não tem subclasse viva. */
   classId: string | null;
   className: string;
   /** Gerir modelos e apurar, fechar e reabrir (`gerir_demonstracoes`). */
@@ -109,15 +109,15 @@ function ClassStatements({
 }
 
 /**
- * As demonstrações da classe na página do fundo (Fundo › Resultados › Demonstrações): DRE, fluxo de
+ * As demonstrações da subclasse na página do fundo (Fundo › Resultados › Demonstrações): DRE, fluxo de
  * caixa e balanço apurados por competência, o consolidado dos meses fechados e os modelos. A
  * demonstração oficial segue sendo o documento do administrador; esta é a apuração da gestora.
  */
 export function FundStatementsPanel({ classId, className, canWrite }: FundStatementsPanelProps) {
   if (!classId) {
     return (
-      <EmptyState title="Fundo sem classe viva">
-        As demonstrações são apuradas por classe, e este fundo não tem classe em vigor.
+      <EmptyState title="Fundo sem subclasse viva">
+        As demonstrações são apuradas por subclasse, e este fundo não tem subclasse em vigor.
       </EmptyState>
     );
   }

@@ -94,8 +94,8 @@ export function SettingsPane({
   return (
     <div className="flex flex-col gap-4">
       <p className="max-w-3xl text-body-md text-ink-secondary">
-        Fundo inteiro é a carteira de todas as classes sobre a soma do PL delas, para o fundo em que
-        o arquivo de uma classe traz a carteira de todas.
+        Fundo inteiro é a carteira de todas as subclasses sobre a soma do PL delas, para o fundo em
+        que o arquivo de uma subclasse traz a carteira de todas.
       </p>
       <DataTable<SettingRow>
         caption="Base e perfil do enquadramento do fundo"

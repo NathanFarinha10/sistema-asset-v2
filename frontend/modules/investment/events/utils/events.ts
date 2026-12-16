@@ -15,7 +15,7 @@ import {
 export const ROUTE = '/operacao/backoffice/eventos';
 export const APPROVALS_ROUTE = '/atividades/aprovacoes';
 
-/** "Fundo › Classe". */
+/** "Fundo › Subclasse". */
 export function classLabel(fund: string | null, className: string | null): string {
   return [fund, className].filter((part): part is string => Boolean(part)).join(' › ');
 }
@@ -118,12 +118,12 @@ export function hrefWith(
   return text ? `${pathname}?${text}` : pathname;
 }
 
-/** Chave do recurso "detalhe da classe": leva a versão para recarregar depois de escrever. */
+/** Chave do recurso "detalhe da subclasse": leva a versão para recarregar depois de escrever. */
 export function classKey(classId: string, version: number): string {
   return `class:${classId}#${version}`;
 }
 
-/** O id da classe dentro da chave; qualquer outra forma vira texto vazio. */
+/** O id da subclasse dentro da chave; qualquer outra forma vira texto vazio. */
 export function parseClassKey(key: string): string {
   if (!key.startsWith('class:')) return '';
   const end = key.lastIndexOf('#');
@@ -303,7 +303,7 @@ const fail = (message: string): BuildResult => ({ ok: false, message });
  * conferidas (só as sem problema seguem). Devolve a mensagem do primeiro problema.
  */
 export function buildCreateBody(form: EventForm, lines: PreviewLine[] | null): BuildResult {
-  if (!form.classId) return fail('Escolha a classe.');
+  if (!form.classId) return fail('Escolha a subclasse.');
   if (form.type === '') return fail('Escolha o tipo do evento.');
 
   let events: Record<string, unknown>[];

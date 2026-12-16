@@ -13,7 +13,7 @@ import type {
 } from '../services/fund.service';
 
 /**
- * Os formulários da ficha completa, da ficha da classe e da conta: como a ficha vira campos de
+ * Os formulários da ficha completa, da ficha da subclasse e da conta: como a ficha vira campos de
  * texto e os campos viram o corpo da API. Só vai o que mudou (merge parcial). A taxa de
  * performance vai inteira, porque vale em bloco. Puro.
  */
@@ -203,7 +203,7 @@ export function toFundSheetPayload(
   return { ok: true, value: payload };
 }
 
-/* ------------------------------------ classe ------------------------------------ */
+/* ------------------------------------ subclasse ------------------------------------ */
 
 export interface ClassSheetForm {
   performance: PerformanceForm;
@@ -233,7 +233,7 @@ export const toClassSheetForm = (s: ClassSheetView): ClassSheetForm => ({
   observacoes: s.observacoes ?? '',
 });
 
-/** O corpo da ficha da classe: só o que mudou; vazio = vale o do fundo. */
+/** O corpo da ficha da subclasse: só o que mudou; vazio = vale o do fundo. */
 export function toClassSheetPayload(
   form: ClassSheetForm,
   current: ClassSheetView

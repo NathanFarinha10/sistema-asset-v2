@@ -19,7 +19,7 @@ import {
 } from './schemas/movementSchemas';
 
 /**
- * Operação › Movimentações (adendo de 14/12/2026 ao ADR 0003): as boletas que o backoffice
+ * Gestão › Movimentações (adendo de 14/12/2026 ao ADR 0003): as boletas que o backoffice
  * registra e as movimentações que o analista confirma ao subir a carteira. O quadro de boletas
  * (leitura) mora em Trading; aqui ficam o registro, a correção (com o histórico das revisões) e o
  * cancelamento, e o histórico de movimentações do fundo.

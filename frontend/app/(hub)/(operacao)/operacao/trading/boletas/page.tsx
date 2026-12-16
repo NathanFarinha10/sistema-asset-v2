@@ -11,7 +11,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/trading/boletas';
 
-/** Operação › Trading › Boletas: as boletas registradas de todos os fundos, lidas com a esteira. */
+/** Gestão › Trading › Boletas: as boletas registradas de todos os fundos, lidas com a esteira. */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

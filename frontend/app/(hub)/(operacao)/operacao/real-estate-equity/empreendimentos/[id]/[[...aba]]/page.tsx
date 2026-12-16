@@ -5,7 +5,7 @@ import { getHubContext } from '@/app/(hub)/_lib/hubContext';
 import { EquityProjectPage } from '@/modules/investment/real-estate-equity';
 import { canDo } from '@/modules/management/auth';
 
-/** Operação › Monitoramento › Real Estate Equity › Empreendimentos › um empreendimento, com as abas de entidade. */
+/** Gestão › Monitoramento › Real Estate Equity › Empreendimentos › um empreendimento, com as abas de entidade. */
 export default async function Page({
   params,
 }: {

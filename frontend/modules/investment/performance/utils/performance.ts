@@ -15,7 +15,7 @@ import {
 
 import type { ChartPoint } from './performanceChart';
 
-/** "Fundo › Classe". */
+/** "Fundo › Subclasse". */
 export function classLabel(fund: string | null, className: string | null): string {
   return [fund, className].filter((part): part is string => Boolean(part)).join(' › ');
 }
@@ -109,7 +109,7 @@ export function comparableStart(points: ChartSource[]): number {
 }
 
 /**
- * No trecho comparável, a classe é rebaseada para começar no mesmo ponto do benchmark:
+ * No trecho comparável, a subclasse é rebaseada para começar no mesmo ponto do benchmark:
  * (1 + acumulado) ÷ (1 + acumulado no primeiro ponto com benchmark) − 1. Na série inteira,
  * o acumulado vai como veio.
  */
@@ -269,7 +269,7 @@ export function buildBenchmarkBody(
   indices: IndexOption[],
   today: string
 ): BuildResult {
-  if (!form.classId) return fail('Escolha a classe.');
+  if (!form.classId) return fail('Escolha a subclasse.');
   if (form.type === '') return fail('Escolha o tipo do benchmark.');
   if (!indicesForType(indices, form.type).some((item) => item.codigo === form.index)) {
     return fail(

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { formatNumber } from '@/shared/utils/format';
 
 /**
- * A ficha completa do fundo e da classe (pacote pagina-fundo, decisão 4 de 17/11/2026): as
+ * A ficha completa do fundo e da subclasse (pacote pagina-fundo, decisão 4 de 17/11/2026): as
  * listas fechadas, os rótulos e os schemas da resposta. Está em `shared/` porque o Cadastro
  * (edição) e a página do fundo na Operação (leitura) usam os dois.
  */
@@ -125,7 +125,7 @@ export type ClassSheetView = z.infer<typeof classSheetSchema>;
 const effective = <T extends z.ZodType>(value: T) =>
   z.object({ valor: value, origem: z.enum(['classe', 'fundo']) });
 
-/** A ficha que vale para a classe: cada campo com o valor e de onde veio (regra 4). */
+/** A ficha que vale para a subclasse: cada campo com o valor e de onde veio (regra 4). */
 export const effectiveSheetSchema = z.object({
   taxa_gestao: effective(z.number().nullable()),
   taxa_administracao: effective(z.number().nullable()),

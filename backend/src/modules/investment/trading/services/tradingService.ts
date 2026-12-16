@@ -134,7 +134,8 @@ export const tradingService = {
   /** O que a solicitação vai congelar: data-base, PL e o peso da operação no PL. */
   async preview(classId: string, amount: number | null, now: Date) {
     const info = await repository.classInfo(classId);
-    if (!info) throw new AppError('Classe não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
+    if (!info)
+      throw new AppError('Subclasse não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
     const today = dayInSaoPaulo(now);
     const base = await repository.latestBasePosition(classId, today);
     const pct = amount === null ? null : shareOfNetAssets(amount, base?.netAssets ?? null);
@@ -147,7 +148,8 @@ export const tradingService = {
     now: Date,
   ) {
     const info = await repository.classInfo(input.classId);
-    if (!info) throw new AppError('Classe não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
+    if (!info)
+      throw new AppError('Subclasse não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
     if (input.instrumentId && !(await repository.instrumentInfo(input.instrumentId))) {
       throw new AppError('O ativo não está no cadastro.', 400, { code: 'ATIVO_INEXISTENTE' });
     }
@@ -368,7 +370,7 @@ export const tradingService = {
         const reason = !entry
           ? 'Boleta não encontrada.'
           : entry.classId !== row.classId
-            ? 'A boleta é de outra classe.'
+            ? 'A boleta é de outra subclasse.'
             : entry.kind !== row.side
               ? 'A boleta não é do mesmo sentido da operação.'
               : entry.status === 'cancelada'
@@ -433,7 +435,7 @@ export const tradingService = {
     const base = row.basePositionId ? await repository.basePositionById(row.basePositionId) : null;
     if (!base) {
       throw new AppError(
-        'A operação não tem carteira-base: sem a carteira da classe, o pré-trade não roda.',
+        'A operação não tem carteira-base: sem a carteira da subclasse, o pré-trade não roda.',
         409,
         { code: 'SEM_CARTEIRA_BASE' },
       );

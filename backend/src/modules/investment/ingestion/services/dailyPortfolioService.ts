@@ -151,7 +151,7 @@ async function archiveRefusal(
   await domainEvents.emit('ingestao.execucao_concluida', { runId: run.id, fileId });
 }
 
-/** As carteiras do XML que são da classe escolhida (uma por `<fundo>`); `null` se o arquivo foi recusado. */
+/** As carteiras do XML que são da subclasse escolhida (uma por `<fundo>`); `null` se o arquivo foi recusado. */
 async function classCandidates(file: Express.Multer.File, classId: string, now: Date) {
   const parsed = parseAnbimaFile(decodeAnbimaFile(file.buffer));
   if (parsed.status === 'recusado') return { parsed, drafts: null };
@@ -175,7 +175,7 @@ const stagedDraft = (input: unknown): PositionDraft => {
 };
 
 /**
- * Lê o XML sem guardar nada: devolve a(s) carteira(s) da classe escolhida, com a data que o próprio
+ * Lê o XML sem guardar nada: devolve a(s) carteira(s) da subclasse escolhida, com a data que o próprio
  * arquivo traz, para o analista confirmar antes de avançar. A data não se escolhe: vem do XML.
  */
 export async function readDailyXml(
@@ -190,7 +190,7 @@ export async function readDailyXml(
     );
   }
   if (drafts.length === 0) {
-    reject('O XML não tem carteira da classe escolhida.', 'XML_FORA_DO_CONTEXTO');
+    reject('O XML não tem carteira da subclasse escolhida.', 'XML_FORA_DO_CONTEXTO');
   }
   const today = dayInSaoPaulo(now);
   const carteiras = [];
@@ -244,11 +244,11 @@ export async function stageDailyXml(
   if (matching.length !== 1 || source.status === 'pendente') {
     const message =
       matching.length > 1
-        ? 'O XML traz mais de uma carteira da classe: informe a data do arquivo que vale.'
+        ? 'O XML traz mais de uma carteira da subclasse: informe a data do arquivo que vale.'
         : matching.length === 0
           ? manual
-            ? 'O XML precisa conter uma carteira identificada para a classe escolhida.'
-            : 'O XML precisa conter uma carteira identificada para a classe e a data selecionadas.'
+            ? 'O XML precisa conter uma carteira identificada para a subclasse escolhida.'
+            : 'O XML precisa conter uma carteira identificada para a subclasse e a data selecionadas.'
           : 'Há dados de leitura ou cadastro pendentes. Corrija-os e envie o XML novamente.';
     const findings: IngestionFinding[] = [
       ...(source?.findings ?? []),
@@ -322,7 +322,7 @@ export async function publishHistoricalXml(
     );
   }
   if (drafts.length === 0) {
-    const message = 'O XML não tem carteira da classe escolhida.';
+    const message = 'O XML não tem carteira da subclasse escolhida.';
     await archiveRefusal(
       file.id,
       input.userId,
@@ -744,7 +744,7 @@ export async function reviewConsolidation(
 }
 
 /**
- * Publica a carteira consolidada no histórico oficial da classe, na hora: quem revisa é quem
+ * Publica a carteira consolidada no histórico oficial da subclasse, na hora: quem revisa é quem
  * publica (decisão de 13/12/2026; o segundo olho ficou na anulação da carteira publicada). Antes de
  * gravar, confere de novo que a comparação não mudou e que o consolidado fecha. O retrato do que
  * foi revisado fica guardado junto da revisão.
@@ -853,7 +853,7 @@ export async function voidReview(id: string, reason: string, by: string, now = n
       before: { itens: [{ rotulo: 'Carteira publicada', valor: date }] },
       after: {
         efeito:
-          'A aprovação retira esta versão do histórico oficial da classe. O arquivo e a versão ficam guardados.',
+          'A aprovação retira esta versão do histórico oficial da subclasse. O arquivo e a versão ficam guardados.',
         itens: [{ rotulo: 'Motivo', valor: reason }],
       },
     });

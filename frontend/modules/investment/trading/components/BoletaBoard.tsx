@@ -60,7 +60,7 @@ function EsteiraCell({ row }: { row: BoardBoleta }) {
 }
 
 /**
- * Operação › Trading › Boletas: as boletas registradas, de todos os fundos, com a liquidação e a
+ * Gestão › Trading › Boletas: as boletas registradas, de todos os fundos, com a liquidação e a
  * operação da esteira de cada boleta. A boleta é registrada pelo backoffice, não move carteira nem
  * caixa e, enquanto está registrada, pode ser corrigida (o antes e o depois ficam guardados) ou
  * cancelada; o gestor pode ser chamado a dar parecer sobre ela. A operação a liga na conferência. Compra ou venda sem operação é o controle
@@ -177,8 +177,8 @@ export function BoletaBoard({
           ) : null}
           {board.boletas.length === 0 ? (
             <EmptyState title="Nenhuma boleta neste filtro">
-              Mude o período ou o vínculo para ver outras. A boleta é registrada em Operação ›
-              Trading › Boletas.
+              Mude o período ou o vínculo para ver outras. A boleta é registrada em Gestão › Trading
+              › Boletas.
             </EmptyState>
           ) : (
             <DataTable
@@ -198,7 +198,7 @@ export function BoletaBoard({
                 fixed
                   ? {
                       key: 'classe',
-                      header: 'Classe',
+                      header: 'Subclasse',
                       render: (row) => row.classe_nome ?? '—',
                     }
                   : {

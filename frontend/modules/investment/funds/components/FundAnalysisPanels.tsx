@@ -22,7 +22,7 @@ import {
 } from './FundAnalysisSections';
 
 /**
- * Análise › Composição e Vencimentos da classe da página (pacote pagina-fundo, regras 12 a 15).
+ * Análise › Composição e Vencimentos da subclasse da página (pacote pagina-fundo, regras 12 a 15).
  * Os números vêm prontos do motor `fundAnalysis`; a tela só lê e formata.
  */
 
@@ -50,7 +50,9 @@ function AnalysisFrame({
 }) {
   const remote = useRemote(classId ? `${fundId}|${classId}?${query}` : null, load);
   if (!classId) {
-    return <EmptyState title="Sem classe">O fundo não tem classe viva no cadastro.</EmptyState>;
+    return (
+      <EmptyState title="Sem subclasse">O fundo não tem subclasse viva no cadastro.</EmptyState>
+    );
   }
   if (remote?.status === 'loading') return <LoadingSkeleton variant="page" rows={5} />;
   if (remote?.status === 'error') {
@@ -61,7 +63,7 @@ function AnalysisFrame({
   if (!data.analise || !data.carteira) {
     return (
       <EmptyState title="Sem carteira até a data">
-        A classe {data.classe.nome} não tem carteira até a data escolhida.
+        A subclasse {data.classe.nome} não tem carteira até a data escolhida.
       </EmptyState>
     );
   }
@@ -69,8 +71,8 @@ function AnalysisFrame({
     return (
       <EmptyState title="Carteira sem ativos">
         {data.carteira.fonte === 'memoria_de_calculo'
-          ? `A carteira de ${formatDate(data.carteira.data)} da classe ${data.classe.nome} vem da memória de cálculo e traz só o PL e as cotas, sem ativos. Os ativos do fundo estão na última carteira do XML: escolha a data dela ou envie o XML mais recente.`
-          : `A carteira de ${formatDate(data.carteira.data)} da classe ${data.classe.nome} não traz linhas de ativo: no fundo de várias classes, outra classe carrega a carteira.`}
+          ? `A carteira de ${formatDate(data.carteira.data)} da subclasse ${data.classe.nome} vem da memória de cálculo e traz só o PL e as cotas, sem ativos. Os ativos do fundo estão na última carteira do XML: escolha a data dela ou envie o XML mais recente.`
+          : `A carteira de ${formatDate(data.carteira.data)} da subclasse ${data.classe.nome} não traz linhas de ativo: no fundo de várias subclasses, outra subclasse carrega a carteira.`}
       </EmptyState>
     );
   }

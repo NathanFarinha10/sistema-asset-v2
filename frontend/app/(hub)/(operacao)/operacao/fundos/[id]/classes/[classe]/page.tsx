@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-/** A classe abre na Carteira do fundo, com a classe escolhida. */
+/** A subclasse abre na Carteira do fundo, com a subclasse escolhida. */
 export default async function Page({
   params,
 }: {

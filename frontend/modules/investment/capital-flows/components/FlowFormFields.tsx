@@ -22,9 +22,9 @@ export function FlowFormFields({
 }) {
   return (
     <>
-      <Field label="Classe">
+      <Field label="Subclasse">
         <Select value={form.classId} onChange={(event) => set('classId', event.target.value)}>
-          {classes.length === 0 ? <option value="">Sem classe ativa</option> : null}
+          {classes.length === 0 ? <option value="">Sem subclasse ativa</option> : null}
           {classes.map((c) => (
             <option key={c.id} value={c.id}>
               {c.nome}

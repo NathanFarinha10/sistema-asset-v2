@@ -317,7 +317,7 @@ export function CostAnchorsPanel({
         <h4 className="text-heading-md text-ink-heading">Preços médios informados</h4>
         {view.lancamentos.length === 0 ? (
           <p className="text-body-md text-ink-mute">
-            Nenhum preço médio informado nesta classe. O custo parte do histórico da carteira.
+            Nenhum preço médio informado nesta subclasse. O custo parte do histórico da carteira.
           </p>
         ) : (
           <DataTable

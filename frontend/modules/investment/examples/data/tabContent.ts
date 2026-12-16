@@ -16,14 +16,14 @@ const FUND: TabContent = {
   risco: 'VaR, stress, sensibilidades, liquidez contra o passivo; enquadramento.',
   governanca: 'Regulamento, comunicados, documentos, agenda e atas.',
   cadastro:
-    'Resumo de leitura: ficha, classes e subclasses, taxas, prazos, contas e prestadores. Editar no Cadastro.',
+    'Resumo de leitura: ficha, subclasses, taxas, prazos, contas e prestadores. Editar no Cadastro.',
 };
 
 export const TAB_CONTENT: Record<EntityTypeId, TabContent> = {
   gestora: {
     panorama:
       'AUM, receita, captação, AUM por classe de ativo e por tipo; o que mudou desde ontem.',
-    carteira: 'Fundos e classes com PL; matriz de exposição fundo × classe de ativo.',
+    carteira: 'Fundos e subclasses com PL; matriz de exposição fundo × classe de ativo.',
     analise: 'Alocação por classe de ativo, categoria e portfólio contra a política.',
     resultados: 'Receita da gestora; retorno ponderado; atribuição por classe de ativo.',
     risco: 'Concentração por emissor e classe de ativo entre fundos; limites da casa.',
@@ -62,7 +62,7 @@ export const TAB_CONTENT: Record<EntityTypeId, TabContent> = {
   },
   cotista: {
     panorama: 'Posição total do cotista e movimentações recentes.',
-    carteira: 'Posição por fundo e classe.',
+    carteira: 'Posição por fundo e subclasse.',
     resultados: 'Retorno da posição do cotista.',
     governanca: 'Documentos, KYC e comunicações.',
     cadastro:

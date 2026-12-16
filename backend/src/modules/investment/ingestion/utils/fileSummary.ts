@@ -1,6 +1,6 @@
 import { foldLabel } from '@shared/domain/identity';
 
-/** Filtros da lista de arquivos (Operação › Backoffice › Ingestão). */
+/** Filtros da lista de arquivos (Gestão › Backoffice › Ingestão). */
 export const FILE_FILTERS = ['com_pendente', 'com_achado', 'nao_concilia', 'recusado'] as const;
 export type FileFilter = (typeof FILE_FILTERS)[number];
 

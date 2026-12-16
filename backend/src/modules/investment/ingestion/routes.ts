@@ -44,7 +44,7 @@ import {
 const upload = uploadSingleFile('arquivo', { maxBytes: 25 * 1024 * 1024, extensions: ['.xml'] });
 
 /**
- * Operação › Backoffice › Ingestão (ADR 0007; pacote ingestao-xml-anbima): arquivos
+ * Gestão › Backoffice › Ingestão (ADR 0007; pacote ingestao-xml-anbima): arquivos
  * recebidos, execuções do leitor e carteiras do administrador (ABOR); prévia, envio e
  * reprocessamento.
  */

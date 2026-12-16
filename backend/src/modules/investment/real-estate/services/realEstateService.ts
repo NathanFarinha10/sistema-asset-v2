@@ -62,7 +62,7 @@ import type {
 } from '../schemas/realEstateSchemas';
 
 /**
- * Operação › Monitoramento › Imóveis: a visão dos imóveis pela carteira e o ciclo comercial deles
+ * Gestão › Monitoramento › Imóveis: a visão dos imóveis pela carteira e o ciclo comercial deles
  * (propostas, venda, bloqueio, anotação), tudo por fatos que só se acrescentam. Aprovar a proposta
  * e registrar ou estornar a venda passam pelo segundo olho (quem pede não aprova).
  */

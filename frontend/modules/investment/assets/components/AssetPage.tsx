@@ -45,12 +45,12 @@ const loadRegistry = (key: string) => getInstrumentRegistry(...splitKey(key));
 const fundCarteiraHref = (holder: AssetHolder) =>
   `${entityHref({ entityType: 'fundo', id: holder.fundo_id, tab: 'carteira' })}?classe=${holder.classe_id}`;
 
-/** Posições: cada classe que tem o ativo, com a carteira de onde veio. */
+/** Posições: cada subclasse que tem o ativo, com a carteira de onde veio. */
 function Holders({ asset }: { asset: AssetDetail }) {
   if (asset.detentores.length === 0) {
     return (
       <EmptyState title="Nenhum fundo detém este ativo">
-        Na última carteira de cada classe até a data, o ativo não aparece.
+        Na última carteira de cada subclasse até a data, o ativo não aparece.
       </EmptyState>
     );
   }
@@ -72,7 +72,7 @@ function Holders({ asset }: { asset: AssetDetail }) {
             </Link>
           ),
         },
-        { key: 'classe', header: 'Classe', render: (row) => row.classe_nome ?? '—' },
+        { key: 'classe', header: 'Subclasse', render: (row) => row.classe_nome ?? '—' },
         {
           key: 'data',
           header: 'Data da posição',
@@ -228,7 +228,7 @@ export function AssetPage({
     {
       label: 'Fundos que detêm',
       value: summary ? formatNumber(summary.fundos) : '0',
-      context: summary ? `${formatNumber(summary.classes)} classe(s)` : undefined,
+      context: summary ? `${formatNumber(summary.classes)} subclasse(s)` : undefined,
     },
     {
       label: 'Quantidade',
@@ -242,7 +242,7 @@ export function AssetPage({
     <div className="flex flex-col gap-6">
       <EntityHeader
         path={[
-          { label: 'Operação', href: '/operacao' },
+          { label: 'Gestão', href: '/operacao' },
           { label: 'Ativos', href: `/operacao/ativos${suffix}` },
           { label: asset.nome ?? asset.id },
         ]}
@@ -278,8 +278,8 @@ export function AssetPage({
       {tab === 'cadastro' ? <Registry id={asset.id} query={contextQuery} /> : null}
       {summary?.tem_intra_fundo ? (
         <p className="text-caption text-ink-mute">
-          A participação intra-fundo (uma classe com cota de outra classe do mesmo fundo) aparece
-          entre os detentores, mas fica fora da posição total.
+          A participação intra-fundo (uma subclasse com cota de outra subclasse do mesmo fundo)
+          aparece entre os detentores, mas fica fora da posição total.
         </p>
       ) : null}
     </div>

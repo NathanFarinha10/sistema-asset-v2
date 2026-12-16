@@ -26,7 +26,7 @@ import {
 } from '../utils/creditPayments';
 
 /**
- * Operação › Monitoramento › CCIs › pagamentos: prévia, envio, reprocessamento, histórico dos lotes e
+ * Gestão › Monitoramento › CCIs › pagamentos: prévia, envio, reprocessamento, histórico dos lotes e
  * as séries de recebimento e de rastro. O contrato externo é em português `snake_case`; a conversão é
  * feita aqui.
  */

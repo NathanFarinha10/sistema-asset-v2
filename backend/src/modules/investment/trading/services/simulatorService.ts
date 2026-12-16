@@ -26,17 +26,17 @@ import {
 } from '../utils/simulator';
 
 /**
- * O pré-trade 1.1.0 com as entradas reais do fundo: a carteira-base da classe e a das outras
- * classes, as regras cadastradas (sobre os modelos do perfil), os perfis de liquidez, os prazos e
+ * O pré-trade 1.1.0 com as entradas reais do fundo: a carteira-base da subclasse e a das outras
+ * subclasses, as regras cadastradas (sobre os modelos do perfil), os perfis de liquidez, os prazos e
  * a fila de resgates, o maior cotista e os cenários de stress vigentes. Serve à etapa de
  * pré-trade da esteira, ao impacto da ata e ao Simulador (Trading › Simulador).
  */
 
 const classNotFound = () =>
-  new AppError('Classe não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
+  new AppError('Subclasse não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
 const noBase = () =>
   new AppError(
-    'A classe não tem carteira até a data: sem a carteira-base, o pré-trade não roda.',
+    'A subclasse não tem carteira até a data: sem a carteira-base, o pré-trade não roda.',
     409,
     { code: 'SEM_CARTEIRA_BASE' },
   );
@@ -79,8 +79,8 @@ export interface SimulationRun {
 }
 
 /**
- * Roda o pré-trade sobre a carteira-base da classe (`base`) e as das outras classes do fundo até
- * a mesma data. As operações e os fluxos são da classe.
+ * Roda o pré-trade sobre a carteira-base da subclasse (`base`) e as das outras subclasses do fundo até
+ * a mesma data. As operações e os fluxos são da subclasse.
  */
 export async function runOn(input: {
   fundId: string;
@@ -189,7 +189,7 @@ export async function runOn(input: {
   if (stale.length > 0) {
     warnings.push({
       kind: 'classe_defasada',
-      text: `${stale.length} outra(s) classe(s) do fundo com carteira mais antiga que a data-base entraram na liquidez e no risco.`,
+      text: `${stale.length} outra(s) subclasse(s) do fundo com carteira mais antiga que a data-base entraram na liquidez e no risco.`,
     });
   }
   const missing = fund.classes.filter((c) => !portfolios.some((p) => p.classId === c.classId));
@@ -247,7 +247,7 @@ async function classAndBase(classId: string, date: string | null, now: Date) {
 }
 
 export const simulatorService = {
-  /** A classe, a carteira-base e o que se pode operar. */
+  /** A subclasse, a carteira-base e o que se pode operar. */
   async context(classId: string, date: string | null, now = new Date()) {
     const { info, base } = await classAndBase(classId, date, now);
     const [setting, fund, options] = await Promise.all([

@@ -35,7 +35,7 @@ export interface SimFund {
   classes: { classId: string; className: string }[];
 }
 
-/** O fundo com os prazos de resgate e as classes vigentes. */
+/** O fundo com os prazos de resgate e as subclasses vigentes. */
 export async function fundOf(fundId: string, now: Date): Promise<SimFund | null> {
   const [version, classVersions] = await Promise.all([
     prisma.fundVersion.findFirst({
@@ -144,7 +144,7 @@ export async function queuedRedemptions(fundId: string, from: string) {
   return rows.map((r) => ({ settlementDate: iso(r.flowDate), amount: Number(r.amount) }));
 }
 
-/** As cotas de cada pessoa em cada classe do fundo até a data (movimentações do Passivo). */
+/** As cotas de cada pessoa em cada subclasse do fundo até a data (movimentações do Passivo). */
 export async function shareholderHoldings(fundId: string, upTo: string) {
   const rows = await prisma.shareholderMovement.findMany({
     where: { fundId, annulledAt: null, quotationDate: { lte: day(upTo) } },

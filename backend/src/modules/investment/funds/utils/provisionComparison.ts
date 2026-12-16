@@ -1,5 +1,5 @@
 /**
- * As provisões da carteira contra as da carteira anterior da mesma classe (pacote
+ * As provisões da carteira contra as da carteira anterior da mesma subclasse (pacote
  * taxas-provisoes-extrato, regra 11 e armadilha 5). Pura: só compara, nunca deduz pagamento. A
  * provisão que sumiu aparece como "saiu"; ela pode ser um pagamento, uma baixa ou só o fim de um
  * vencimento, e o arquivo não diz qual, então a tela mostra a diferença sem nomear a causa.
@@ -150,7 +150,7 @@ const magnitude = (g: { total: number; previousTotal: number | null }) =>
   Math.abs(g.total) || Math.abs(g.previousTotal ?? 0);
 
 /**
- * Compara as provisões da carteira com as da anterior. `previous` nulo (a classe não tem carteira
+ * Compara as provisões da carteira com as da anterior. `previous` nulo (a subclasse não tem carteira
  * anterior) devolve as linhas e os grupos sem situação nem variação.
  *
  * A ordem: a pagar antes de a receber e, dentro de cada sentido, o maior valor primeiro.

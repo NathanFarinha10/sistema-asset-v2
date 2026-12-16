@@ -8,7 +8,7 @@ export { assetClassInputs } from '@shared/database/assetClassInputs';
 export { quotaSeries } from '@shared/database/classQuotaSeries';
 
 /**
- * O Risco lê o cadastro (fundos, classes, instrumentos, emissores), a carteira do
+ * O Risco lê o cadastro (fundos, subclasses, instrumentos, emissores), a carteira do
  * administrador, os eventos de cota e a última execução da Liquidez pelas tabelas, sem importar
  * os módulos deles. Escreve só as suas: cenários de stress e execuções. Nada se apaga.
  */
@@ -35,7 +35,7 @@ export interface FundRow {
   classes: { classId: string; className: string }[];
 }
 
-/** Os fundos com as classes vigentes. */
+/** Os fundos com as subclasses vigentes. */
 export async function funds(now: Date): Promise<FundRow[]> {
   const [fundVersions, classVersions] = await Promise.all([
     prisma.fundVersion.findMany({
@@ -117,7 +117,7 @@ export interface ClassPortfolio {
   lines: PortfolioLine[];
 }
 
-/** A carteira vigente mais recente da classe até o dia; no mesmo dia, pela precedência de fonte. */
+/** A carteira vigente mais recente da subclasse até o dia; no mesmo dia, pela precedência de fonte. */
 export async function latestPortfolio(
   classId: string,
   upTo: string,
@@ -165,7 +165,7 @@ export async function latestPortfolio(
   };
 }
 
-/** Os eventos de cota vigentes da classe (para a cota ajustada). */
+/** Os eventos de cota vigentes da subclasse (para a cota ajustada). */
 export async function quotaEvents(classId: string): Promise<QuotaEvent[]> {
   const rows = await prisma.fundQuotaEvent.findMany({
     where: { classId, annulledAt: null },

@@ -57,7 +57,7 @@ function assertValidTemplate(lines: readonly LineDef[]) {
 
 async function requireClass(classId: string) {
   const row = await repository.classOf(classId);
-  if (!row) throw notFound('Classe', 'CLASSE_NAO_ENCONTRADA');
+  if (!row) throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
   return row;
 }
 
@@ -158,7 +158,7 @@ export const statementsService = {
     }
     if ((await repository.openAssignmentCount(id)) > 0) {
       throw new AppError(
-        'Há classes usando o modelo. Troque o modelo delas antes de encerrar.',
+        'Há subclasses usando o modelo. Troque o modelo delas antes de encerrar.',
         409,
         {
           code: 'MODELO_EM_USO',
@@ -187,7 +187,7 @@ export const statementsService = {
 
   /* ---------------------------------- apurações ---------------------------------- */
 
-  /** As competências da classe: as com carteira, as já apuradas e o mês corrente. */
+  /** As competências da subclasse: as com carteira, as já apuradas e o mês corrente. */
   async periods(classId: string, now = new Date()) {
     await requireClass(classId);
     const [months, heads] = await Promise.all([
@@ -220,7 +220,7 @@ export const statementsService = {
     return { ...resolved(entry), people };
   },
 
-  /** Abre a apuração do mês: as linhas do modelo da classe, com a sugestão calculada na data. */
+  /** Abre a apuração do mês: as linhas do modelo da subclasse, com a sugestão calculada na data. */
   async startEntry(classId: string, period: string, by: string | null) {
     const cls = await requireClass(classId);
     if (await repository.findEntry(classId, period)) {
@@ -229,7 +229,7 @@ export const statementsService = {
     const assignment = await repository.currentAssignment(classId);
     if (!assignment) {
       throw new AppError(
-        'Atribua um modelo de demonstração a esta classe antes de apurar o mês.',
+        'Atribua um modelo de demonstração a esta subclasse antes de apurar o mês.',
         409,
         {
           code: 'CLASSE_SEM_MODELO',

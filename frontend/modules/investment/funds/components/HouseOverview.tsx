@@ -42,7 +42,7 @@ export interface HouseOverviewProps {
  * Dashboard Geral › Visão da gestora (pacote dashboard-geral): o AUM bruto numa data e a sua
  * evolução, a composição por classe de ativo ao longo do tempo, a captação registrada nos fundos,
  * as maiores variações de cota e as carteiras que entraram. A composição do dia (por gestora,
- * tipo, administrador e classe de ativo) e a receita de gestão moram em Operação › Gestoras.
+ * tipo, administrador e classe de ativo) e a receita de gestão moram em Gestão › Gestoras.
  * Os números vêm prontos dos motores; a tela só mostra.
  */
 export function HouseOverview({ ExposureEvolution }: HouseOverviewProps) {

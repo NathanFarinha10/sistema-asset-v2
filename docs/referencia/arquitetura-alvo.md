@@ -24,7 +24,7 @@ Cinco decisões estruturam tudo:
 4. **Uma definição por número.** PL, caixa, exposição e retorno têm uma fórmula só, num catálogo, e toda tela lê dele.
 5. **Todo número se explica.** Clicar num valor mostra de onde ele veio: fonte, arquivo, regra, quem corrigiu.
 
-O que se mantém do sistema atual é a organização macro da barra lateral: Dashboard, Atividades, Cadastro, Oportunidades, Operação e Gestão. Dentro dela, o desenho é de uma plataforma multiativos, sem pressupor que crédito privado e real estate sejam o centro.
+O que se mantém do sistema atual é a organização macro da barra lateral: Dashboard, Atividades, Cadastro, Oportunidades, Gestão e Admin. Dentro dela, o desenho é de uma plataforma multiativos, sem pressupor que crédito privado e real estate sejam o centro.
 
 ## Diagnóstico do motor atual
 
@@ -66,7 +66,7 @@ flowchart TB
   N["Núcleo bitemporal: cadastro mestre · livro de transações · eventos · preços e mercado · grafo de participação · livro do administrador (ABOR)"]
   M["Motores (cálculo puro): posição e valor · cota gerencial · performance · risco · liquidez · crédito · enquadramento · projeção de caixa · receita da gestora"]
   L["Leitura (pré-calculado): posições e PL materializados · catálogo de métricas · proveniência de cada número"]
-  E["Experiência: Dashboard · Atividades · Cadastro · Oportunidades · Operação · Gestão · API para portal do cotista, BI e integrações"]
+  E["Experiência: Dashboard · Atividades · Cadastro · Oportunidades · Gestão · Admin · API para portal do cotista, BI e integrações"]
   F --> I --> N --> M --> L --> E
 ```
 
@@ -238,7 +238,7 @@ A linguagem visual segue a gramática do design da Stripe com a paleta instituci
 As seis seções macro ficam como estão. Dentro de cada uma, a faixa da seção no topo da tela organiza as páginas em grupos. Duas seções mudam de papel:
 
 - **Cadastro**, hoje vazia, passa a ser a casa do cadastro mestre.
-- **Operação** passa a se organizar pela cadeia Gestora › Fundo › Ativo, e não por módulo.
+- **Gestão** passa a se organizar pela cadeia Gestora › Fundo › Ativo, e não por módulo.
 
 | Seção             | Grupos e páginas                                                                                                                                                                                                                                     | Abre em                                                        |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -246,8 +246,8 @@ As seis seções macro ficam como estão. Dentro de cada uma, a faixa da seção
 | **Atividades**    | Minhas tarefas · Filas por área (com as pendências de dados como tarefas) · Aprovações · Agenda regulatória                                                                                                                                          | Minhas pendências, por prazo                                   |
 | **Cadastro**      | Instrumentos (com moldes e identificadores) · Emissores e grupos econômicos · Pessoas (cotistas, devedores, contrapartes, prestadores, PF e PJ) · Fundos, classes e subclasses · Índices, curvas e calendários · Fontes e correspondências de código | Cadastros com pendência (sem identificador, conflito de fonte) |
 | **Oportunidades** | Funil comercial (Investment Solutions, Fundos Discricionários) · Estruturação e viabilidade de novos produtos · Prospecção de ativos (antes de virar operação) · Investor relations (relatórios a cotistas, portal)                                  | Funil, por etapa                                               |
-| **Operação**      | _Carteiras:_ Gestora, Fundos, Ativos, Lastros · _Trading:_ esteira, boletas, simulador, comitê · _Controle:_ risco, enquadramento, liquidez, performance · _Backoffice:_ ingestão, reconciliação, eventos, preços, fechamento do dia, passivo        | Gestora e data de referência                                   |
-| **Gestão**        | Usuários, papéis e escopos · Organização · Auditoria (a metodologia mora onde se aplica; relatórios e BI ficam para depois)                                                                                                                          | Usuários                                                       |
+| **Gestão**        | _Carteiras:_ Gestora, Fundos, Ativos, Lastros · _Trading:_ esteira, boletas, simulador, comitê · _Controle:_ risco, enquadramento, liquidez, performance · _Backoffice:_ ingestão, reconciliação, eventos, preços, fechamento do dia, passivo        | Gestora e data de referência                                   |
+| **Admin**         | Usuários, papéis e escopos · Organização · Auditoria (a metodologia mora onde se aplica; relatórios e BI ficam para depois)                                                                                                                          | Usuários                                                       |
 
 Duas regras evitam que a barra volte a inchar:
 
@@ -284,7 +284,7 @@ Cada execução de ingestão e de motor tem um registro próprio, com:
 - duração e linhas lidas, aceitas e rejeitadas;
 - exceções geradas.
 
-Isso aparece para o usuário em Operação › Backoffice, e não só no log do servidor. Alertas saem de SLA: "carteira do FII HIGH não chegou até 10h".
+Isso aparece para o usuário em Gestão › Backoffice, e não só no log do servidor. Alertas saem de SLA: "carteira do FII HIGH não chegou até 10h".
 
 ## Como começar do zero
 

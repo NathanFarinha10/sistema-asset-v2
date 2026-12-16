@@ -258,7 +258,7 @@ export async function classOfFund(classId: string, fundId: string) {
   return (await prisma.fundClass.count({ where: { id: classId, fundId } })) > 0;
 }
 
-/** O nome vigente de cada classe. */
+/** O nome vigente de cada subclasse. */
 export async function classNames(ids: (string | null)[]) {
   const wanted = [...new Set(ids.filter((v): v is string => Boolean(v)))];
   if (wanted.length === 0) return new Map<string, string>();
@@ -270,7 +270,7 @@ export async function classNames(ids: (string | null)[]) {
   return new Map(rows.map((r) => [r.classId, r.name]));
 }
 
-/** As classes vigentes de cada fundo (para o formulário do papel de cotista). */
+/** As subclasses vigentes de cada fundo (para o formulário do papel de cotista). */
 export async function fundClasses() {
   const rows = await prisma.fundClassVersion.findMany({
     where: { knownTo: null, validTo: null },

@@ -41,7 +41,7 @@ function validateFlow(
 ) {
   const cls = fund.classes.find((c) => c.id === input.classId);
   if (!cls) {
-    throw new AppError('A classe não é deste fundo.', 422, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+    throw new AppError('A subclasse não é deste fundo.', 422, { code: 'CLASSE_DE_OUTRO_FUNDO' });
   }
   const dates = checkFlowDates({
     kind: input.kind,
@@ -51,7 +51,7 @@ function validateFlow(
   });
   if (!dates.ok) throw new AppError(dates.message, 422, { code: dates.code });
   if (cls.closedOn && input.date > cls.closedOn) {
-    throw new AppError(`A classe foi encerrada em ${br(cls.closedOn)}.`, 422, {
+    throw new AppError(`A subclasse foi encerrada em ${br(cls.closedOn)}.`, 422, {
       code: 'CLASSE_ENCERRADA',
     });
   }

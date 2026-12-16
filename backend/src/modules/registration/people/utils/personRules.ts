@@ -209,7 +209,7 @@ export interface RoleDraft {
   fundId: string | null;
   relatedPersonId: string | null;
   validFrom: string;
-  /** Só no papel de cotista: a classe, o distribuidor e o perfil. */
+  /** Só no papel de cotista: a subclasse, o distribuidor e o perfil. */
   classId?: string | null;
   distributorId?: string | null;
   accountRef?: string | null;
@@ -219,9 +219,9 @@ export interface RoleDraft {
 }
 
 /**
- * O papel novo faz sentido? Contato é de alguém; os outros papéis, não. Classe, distribuidor,
- * conta, perfil e suitability são do cotista; a classe pede o fundo; o distribuidor não é a
- * própria pessoa. O mesmo papel vigente (com o mesmo fundo, classe, distribuidor e pessoa
+ * O papel novo faz sentido? Contato é de alguém; os outros papéis, não. Subclasse, distribuidor,
+ * conta, perfil e suitability são do cotista; a subclasse pede o fundo; o distribuidor não é a
+ * própria pessoa. O mesmo papel vigente (com o mesmo fundo, subclasse, distribuidor e pessoa
  * relacionada) não se repete.
  */
 export function checkRole(
@@ -260,11 +260,11 @@ export function checkRole(
   if (draft.role !== 'cotista' && shareholderFields) {
     return refuse(
       'CAMPOS_SO_DO_COTISTA',
-      'Classe, distribuidor, conta, perfil e suitability são só do papel de cotista.',
+      'Subclasse, distribuidor, conta, perfil e suitability são só do papel de cotista.',
     );
   }
   if (draft.classId && !draft.fundId) {
-    return refuse('CLASSE_SEM_FUNDO', 'Escolha o fundo da classe.');
+    return refuse('CLASSE_SEM_FUNDO', 'Escolha o fundo da subclasse.');
   }
   if (draft.distributorId && draft.distributorId === personId) {
     return refuse('DISTRIBUIDOR_DE_SI', 'A pessoa não é distribuidora dela mesma.');

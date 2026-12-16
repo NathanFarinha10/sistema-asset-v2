@@ -13,7 +13,7 @@ export interface ExampleEntity {
   type: EntityTypeId;
   id: string;
   name: string;
-  /** Classe: o fundo dono dela. */
+  /** Subclasse: o fundo dono dela. */
   parentId?: string;
   /** Acima desta entidade na cadeia Gestora › Fundo › Ativo › Lastro. */
   chain: ExampleEntityRef[];

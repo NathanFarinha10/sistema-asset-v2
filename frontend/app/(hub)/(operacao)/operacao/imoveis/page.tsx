@@ -8,7 +8,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/imoveis';
 
-/** Operação › Monitoramento › Imóveis: a visão geral dos imóveis pela carteira. */
+/** Gestão › Monitoramento › Imóveis: a visão geral dos imóveis pela carteira. */
 export default function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

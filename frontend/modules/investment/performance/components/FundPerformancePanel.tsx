@@ -23,8 +23,8 @@ export interface FundPerformancePanelProps {
 }
 
 /**
- * A performance das classes de um fundo na página dele (Fundo › Resultados › Performance):
- * o desempenho de cada classe contra o benchmark, com o cadastro de um novo benchmark.
+ * A performance das subclasses de um fundo na página dele (Fundo › Resultados › Performance):
+ * o desempenho de cada subclasse contra o benchmark, com o cadastro de um novo benchmark.
  */
 export function FundPerformancePanel({ fundId, asOf, canEdit }: FundPerformancePanelProps) {
   const [chosen, setChosen] = useState('');
@@ -37,7 +37,7 @@ export function FundPerformancePanel({ fundId, asOf, canEdit }: FundPerformanceP
   }
   if (remote?.status !== 'ready') return <LoadingSkeleton variant="table" rows={6} />;
 
-  // As classes vivas primeiro; o ranking só traz as que têm série de cotas.
+  // As subclasses vivas primeiro; o ranking só traz as que têm série de cotas.
   const classes = remote.data.classes
     .filter((item) => item.fundo_id === fundId)
     .sort((a, b) => Number(a.encerrada) - Number(b.encerrada) || a.classe.localeCompare(b.classe));
@@ -45,7 +45,7 @@ export function FundPerformancePanel({ fundId, asOf, canEdit }: FundPerformanceP
   if (classes.length === 0) {
     return (
       <EmptyState title="Sem série de cotas">
-        Nenhuma classe deste fundo tem carteiras importadas ainda. A performance aparece quando
+        Nenhuma subclasse deste fundo tem carteiras importadas ainda. A performance aparece quando
         houver série de cotas.
       </EmptyState>
     );
@@ -59,7 +59,7 @@ export function FundPerformancePanel({ fundId, asOf, canEdit }: FundPerformanceP
     <div className="flex flex-col gap-4">
       {classes.length > 1 ? (
         <FilterChips<string>
-          label="Classe"
+          label="Subclasse"
           value={selected.classe_id}
           onChange={setChosen}
           options={classes.map((item) => ({ id: item.classe_id, label: item.classe }))}

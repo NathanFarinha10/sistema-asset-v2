@@ -101,8 +101,8 @@ export type ChecklistBody = z.output<typeof checklistBodySchema>;
 const percent = z.number().min(-100, 'Percentual inválido').max(1000, 'Percentual inválido');
 
 const viabilityClassSchema = z.object({
-  nome: z.string().trim().min(1, 'Dê um nome à classe').max(80),
-  tipo: z.enum(VIABILITY_CLASS_TYPES, { message: 'Escolha o tipo da classe' }),
+  nome: z.string().trim().min(1, 'Dê um nome à subclasse').max(80),
+  tipo: z.enum(VIABILITY_CLASS_TYPES, { message: 'Escolha o tipo da subclasse' }),
   valor_alvo: money.nullable().optional(),
   retorno_esperado: percent.nullable().optional(),
   base_retorno: z.string().trim().max(60).nullable().optional(),
@@ -111,7 +111,7 @@ const viabilityClassSchema = z.object({
 const optionalText = z.string().trim().max(1000).nullable().optional();
 
 export const viabilityBodySchema = z.object({
-  classes: z.array(viabilityClassSchema).max(12, 'No máximo 12 classes').optional(),
+  classes: z.array(viabilityClassSchema).max(12, 'No máximo 12 subclasses').optional(),
   publico_alvo: optionalText,
   taxa_administracao: z.number().min(0).max(100).nullable().optional(),
   taxa_performance: z.number().min(0).max(100).nullable().optional(),
@@ -181,7 +181,7 @@ export type MarkOperationalBody = z.output<typeof markOperationalBodySchema>;
 
 export const createTargetBodySchema = z.object({
   fundo_id: uuid('o fundo'),
-  classe_id: uuid('a classe').nullable().optional(),
+  classe_id: uuid('a subclasse').nullable().optional(),
   meta: money.refine((v) => v > 0, 'A meta é maior que zero'),
   prazo: day.nullable().optional(),
   observacoes: z.string().trim().max(1000).optional(),

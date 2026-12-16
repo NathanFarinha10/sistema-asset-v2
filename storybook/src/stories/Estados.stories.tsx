@@ -18,7 +18,7 @@ export const Carregando: StoryObj = { render: () => <LoadingSkeleton /> };
 export const Rascunho: StoryObj = {
   name: 'DraftCard (página em rascunho)',
   render: () => (
-    <DraftCard content="Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora" />
+    <DraftCard content="Fundo e subclasses da 175; prestadores; taxas; prazos; gestora" />
   ),
 };
 

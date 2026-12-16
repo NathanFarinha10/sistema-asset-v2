@@ -55,7 +55,7 @@ export interface AnchorDraft {
  * próprio modal (nunca o prefixo técnico).
  */
 export function buildAnchorBody(draft: AnchorDraft): NewCostAnchor {
-  if (draft.classId === null) throw new Error('A carteira não tem classe: não há onde guardar.');
+  if (draft.classId === null) throw new Error('A carteira não tem subclasse: não há onde guardar.');
   if (!draft.date) throw new Error('Informe a data-base.');
   if (draft.date > draft.today) throw new Error('A data-base não pode ser futura.');
   const quantity = parseDecimalInput(draft.quantity);

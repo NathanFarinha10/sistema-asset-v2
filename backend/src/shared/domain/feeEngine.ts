@@ -35,7 +35,7 @@ export interface DayNetAssets {
 }
 
 export interface FeeConfig {
-  /** % ao ano, como no cadastro da classe. Nulo = não cadastrada (não cobra). */
+  /** % ao ano, como no cadastro da subclasse. Nulo = não cadastrada (não cobra). */
   administrationPct: number | null;
   managementPct: number | null;
   base: DayCountBase;

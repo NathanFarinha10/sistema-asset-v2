@@ -10,8 +10,8 @@ import { emptyClassSheet } from '../utils/fundSheet';
 import { classSheetColumns, classSheetOf, fundSheetColumns, fundSheetOf } from './sheetRows';
 
 /**
- * A escrita de fundos e classes. Versão de fundo e de classe são bitemporais (ADR 0004): editar
- * fecha o conhecimento da linha antiga e abre a nova, e encerrar a classe é terminar a
+ * A escrita de fundos e subclasses. Versão de fundo e de subclasse são bitemporais (ADR 0004): editar
+ * fecha o conhecimento da linha antiga e abre a nova, e encerrar a subclasse é terminar a
  * vigência. Nada se apaga.
  */
 
@@ -236,7 +236,7 @@ export async function fundUsage(fundId: string) {
   };
 }
 
-/** Encerra o fundo e as classes abertas agora: deixam de valer, e o histórico fica. */
+/** Encerra o fundo e as subclasses abertas agora: deixam de valer, e o histórico fica. */
 export async function endFund(fundId: string, by: string | null, now: Date) {
   await prisma.$transaction(async (tx) => {
     for (const row of await tx.fundVersion.findMany({
@@ -280,7 +280,7 @@ export async function endFund(fundId: string, by: string | null, now: Date) {
   });
 }
 
-/* ------------------------------------ classe ------------------------------------ */
+/* ------------------------------------ subclasse ------------------------------------ */
 
 interface ClassData extends ClassFields {
   fieldSources: Record<string, FieldSource>;
@@ -344,7 +344,7 @@ export async function knownClassVersions(classId: string) {
   return rows.map(toClassRow);
 }
 
-/** Os tipos das classes abertas do fundo hoje (menos `exceptClassId`). */
+/** Os tipos das subclasses abertas do fundo hoje (menos `exceptClassId`). */
 export async function openClassKinds(fundId: string, now: Date, exceptClassId?: string) {
   const rows = await prisma.fundClassVersion.findMany({
     where: {
@@ -358,7 +358,7 @@ export async function openClassKinds(fundId: string, now: Date, exceptClassId?: 
   return rows.map((r) => r.kind);
 }
 
-/** A classe que já tem esse ISIN hoje, se houver. */
+/** A subclasse que já tem esse ISIN hoje, se houver. */
 export async function classIsinOwner(isin: string) {
   const row = await prisma.fundClassIdentifier.findFirst({
     where: { kind: 'isin', value: isin, knownTo: null, validTo: null },
@@ -458,7 +458,7 @@ export async function recordClassVersion(params: {
   });
 }
 
-/** Encerra a classe em `endedOn`: o que valia antes continua; depois, nada vale. */
+/** Encerra a subclasse em `endedOn`: o que valia antes continua; depois, nada vale. */
 export async function endClass(params: {
   classId: string;
   known: BitemporalRow<ClassData>[];
@@ -630,7 +630,7 @@ export async function fundHistory(fundId: string) {
   };
 }
 
-/** O nome do fundo e o da classe, para o rótulo de um pedido de aprovação. */
+/** O nome do fundo e o da subclasse, para o rótulo de um pedido de aprovação. */
 export async function classLabel(classId: string) {
   const row = await prisma.fundClass.findUnique({
     where: { id: classId },

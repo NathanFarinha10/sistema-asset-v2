@@ -1,6 +1,6 @@
 /**
  * Cadastro › Gestoras (27/11/2026): a ficha cadastral e regulatória das gestoras dos fundos
- * internos do grupo. A gestora é uma unidade da organização (nome e CNPJ vêm de Gestão ›
+ * internos do grupo. A gestora é uma unidade da organização (nome e CNPJ vêm de Admin ›
  * Organização); aqui só vivem o que a identifica na CVM e na ANBIMA, quem responde por ela e os
  * documentos. Funções puras, sem banco.
  */

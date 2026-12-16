@@ -64,7 +64,7 @@ export const DETAIL_LABELS: Record<string, string> = {
   taxas: 'Taxas',
   de: 'De',
   ate: 'Até',
-  classe_sugerida: 'Classe sugerida',
+  classe_sugerida: 'Subclasse sugerida',
   tipo_sugerido: 'Tipo sugerido',
   identificador: 'Identificador',
 };

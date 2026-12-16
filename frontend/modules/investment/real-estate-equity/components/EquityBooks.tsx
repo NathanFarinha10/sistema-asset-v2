@@ -21,7 +21,7 @@ export const bookHref = (id: string): string => `${BOOKS_HREF}/${id}`;
 const loadBooks = (key: string) => listBooks(new URLSearchParams(key.split('#')[0]));
 
 /**
- * Operação › Monitoramento › Real Estate Equity › Books (pacote real-estate-equity, regra 1.8): os
+ * Gestão › Monitoramento › Real Estate Equity › Books (pacote real-estate-equity, regra 1.8): os
  * cenários de alocação. A lista abre cada book na sua própria página, onde os gráficos têm a
  * largura toda. Só se acrescenta: editar guarda a versão anterior, e encerrar fecha a vigência (o
  * sistema anterior excluía).

@@ -31,7 +31,7 @@ export const updateFeeTypeBodySchema = z.object({
 
 export const createFeeBodySchema = z.object({
   tipo_id: z.uuid('Escolha o tipo de taxa'),
-  /** A classe a que a taxa se aplica; sem classe, é do fundo todo. */
+  /** A subclasse a que a taxa se aplica; sem subclasse, é do fundo todo. */
   classe_id: optionalId,
   taxa: optionalNumber,
   base: z.enum(FEE_BASES, { message: 'Diga se incide sobre a cota patrimonial ou a mercado' }),

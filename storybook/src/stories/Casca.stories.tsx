@@ -31,8 +31,8 @@ const SECTIONS = [
   { id: 'atividades', label: 'Atividades', href: '#', icon: <CheckSquare size={18} /> },
   { id: 'cadastro', label: 'Cadastro', href: '#', icon: <Contact size={18} /> },
   { id: 'oportunidades', label: 'Oportunidades', href: '#', icon: <Target size={18} /> },
-  { id: 'operacao', label: 'Operação', href: '#', icon: <Cog size={18} /> },
-  { id: 'gestao', label: 'Gestão', href: '#', icon: <Users2 size={18} /> },
+  { id: 'operacao', label: 'Gestão', href: '#', icon: <Cog size={18} /> },
+  { id: 'gestao', label: 'Admin', href: '#', icon: <Users2 size={18} /> },
 ];
 
 export const BarraLateral: StoryObj = {

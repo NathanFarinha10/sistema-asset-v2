@@ -1,5 +1,5 @@
 /**
- * O quadro de boletas (Operação › Trading › Boletas): função pura que diz, de cada boleta, se ela
+ * O quadro de boletas (Gestão › Trading › Boletas): função pura que diz, de cada boleta, se ela
  * já liquidou e se uma operação da esteira a explica. Versão 2.0.0 (ADR 0008; o livro de
  * transações saiu do sistema em 14/12/2026, e a boleta é a tabela de boletas).
  *

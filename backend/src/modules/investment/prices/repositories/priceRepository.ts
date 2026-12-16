@@ -11,7 +11,7 @@ const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 
 export { classes } from '@shared/database/classQuotaSeries';
 
-/** A carteira vigente mais recente de cada classe até o dia, com as linhas. */
+/** A carteira vigente mais recente de cada subclasse até o dia, com as linhas. */
 export async function latestPortfolios(upTo: string) {
   return prisma.adminPosition.findMany({
     where: { classId: { not: null }, knownTo: null, positionDate: { lte: day(upTo) } },

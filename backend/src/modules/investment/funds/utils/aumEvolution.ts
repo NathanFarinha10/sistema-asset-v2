@@ -2,7 +2,7 @@ import { latestByClass, type ClassPositionPoint } from './bigNumbers';
 
 /**
  * A evolução do AUM bruto ao longo do tempo (motor puro, ADR 0008): em cada data, a carteira
- * vigente de cada classe (a mais recente até o dia) somada, no total e por gestora. A mesma conta
+ * vigente de cada subclasse (a mais recente até o dia) somada, no total e por gestora. A mesma conta
  * do AUM da casa, repetida por data; nada é deduzido de diferença entre fotos.
  */
 

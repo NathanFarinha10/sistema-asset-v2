@@ -97,7 +97,7 @@ function DayList({ title, days }: { title: string; days: DayReturn[] }) {
   );
 }
 
-/** A classe aberta: série inteira, gráfico, janelas, lâmina mensal, extremos e avisos. */
+/** A subclasse aberta: série inteira, gráfico, janelas, lâmina mensal, extremos e avisos. */
 export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: ClassDetailProps) {
   const remote = useRemote(detailKey(classId, asOf, version), loadDetail);
   const detail = useLastReady(remote);
@@ -167,7 +167,7 @@ export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: Cla
       <Section title="Retorno acumulado">
         {detail.pontos.length === 0 ? (
           <EmptyState title="Sem série de cotas">
-            Esta classe ainda não tem carteiras importadas.
+            Esta subclasse ainda não tem carteiras importadas.
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-4 shadow-level-1">
@@ -191,10 +191,10 @@ export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: Cla
 
       <Section title="Janelas">
         <DataTable<PerformanceWindow>
-          caption="Retorno da classe em cada janela, com a comparação com o benchmark"
+          caption="Retorno da subclasse em cada janela, com a comparação com o benchmark"
           rows={detail.janelas}
           getRowKey={(row) => row.janela}
-          emptyMessage="Nenhuma janela disponível para esta classe."
+          emptyMessage="Nenhuma janela disponível para esta subclasse."
           columns={[
             { key: 'nome', header: 'Janela', render: (row) => row.nome },
             {
@@ -228,7 +228,7 @@ export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: Cla
       <Section title="Rentabilidade mensal">
         {detail.mensal.length === 0 ? (
           <EmptyState title="Sem meses na série">
-            A lâmina aparece quando a classe tem carteiras importadas.
+            A lâmina aparece quando a subclasse tem carteiras importadas.
           </EmptyState>
         ) : (
           <MonthlyMatrix months={detail.mensal} />

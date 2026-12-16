@@ -5,7 +5,7 @@ import { getHubContext } from '@/app/(hub)/_lib/hubContext';
 import { EquityBookPage } from '@/modules/investment/real-estate-equity';
 import { canDo } from '@/modules/management/auth';
 
-/** Operação › Monitoramento › Real Estate Equity › Books › um book, com os gráficos na largura toda. */
+/** Gestão › Monitoramento › Real Estate Equity › Books › um book, com os gráficos na largura toda. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { role } = await getHubContext();

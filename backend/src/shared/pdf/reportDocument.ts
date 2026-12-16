@@ -18,7 +18,7 @@ import {
 export interface ReportMeta {
   /** O nome curto do documento, no rodapé e na faixa das páginas ("Relatório Gerencial"). */
   title: string;
-  /** O que identifica o objeto do relatório no rodapé (o fundo e a classe). */
+  /** O que identifica o objeto do relatório no rodapé (o fundo e a subclasse). */
   subject: string;
   /** A data-base dos números. */
   referenceDate: string;

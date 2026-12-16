@@ -67,9 +67,9 @@ export interface FundPageProps {
   canEditProvisionAlias?: boolean;
   /** Informar e anular o preço médio de uma posição (`informar_preco_medio`). */
   canEditCostAnchors?: boolean;
-  /** Cadastrar e encerrar o benchmark das classes do fundo (editar_cadastro). */
+  /** Cadastrar e encerrar o benchmark das subclasses do fundo (editar_cadastro). */
   canEditBenchmark?: boolean;
-  /** Gerir os modelos e as apurações das demonstrações da classe (gerir_demonstracoes). */
+  /** Gerir os modelos e as apurações das demonstrações da subclasse (gerir_demonstracoes). */
   canManageStatements?: boolean;
   /** Corrigir o valor das taxas de um mês do histórico da Previsão de Taxas (editar_cadastro). */
 }
@@ -111,8 +111,8 @@ export function FundPage({
   if (remote?.status !== 'ready') return null;
   const fund = remote.data;
 
-  // A página é de uma classe por vez (pacote pagina-fundo, regra 1): a da barra, que abre na
-  // classe que carrega a carteira. Trocar de classe troca todas as abas.
+  // A página é de uma subclasse por vez (pacote pagina-fundo, regra 1): a da barra, que abre na
+  // subclasse que carrega a carteira. Trocar de subclasse troca todas as abas.
   const classId = chosenClassId(fund.classes, fund.classe_da_carteira, params.get('classe'));
   const chosen = fund.classes.find((c) => c.id === classId) ?? null;
   const bar = pageClasses(fund.classes, fund.classe_da_carteira);
@@ -121,7 +121,7 @@ export function FundPage({
     query.set('classe', next);
     router.replace(`${pathname}?${query.toString()}`, { scroll: false });
   };
-  // A classe escolhida viaja nos links das abas.
+  // A subclasse escolhida viaja nos links das abas.
   const classQuery =
     chosen && params.get('classe') === chosen.id ? `classe=${encodeURIComponent(chosen.id)}` : '';
 
@@ -159,7 +159,7 @@ export function FundPage({
   const multi = bar.length > 1;
   const figures: Figure[] = [
     {
-      label: multi ? 'PL da classe' : 'PL',
+      label: multi ? 'PL da subclasse' : 'PL',
       value: position ? formatCurrency(position.pl) : '—',
     },
     {
@@ -179,7 +179,7 @@ export function FundPage({
     <div className="flex flex-col gap-6">
       <EntityHeader
         path={[
-          { label: 'Operação', href: '/operacao' },
+          { label: 'Gestão', href: '/operacao' },
           { label: 'Fundos', href: `/operacao/fundos${suffix}` },
           { label: fund.nome },
         ]}
@@ -207,7 +207,7 @@ export function FundPage({
       />
       {multi ? (
         <FilterChips<string>
-          label="Classe"
+          label="Subclasse"
           value={chosen?.id ?? ''}
           onChange={pickClass}
           options={bar.map((c) => ({

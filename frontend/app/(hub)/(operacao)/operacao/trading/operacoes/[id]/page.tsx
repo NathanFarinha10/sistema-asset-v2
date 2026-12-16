@@ -3,7 +3,7 @@ import { OperationPage } from '@/modules/investment/trading';
 import { canDo } from '@/modules/management/auth';
 import { todayIso } from '@/shared/lib/urlContext';
 
-/** Operação › Trading › Operação: as etapas, a trilha e a próxima ação. */
+/** Gestão › Trading › Operação: as etapas, a trilha e a próxima ação. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { role } = await getHubContext();

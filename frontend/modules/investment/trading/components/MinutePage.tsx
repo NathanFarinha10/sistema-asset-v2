@@ -264,7 +264,7 @@ function DraftEditor({
         <div className="flex flex-col gap-3">
           {voters?.status === 'ready' && people.length === 0 ? (
             <p className="text-body-md text-overdue">
-              Nenhuma pessoa cadastrada com papel de voto. Dê os papéis em Gestão › Usuários e
+              Nenhuma pessoa cadastrada com papel de voto. Dê os papéis em Admin › Usuários e
               acessos.
             </p>
           ) : null}
@@ -626,7 +626,7 @@ function MinuteDocument({ minute }: { minute: MinuteDetail }) {
   );
 }
 
-/** Operação › Trading › Comitê e Pareceres › Ata. */
+/** Gestão › Trading › Comitê e Pareceres › Ata. */
 export function MinutePage({ id, canManage }: { id: string; canManage: boolean }) {
   const router = useRouter();
   const [version, setVersion] = useState(0);

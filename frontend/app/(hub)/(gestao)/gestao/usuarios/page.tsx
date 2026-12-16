@@ -27,7 +27,7 @@ const parseView = (aba: string | undefined): ViewId =>
   VIEWS.find((view) => view.id === aba)?.id ?? 'pessoas';
 
 /**
- * Gestão › Usuários e acessos: as pessoas (papéis, áreas, exceções de permissão) e, por papel, o
+ * Admin › Usuários e acessos: as pessoas (papéis, áreas, exceções de permissão) e, por papel, o
  * que cada um edita e o que cada um vê. Só o Administrador abre.
  */
 export default async function Page({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {

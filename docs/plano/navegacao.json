@@ -108,7 +108,7 @@
       "descricao": "O dado mestre: gestoras, fundos, ativos e prestadores.",
       "dominio": "registration",
       "abreEm": "/cadastro/gestoras",
-      "$comentario": "Reorganizada em 27/11/2026: Gestoras, Fundos, Ativos, Entidades e Emissores, Prestadores. Os ids das páginas antigas ficam (instrumentos, fundos-classes) e as rotas também; só o nome mudou. Pessoas saiu da seção. Em 4/12/2026 saiu Entidades e Emissores (a tela; a API e os dados ficam, e o emissor seguia em Operação › Ativos › Emissores, que saiu em 11/12/2026: hoje nenhuma tela lista emissores) e Prestadores deixou de ser 'em breve'.",
+      "$comentario": "Reorganizada em 27/11/2026: Gestoras, Fundos, Ativos, Entidades e Emissores, Prestadores. Os ids das páginas antigas ficam (instrumentos, fundos-classes) e as rotas também; só o nome mudou. Pessoas saiu da seção. Em 4/12/2026 saiu Entidades e Emissores (a tela; a API e os dados ficam, e o emissor seguia em Gestão › Ativos › Emissores, que saiu em 11/12/2026: hoje nenhuma tela lista emissores) e Prestadores deixou de ser 'em breve'.",
       "grupos": [
         {
           "label": null,
@@ -126,8 +126,8 @@
               "label": "Fundos",
               "rota": "/cadastro/fundos",
               "pergunta": "Como cada fundo está estruturado?",
-              "conteudo": "Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora",
-              "acoes": ["Novo fundo", "Nova classe"]
+              "conteudo": "Fundo e subclasses da 175; prestadores; taxas; prazos; gestora",
+              "acoes": ["Novo fundo", "Nova subclasse"]
             },
             {
               "id": "instrumentos",
@@ -209,7 +209,7 @@
     },
     {
       "id": "operacao",
-      "label": "Operação",
+      "label": "Gestão",
       "icone": "Cog",
       "descricao": "Fundos, ativos e o acompanhamento da carteira.",
       "dominio": "investment",
@@ -402,7 +402,7 @@
     },
     {
       "id": "gestao",
-      "label": "Gestão",
+      "label": "Admin",
       "icone": "Users2",
       "descricao": "Usuários, acessos, organização e a trilha de auditoria da plataforma.",
       "dominio": "management",
@@ -495,7 +495,7 @@
     },
     {
       "id": "classe",
-      "label": "Classe",
+      "label": "Subclasse",
       "rota": "/operacao/fundos/:id/classes/:classe/:aba",
       "abas": [
         "panorama",
@@ -565,7 +565,7 @@
       "label": "Nova Operação",
       "passos": [
         "Instrumento",
-        "Fundo e classe",
+        "Fundo e subclasse",
         "Lado e tamanho",
         "Tese",
         "Pré-operação"
@@ -575,7 +575,7 @@
       "id": "nova-boleta",
       "label": "Boleta",
       "passos": [
-        "Fundo e classe",
+        "Fundo e subclasse",
         "Ativo ou cotas",
         "Datas e valores",
         "Documento"
@@ -591,7 +591,7 @@
       "label": "Aplicação ou Resgate",
       "passos": [
         "Cotista",
-        "Classe",
+        "Subclasse",
         "Valor ou cotas",
         "Datas de cotização e liquidação"
       ]

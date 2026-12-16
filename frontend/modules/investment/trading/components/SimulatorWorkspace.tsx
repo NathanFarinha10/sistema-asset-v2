@@ -52,7 +52,7 @@ const messageOf = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
 const RULE_BASE_LABELS: Record<string, string> = {
-  classe: 'Regras da classe',
+  classe: 'Regras da subclasse',
   fundo: 'Regras do fundo',
 };
 
@@ -94,7 +94,7 @@ export interface SimulatorWorkspaceProps {
 }
 
 /**
- * Operação › Trading › Pré Trading: operações hipotéticas sobre a carteira de uma classe, com o
+ * Gestão › Trading › Pré Trading: operações hipotéticas sobre a carteira de uma subclasse, com o
  * antes e o depois. É o mesmo motor da etapa de pré-trade; nada vai para a carteira.
  */
 export function SimulatorWorkspace({ title, question, canSave, asOf }: SimulatorWorkspaceProps) {
@@ -251,14 +251,14 @@ export function SimulatorWorkspace({ title, question, canSave, asOf }: Simulator
             {classes.message}
           </p>
         ) : null}
-        <Field label="Fundo e classe" className="max-w-xl">
+        <Field label="Fundo e subclasse" className="max-w-xl">
           <Select
             value={classId}
             disabled={classes?.status !== 'ready'}
             onChange={(event) => selectClass(event.target.value)}
           >
             <option value="">
-              {classes?.status === 'loading' ? 'Carregando classes…' : 'Escolha a classe…'}
+              {classes?.status === 'loading' ? 'Carregando subclasses…' : 'Escolha a subclasse…'}
             </option>
             {classes?.status === 'ready'
               ? classes.data.map((item) => (
@@ -271,13 +271,13 @@ export function SimulatorWorkspace({ title, question, canSave, asOf }: Simulator
         </Field>
       </Card>
 
-      {!classId ? <EmptyState title="Escolha uma classe para simular" /> : null}
+      {!classId ? <EmptyState title="Escolha uma subclasse para simular" /> : null}
 
       {classId && context?.status === 'loading' ? (
         <LoadingSkeleton variant="table" rows={5} />
       ) : null}
       {classId && context?.status === 'error' ? (
-        <ErrorState title="Não foi possível carregar a carteira da classe" code={context.code}>
+        <ErrorState title="Não foi possível carregar a carteira da subclasse" code={context.code}>
           {context.message}
         </ErrorState>
       ) : null}
@@ -288,7 +288,7 @@ export function SimulatorWorkspace({ title, question, canSave, asOf }: Simulator
             <Card title="Base da simulação">
               <FactList
                 items={[
-                  ['Fundo › classe', `${readyContext.fundo} › ${readyContext.classe}`],
+                  ['Fundo › subclasse', `${readyContext.fundo} › ${readyContext.classe}`],
                   [
                     'Data da carteira',
                     readyContext.base ? (
@@ -327,8 +327,8 @@ export function SimulatorWorkspace({ title, question, canSave, asOf }: Simulator
 
             {!readyContext.base ? (
               <PartialDataBanner>
-                Esta classe não tem carteira até a data escolhida. Sem carteira-base não há o que
-                simular: escolha outra data na faixa da seção ou outra classe.
+                Esta subclasse não tem carteira até a data escolhida. Sem carteira-base não há o que
+                simular: escolha outra data na faixa da seção ou outra subclasse.
               </PartialDataBanner>
             ) : null}
 

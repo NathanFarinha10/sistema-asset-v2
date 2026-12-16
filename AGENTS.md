@@ -71,8 +71,8 @@ frontend: app/ (casca de rota) → modules/<domínio>/<módulo>/ (components, se
 | Atividades     | `task`                                               | O que precisa acontecer, por quem e até quando?        |
 | Cadastro       | `registration`                                       | O que é cada coisa e quem é cada pessoa? (dado mestre) |
 | Oportunidades  | `opportunity`                                        | O que ainda não é carteira?                            |
-| Operação       | `investment` (5º domínio, registrado no ADR 0006)    | O que temos, como está e o que fazemos com isso?       |
-| Gestão         | `management`                                         | Quem usa o sistema e como ele está regulado?           |
+| Gestão         | `investment` (5º domínio, registrado no ADR 0006)    | O que temos, como está e o que fazemos com isso?       |
+| Admin          | `management`                                         | Quem usa o sistema e como ele está regulado?           |
 
 Criar um domínio novo exige um ADR. Criar um item na barra lateral fora das seis seções é
 proibido: página nova entra na faixa da seção (`docs/plano/navegacao.json`). Fora das seções
@@ -174,6 +174,10 @@ São as do HighSDK:
 
 ## 🌐 Idioma
 
+- **Subclasse, não classe:** as estruturas do fundo (sênior, mezanino, subordinada…) são
+  **subclasses**. Na tela, nos relatórios e nas mensagens, escreva "subclasse". A taxonomia de
+  ativos escreve "classe de ativo" e "subclasse de ativo", sempre por extenso. O código, o banco,
+  o contrato da API e as URLs seguem com `classe`/`class` (ADR 0005, adendo de 16/12/2026).
 - **Inglês:** código, nomes de arquivos e pastas, paths da API.
 - **Português com acentuação correta:** tudo que o usuário lê, comentários, documentação e commits.
 - **Rotas do frontend em português, sem acento** (ADR 0009).

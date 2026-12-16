@@ -13,7 +13,7 @@ import { AppError } from '@shared/errors';
 import * as repository from '../repositories/priceRepository';
 
 /**
- * Operação › Backoffice › Preços (pacote livro-e-cota-gerencial, seção "Preços"; decisões do
+ * Gestão › Backoffice › Preços (pacote livro-e-cota-gerencial, seção "Preços"; decisões do
  * usuário de 16/11/2026): todo ativo das carteiras, com o preço que a hierarquia escolhe, a
  * fonte e a data, o que falta, o que está antigo e o que varia acima do limite. O preço manual
  * vence as fontes no dia e passa por segundo olho; anular também.

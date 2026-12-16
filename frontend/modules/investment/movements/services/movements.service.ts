@@ -13,7 +13,7 @@ import {
 
 const BASE = '/investment/movements';
 
-/** As movimentações realizadas do fundo (ou da classe), da mais recente para a mais antiga. */
+/** As movimentações realizadas do fundo (ou da subclasse), da mais recente para a mais antiga. */
 export async function listMovements(
   query: URLSearchParams
 ): Promise<{ movimentacoes: FundMovement[]; limitado: boolean }> {
@@ -79,7 +79,7 @@ export async function requestOpinionForBoleta(boletaId: string, observacao: stri
   });
 }
 
-/** As classes em que a boleta pode ser registrada. */
+/** As subclasses em que a boleta pode ser registrada. */
 export async function listClassOptions(): Promise<ClassOption[]> {
   const body = await apiFetch<unknown>('/investment/trading/classes', {
     fallbackError: 'Não foi possível carregar os fundos.',

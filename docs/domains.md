@@ -11,8 +11,8 @@ organiza.
 | Atividades      | `task`         | O que precisa acontecer, por quem e até quando?  | `(atividades)`          |
 | Cadastro        | `registration` | O que é cada coisa e quem é cada pessoa?         | `(cadastro)`            |
 | Oportunidades   | `opportunity`  | O que ainda não é carteira?                      | `(oportunidades)`       |
-| Operação        | `investment`   | O que temos, como está e o que fazemos com isso? | `(operacao)`            |
-| Gestão          | `management`   | Quem usa o sistema e como ele está regulado?     | `(gestao)`              |
+| Gestão          | `investment`   | O que temos, como está e o que fazemos com isso? | `(operacao)`            |
+| Admin           | `management`   | Quem usa o sistema e como ele está regulado?     | `(gestao)`              |
 
 O mapa nome ↔ pasta acima é a única tradução autorizada. Não crie `cadastros/`, `operacoes/`
 nem variações.
@@ -70,7 +70,7 @@ Em 17/11/2026, as esteiras de Novos Ativos (o que era `prospecting`) nasceram de
 sem tela (a viabilidade virou etapa do funil de fundos). Desde 8/12/2026, Novos Ativos não se
 liga ao Cadastro nem à esteira de Trading: aprovar o ativo é o fim do processo.
 
-## `investment` — Operação (o quinto domínio)
+## `investment` — Gestão (o quinto domínio)
 
 O registro da gestora e tudo que lê dele: posições, fundos, ativos, lastros, portfólios,
 trading, controle e backoffice. Os **motores de cálculo** são módulos daqui, puros e
@@ -83,13 +83,13 @@ Módulos previstos: `positions`, `funds`, `assets`, `underlyings` (lastros), `po
 **Especialidade não é domínio.** CCI, incorporação e derivativo estendem os módulos de
 `investment` (lastro, motor de crédito, motor de projeção).
 
-## `management` — Gestão
+## `management` — Admin
 
 Quem usa a plataforma e como ela está regulada. Os módulos `auth`, `users` e `permissions`
 vieram do HighSDK; o escopo por fundo foi acrescentado ao usuário.
 
 Módulos: `access` (hoje `auth`, `users`, `permissions` e o acesso editável em `access`), `audit`, `people-org` e
-`metrics-catalog` (só API). Metodologias, relatórios e configurações não têm tela em Gestão.
+`metrics-catalog` (só API). Metodologias, relatórios e configurações não têm tela em Admin.
 
 ---
 

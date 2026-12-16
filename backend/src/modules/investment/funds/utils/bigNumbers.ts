@@ -25,8 +25,8 @@ export interface ClassPositionPoint {
 }
 
 /**
- * A carteira vigente de cada classe numa data: a mais recente em ou antes dela (regra 1). É por
- * classe, não por fundo: pegar a mais recente por fundo sumia com a classe irmã.
+ * A carteira vigente de cada subclasse numa data: a mais recente em ou antes dela (regra 1). É por
+ * subclasse, não por fundo: pegar a mais recente por fundo sumia com a subclasse irmã.
  */
 export function latestByClass<T extends ClassPositionPoint>(points: T[], date: string): T[] {
   const latest = new Map<string, T>();
@@ -39,7 +39,7 @@ export function latestByClass<T extends ClassPositionPoint>(points: T[], date: s
 }
 
 /**
- * AUM bruto numa data: a soma do PL da carteira vigente de cada classe (decisão do usuário de
+ * AUM bruto numa data: a soma do PL da carteira vigente de cada subclasse (decisão do usuário de
  * 09/11/2026: na capa vai só o bruto, sem descontar fundo da casa). Antes da primeira carteira
  * da base não há AUM: "variação" seria só a entrada de dados.
  */
@@ -86,9 +86,9 @@ export interface FundLine<M> {
   fundId: string;
   fundName: string;
   manager: M | null;
-  /** Quantas classes do fundo entram no AUM. */
+  /** Quantas subclasses do fundo entram no AUM. */
   classCount: number;
-  /** A carteira mais antiga entre as classes: é a que atrasa o fundo. */
+  /** A carteira mais antiga entre as subclasses: é a que atrasa o fundo. */
   date: string;
   stale: boolean;
   netAssets: number;
@@ -97,7 +97,7 @@ export interface FundLine<M> {
 }
 
 /**
- * Junta as classes de cada fundo numa linha só (classes diferentes são um mesmo fundo), com o PL
+ * Junta as subclasses de cada fundo numa linha só (subclasses diferentes são um mesmo fundo), com o PL
  * somado e o % do AUM total. Ordena pelo PL, do maior para o menor.
  */
 export function byFund<M>(
@@ -148,7 +148,7 @@ export interface ManagementRevenue {
 }
 
 /**
- * Receita de gestão estimada: Σ PL × taxa de gestão anual, por classe. PL sem taxa não vira
+ * Receita de gestão estimada: Σ PL × taxa de gestão anual, por subclasse. PL sem taxa não vira
  * receita zero: fica em `aumWithoutFee`, para a tela dizer quanto do AUM a estimativa não
  * cobre. É anualizada sobre o PL de hoje, sem performance e sem dividir entre gestoras.
  */

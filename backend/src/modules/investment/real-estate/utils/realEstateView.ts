@@ -1,7 +1,7 @@
 /**
  * A visão dos imóveis do Real Estate Assets (pacote real-estate-assets, etapa 2), montada só com o
  * que a carteira conta: onde cada imóvel está, quanto vale, desde quando e se ainda está na
- * última carteira da classe. Função pura.
+ * última carteira da subclasse. Função pura.
  *
  * O valor e a situação vêm da carteira, nunca de um campo digitado (o `status` e os valores do
  * sistema anterior não migram: pacote, armadilhas 2 a 5). "Fora da carteira" não quer dizer
@@ -20,7 +20,7 @@ export interface PropertyInput {
   registry: string | null;
 }
 
-/** Uma aparição do imóvel numa carteira de uma classe. */
+/** Uma aparição do imóvel numa carteira de uma subclasse. */
 export interface PropertyEntry {
   instrumentId: string;
   fundId: string;
@@ -72,7 +72,7 @@ export interface RealEstateView {
 const NO_DEVELOPMENT = 'Sem empreendimento';
 
 /**
- * Monta a visão. `classLatest` é a data da última carteira de cada classe: o imóvel está "na
+ * Monta a visão. `classLatest` é a data da última carteira de cada subclasse: o imóvel está "na
  * carteira" quando a última aparição dele é a dessa data.
  */
 export function buildRealEstateView(
@@ -106,7 +106,7 @@ export function buildRealEstateView(
     }
     const first = own[0];
     const lastDate = own[own.length - 1].date;
-    // No último dia o imóvel pode estar em mais de uma classe do mesmo fundo: soma.
+    // No último dia o imóvel pode estar em mais de uma subclasse do mesmo fundo: soma.
     const last = own.filter((e) => e.date === lastDate);
     const lastValue = last.reduce((sum, e) => sum + e.value, 0);
     const latest = classLatest.get(last[0].classId) ?? null;

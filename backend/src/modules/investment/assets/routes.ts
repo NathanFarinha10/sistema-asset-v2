@@ -17,7 +17,7 @@ import {
 } from './schemas/assetSchemas';
 
 /**
- * Operação › Ativos: o que os fundos têm, por ativo, e quem detém cada um, a partir da última
+ * Gestão › Ativos: o que os fundos têm, por ativo, e quem detém cada um, a partir da última
  * carteira de cada classe até o dia. Só leitura.
  */
 export const assetRouter = Router();

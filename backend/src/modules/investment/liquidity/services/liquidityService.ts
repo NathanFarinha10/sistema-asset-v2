@@ -24,7 +24,7 @@ import {
 import { redemptionHorizon, type DayCount } from '../utils/terms';
 
 /**
- * Operação › Controle › Liquidez (pacote controle; decisões do usuário de 13/11/2026). Uma
+ * Gestão › Controle › Liquidez (pacote controle; decisões do usuário de 13/11/2026). Uma
  * escada só, a curva de desmonte por ativo; a cobertura de resgate do fundo aberto contra o
  * maior entre o stress e a fila; a projeção do caixa do passivo; o fundo sem condomínio ou sem
  * prazos abre pendência no backoffice em vez de virar fechado em silêncio. A execução é gravada
@@ -93,7 +93,7 @@ async function evaluate(input: {
 
   const baseDate = portfolios.map((p) => p.date).sort()[portfolios.length - 1];
   const netAssets = portfolios.reduce((s, p) => s + p.netAssets, 0);
-  // A cota de uma classe do próprio fundo é passivo, não ativo: fica de fora.
+  // A cota de uma subclasse do próprio fundo é passivo, não ativo: fica de fora.
   const all = portfolios.flatMap((p) => p.lines);
   const lines = all.filter((l) => l.exposure !== 'participacao_intra_fundo');
   const intraFund = all.length - lines.length;
@@ -160,7 +160,7 @@ async function evaluate(input: {
   });
 
   const className = (classId: string) =>
-    fund.classes.find((c) => c.classId === classId)?.className ?? 'Classe';
+    fund.classes.find((c) => c.classId === classId)?.className ?? 'Subclasse';
   const warnings: { tipo: string; texto: string }[] = [];
   const missing = missingTerms(fund);
   if (missing.length > 0) {
@@ -199,7 +199,7 @@ async function evaluate(input: {
   if (intraFund > 0) {
     warnings.push({
       tipo: 'cota_do_proprio_fundo',
-      texto: `${intraFund} cota(s) de classes do próprio fundo ficaram de fora: são passivo, não ativo.`,
+      texto: `${intraFund} cota(s) de subclasses do próprio fundo ficaram de fora: são passivo, não ativo.`,
     });
   }
   const assetsPct = netAssets > 0 ? (curve.totalAssets / netAssets) * 100 : 0;
@@ -358,7 +358,7 @@ export const liquidityService = {
     }));
   },
 
-  /** Avalia todos os fundos na data (a carteira mais recente de cada classe até ela) e grava. */
+  /** Avalia todos os fundos na data (a carteira mais recente de cada subclasse até ela) e grava. */
   async runAll(
     date: string | null,
     by: string | null,
@@ -407,7 +407,7 @@ export const liquidityService = {
                 origin: QUEUE_ORIGIN,
                 kind: 'prazos_de_resgate',
                 title: 'Condomínio e prazos de resgate a preencher',
-                description: `Falta no cadastro: ${evaluated.missing.join(', ')}. Sem isso, a Liquidez não avalia se o fundo paga os resgates. Preencha em Cadastro › Fundos e classes.`,
+                description: `Falta no cadastro: ${evaluated.missing.join(', ')}. Sem isso, a Liquidez não avalia se o fundo paga os resgates. Preencha em Cadastro › Fundos e subclasses.`,
                 areaSlug: 'backoffice',
                 priority: 'MEDIUM',
                 dueDate: addBusinessDays(today, DUE_BUSINESS_DAYS),

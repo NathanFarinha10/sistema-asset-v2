@@ -67,7 +67,7 @@ const FIELD_LABELS: Record<string, string> = {
   tipo: 'Tipo',
   data_operacao: 'Data da operação',
   data_liquidacao: 'Data de liquidação',
-  classe_id: 'Classe',
+  classe_id: 'Subclasse',
   instrumento_id: 'Ativo',
   quantidade: 'Quantidade',
   preco: 'Preço',
@@ -84,7 +84,7 @@ function formatValue(field: string, value: unknown): string {
   if (field === 'preco') return formatNumber(Number(value), 8);
   if (field === 'custos') return formatCurrency(Number(value));
   if (field === 'tipo') return value === 'compra' ? 'Compra' : 'Venda';
-  if (field === 'classe_id') return 'outra classe';
+  if (field === 'classe_id') return 'outra subclasse';
   if (field === 'instrumento_id') return 'outro ativo';
   if (field === 'documento' && typeof value === 'object') {
     const doc = value as { tipo?: string; numero?: string | null };

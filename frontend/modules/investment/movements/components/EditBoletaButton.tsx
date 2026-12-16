@@ -46,7 +46,7 @@ const typed = (value: number) => String(value).replace('.', ',');
 /**
  * Corrige uma boleta registrada (`lancar_boleta`). A boleta não é apagada nem refeita: a correção
  * muda o registro e guarda o antes, o depois, o motivo e o autor. A boleta cumprida ou cancelada
- * não se edita; a ligada a uma operação da esteira mantém o tipo, a classe e o ativo.
+ * não se edita; a ligada a uma operação da esteira mantém o tipo, a subclasse e o ativo.
  */
 export function EditBoletaButton({
   boleta,
@@ -57,7 +57,7 @@ export function EditBoletaButton({
   boleta: EditableBoleta;
   instrumentLabel: string | null;
   subject: string;
-  /** Ligada a uma operação da esteira: tipo, classe e ativo ficam travados. */
+  /** Ligada a uma operação da esteira: tipo, subclasse e ativo ficam travados. */
   linked: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -137,7 +137,7 @@ export function EditBoletaButton({
           <p className="text-body-md text-ink-secondary">
             A correção fica guardada com o antes, o depois, o motivo e o autor.
             {linked
-              ? ' A boleta já está ligada a uma operação da esteira: o tipo, a classe e o ativo não mudam.'
+              ? ' A boleta já está ligada a uma operação da esteira: o tipo, a subclasse e o ativo não mudam.'
               : ''}
           </p>
           <div className="grid grid-cols-2 gap-3">
@@ -154,7 +154,7 @@ export function EditBoletaButton({
                 ))}
               </Select>
             </Field>
-            <Field label="Fundo e classe">
+            <Field label="Fundo e subclasse">
               <Select
                 value={classId}
                 disabled={linked}

@@ -47,12 +47,12 @@ function anchorFor(index: number, total: number): 'start' | 'middle' | 'end' {
 }
 
 export interface PerformanceChartProps {
-  /** A série inteira da classe, em ordem crescente de data. */
+  /** A série inteira da subclasse, em ordem crescente de data. */
   points: SeriesPoint[];
   benchmarkName: string | null;
 }
 
-/** Retorno acumulado da classe contra o do benchmark, num eixo só. */
+/** Retorno acumulado da subclasse contra o do benchmark, num eixo só. */
 export function PerformanceChart({ points, benchmarkName }: PerformanceChartProps) {
   const { ref, width } = useWidth();
   const FRAME: Frame = useMemo(() => ({ ...FRAME_BASE, width }), [width]);
@@ -67,7 +67,7 @@ export function PerformanceChart({ points, benchmarkName }: PerformanceChartProp
   const innerW = FRAME.width - FRAME.left - FRAME.right;
   const at = hover === null ? null : (drawn[hover] ?? null);
   const labels: Record<ChartKey, string> = {
-    fundo: 'Classe',
+    fundo: 'Subclasse',
     benchmark: benchmarkName ?? 'Benchmark',
   };
 
@@ -82,7 +82,7 @@ export function PerformanceChart({ points, benchmarkName }: PerformanceChartProp
   const first = drawn[0];
   const last = drawn[drawn.length - 1];
   const period = first && last ? `, de ${formatDate(first.data)} a ${formatDate(last.data)}` : '';
-  const description = `Retorno acumulado da classe e de ${labels.benchmark}${period}`;
+  const description = `Retorno acumulado da subclasse e de ${labels.benchmark}${period}`;
 
   return (
     <div className="flex flex-col gap-3">

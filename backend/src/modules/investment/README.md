@@ -1,4 +1,4 @@
-# Domínio `investment` — Operação (quinto domínio, ADR 0006)
+# Domínio `investment` — Gestão (quinto domínio, ADR 0006)
 
 > O que temos, como está e o que fazemos com isso?
 
@@ -7,12 +7,12 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | Módulo        | O que guarda ou faz                                   | Tela                                                 |
 | ------------- | ----------------------------------------------------- | ---------------------------------------------------- |
 | `positions`   | Posição e valor (motor) e modelo de leitura           | Carteiras; abas Carteira                             |
-| `funds`       | Fundos e classes como entidade de operação            | Operação › Fundos                                    |
-| `assets`      | Ativos detidos pelos fundos                           | Operação › Ativos                                    |
-| `underlyings` | Lastros: CCI, CCB, imóvel, unidade                    | Operação › Lastros                                   |
-| `portfolios`  | Teses e books                                         | Operação › Portfólios                                |
-| `trading`     | Esteira, boletas, pré trading, comitê e pareceres     | Operação › Trading                                   |
-| `control`     | Risco, enquadramento, liquidez, performance (motores) | Operação › Controle                                  |
+| `funds`       | Fundos e classes como entidade de operação            | Gestão › Fundos                                      |
+| `assets`      | Ativos detidos pelos fundos                           | Gestão › Ativos                                      |
+| `underlyings` | Lastros: CCI, CCB, imóvel, unidade                    | Gestão › Lastros                                     |
+| `portfolios`  | Teses e books                                         | Gestão › Portfólios                                  |
+| `trading`     | Esteira, boletas, pré trading, comitê e pareceres     | Gestão › Trading                                     |
+| `control`     | Risco, enquadramento, liquidez, performance (motores) | Gestão › Controle                                    |
 | `ingestion`   | Pipeline de arquivos com bruto imutável (ADR 0007)    | Backoffice › Ingestão                                |
 | `movements`   | Boletas e movimentações realizadas (ADR 0003, adendo) | Trading › Boletas; Fundos › Carteira › Movimentações |
 | `events`      | Eventos registrados e aprovados                       | Backoffice › Eventos                                 |
@@ -24,7 +24,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
 
 ## Estado
 
-- `assets`: modelo de leitura da tela Operação › Ativos (`/investment/assets`), só leitura.
+- `assets`: modelo de leitura da tela Gestão › Ativos (`/investment/assets`), só leitura.
   Para cada instrumento, soma a última carteira de cada classe até a data
   (`utils/holdings.ts`):
   - a soma usa só a exposição própria; a participação intra-fundo aparece entre os
@@ -35,7 +35,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   Filtra por nome. A página do ativo tem Panorama, Carteira › Detido por e
   Cadastro.
 
-- `funds`: modelo de leitura da tela Operação › Fundos (`/investment/funds`), só leitura e sem
+- `funds`: modelo de leitura da tela Gestão › Fundos (`/investment/funds`), só leitura e sem
   importar outros módulos. Para cada fundo e classe, mostra:
   - a última carteira até a data (XML do administrador ou memória da reconstrução);
   - há quantos dias ela chegou;
@@ -56,7 +56,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   A página do fundo tem Panorama, Carteira e Cadastro; as outras abas entram quando tiverem
   conteúdo.
 
-- `ingestion`: o pipeline do XML ANBIMA 4.01 existe, com API (`/investment/ingestion`) e a tela Operação › Backoffice › Ingestão
+- `ingestion`: o pipeline do XML ANBIMA 4.01 existe, com API (`/investment/ingestion`) e a tela Gestão › Backoffice › Ingestão
   (pacote `docs/migracao/pacotes/ingestao-xml-anbima.md`). Ele:
   - guarda o bruto pelo hash;
   - lê com o leitor versionado (`utils/anbima/`);
@@ -114,8 +114,8 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     sozinha.
 
 - `trading`: a esteira de operações e o comitê (pacote `docs/migracao/pacotes/esteira-e-comite.md`;
-  ADR 0012, fase 3), com API em `/investment/trading` e as telas Operação › Trading › Esteira,
-  a página da operação e Operação › Trading › Comitê.
+  ADR 0012, fase 3), com API em `/investment/trading` e as telas Gestão › Trading › Esteira,
+  a página da operação e Gestão › Trading › Comitê.
   - **Motores puros** (`utils/`): `pipeline.ts` (etapas exigidas, peso no PL, situação, ordem,
     segregação, status, fila), `committee.ts` (ESG, quórum, item da ata × operação),
     `pretrade.ts` (projeção, enquadramento pelos modelos CVM/ANBIMA, impacto congelado; versão
@@ -166,7 +166,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - `closing`, `GET /investment/closing/day`: o fechamento por classe já vista
     (`utils/closing.ts`) e as liquidações das boletas na data.
 
-- `events`: Operação › Backoffice › Eventos, fase A, eventos de cota (`/investment/events`;
+- `events`: Gestão › Backoffice › Eventos, fase A, eventos de cota (`/investment/events`;
   pacote `docs/migracao/pacotes/carteiras-reconstrucao.md`, regras 16 e 17). O motor é
   `utils/quotaEvents.ts`, versão `1.0.0`:
   - amortização, rendimento distribuído e grupamento são registrados e aprovados
@@ -180,7 +180,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - o evento aprovado só ajusta a cota e o retorno: não há livro onde lançá-lo (14/12/2026);
   - os eventos de ativos (fase B) vivem no mesmo módulo, em `assetEventService`.
 
-- `performance`: Operação › Controle › Performance (`/investment/performance`; pacote
+- `performance`: Gestão › Controle › Performance (`/investment/performance`; pacote
   `docs/migracao/pacotes/performance.md`). O motor é `utils/performance.ts`, versão `1.0.0`:
   - o retorno é o da cota ajustada por eventos, numa janela com uma regra só: a cota inicial
     é a última em ou antes do fim do período anterior;
@@ -193,7 +193,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     (`shared/domain/marketIndex`) e a série de cota (`shared/database/classQuotaSeries`) foram
     promovidos a `shared/`, porque Eventos, Mercado e Performance usam os mesmos.
 
-- `compliance`: Operação › Controle › Enquadramento (`/investment/compliance`; pacote
+- `compliance`: Gestão › Controle › Enquadramento (`/investment/compliance`; pacote
   `docs/migracao/pacotes/controle.md`). Um motor de regras só, o do pré-trade
   (`shared/domain/complianceRules`, versão `1.1.0`), no lugar dos três do sistema anterior:
   - `utils/positions.ts` leva a carteira do administrador às posições que as regras leem: o
@@ -212,7 +212,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     porque a esteira e o enquadramento usam os mesmos;
   - ainda não feito: look-through, devedor do CRI, covenants do FIDC, Liquidez e Risco.
 
-- `liquidity`: Operação › Controle › Liquidez (`/investment/liquidity`; pacote
+- `liquidity`: Gestão › Controle › Liquidez (`/investment/liquidity`; pacote
   `docs/migracao/pacotes/controle.md`). O motor é `utils/liquidity.ts`, versão `1.0.0`:
   - uma escada só, a curva de desmonte por ativo: a natureza vem do cadastro e o prazo, da regra
     da natureza ou do perfil de liquidez do instrumento (giro diário e prazo de resgate, com
@@ -225,7 +225,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     backoffice;
   - a fila de resgates mora aqui até a página Backoffice › Passivo existir.
 
-- `risk`: Operação › Controle › Risco (`/investment/risk`; pacote
+- `risk`: Gestão › Controle › Risco (`/investment/risk`; pacote
   `docs/migracao/pacotes/controle.md`). O motor é `utils/risk.ts`, versão `1.0.0`:
   - as estatísticas da cota ajustada de cada classe numa janela de 252 dias úteis, sem os
     retornos que atravessam lacunas;
@@ -289,7 +289,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     npm run investment:load-legacy-equity-books -- <exportacao> [--aplicar]
     ```
 
-- `underlyings`: Operação › Monitoramento › CCIs (`/investment/underlyings`; pacote
+- `underlyings`: Gestão › Monitoramento › CCIs (`/investment/underlyings`; pacote
   `docs/migracao/pacotes/gestao-de-ccis.md`, etapa 1). A CCI é um instrumento do cadastro (categoria
   `cci`); o que a servicer diz dela é **fato datado pela data-base**, nunca o
   último estado regravado, e só se acrescenta (ADR 0004). Seis tabelas `credit_*`: lote de
@@ -387,7 +387,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     - a carga do legado (`CREDIT_LOAD_VERSION` 1.1.0) leva a análise, o colateral, os repasses
       (`repasses.json`, opcional) e o laudo, e nunca fecha o que foi lançado à mão.
 
-- `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote
+- `liabilities`: Gestão › Backoffice › Passivo (`/investment/liabilities`; pacote
   `docs/migracao/pacotes/cotistas.md`). O motor é `utils/liabilities.ts`, versão `1.0.0`:
   - as movimentações do cotista (aplicação, resgate, come-cotas) são lançadas por papel de
     cotista (pessoa × classe, em Cadastro › Pessoas) e anuladas com motivo;

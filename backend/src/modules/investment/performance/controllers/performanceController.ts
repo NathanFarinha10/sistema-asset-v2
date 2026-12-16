@@ -76,7 +76,7 @@ const benchmarkOut = (b: ResolvedBenchmark | null) =>
 const className = (label: { className: string; ended: boolean }) =>
   label.ended ? `${label.className} (encerrada)` : label.className;
 
-/** Todas as classes numa data: o retorno em cada janela contra o benchmark de cada uma. */
+/** Todas as subclasses numa data: o retorno em cada janela contra o benchmark de cada uma. */
 export const getRanking: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as AsOfQuery;
@@ -109,7 +109,7 @@ export const getRanking: RequestHandler = async (req, res, next) => {
   }
 };
 
-/** Uma classe por inteiro. */
+/** Uma subclasse por inteiro. */
 export const getClass: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const query = req.query as unknown as AsOfQuery;
@@ -187,7 +187,7 @@ export const getClass: RequestHandler<{ id: string }> = async (req, res, next) =
   }
 };
 
-/** Os benchmarks cadastrados, as classes e os índices disponíveis. */
+/** Os benchmarks cadastrados, as subclasses e os índices disponíveis. */
 export const getBenchmarks: RequestHandler = async (_req, res, next) => {
   try {
     const b = await performanceService.benchmarkList();

@@ -3,7 +3,7 @@ import { isPlausibleIndexPct, isPlausibleRate } from '@shared/domain/plausibleRa
 import { BLOCK_SEGMENTS, CATEGORY_SEGMENTS, type Segment } from '@shared/domain/segments';
 
 /**
- * Análise › Composição e Vencimentos de uma classe (pacote pagina-fundo, regras 12 a 15, com a
+ * Análise › Composição e Vencimentos de uma subclasse (pacote pagina-fundo, regras 12 a 15, com a
  * decisão de filtrar a taxa implausível). Motor puro e versionado (ADR 0008): recebe as linhas
  * da carteira e devolve os números prontos; a tela só lê.
  *
@@ -82,7 +82,7 @@ export interface Bucket {
   key: string;
   label: string;
   value: number;
-  /** % do PL da classe. */
+  /** % do PL da subclasse. */
   pctPl: number;
   count: number;
 }

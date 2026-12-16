@@ -174,7 +174,7 @@ export const CAPABILITIES = {
   ],
   /** Gerir os modelos e as apurações das demonstrações do fundo (Resultados › Demonstrações). */
   gerir_demonstracoes: ['Administrador', 'Operações', 'Controller', 'Diretor de gestão'],
-  /** Abrir a trilha de auditoria (Gestão › Auditoria). */
+  /** Abrir a trilha de auditoria (Admin › Auditoria). */
   ver_auditoria: ['Administrador', 'Diretor de risco e compliance'],
 } as const satisfies Record<string, readonly Role[]>;
 

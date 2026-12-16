@@ -23,7 +23,7 @@ import {
 } from './schemas/orgSchemas';
 
 /**
- * Gestão › Organização (ADR 0012): o organograma do grupo (grupo, gestoras e áreas), os cargos
+ * Admin › Organização (ADR 0012): o organograma do grupo (grupo, gestoras e áreas), os cargos
  * e as pessoas em cada unidade. Ler é livre para quem está logado; mudar pede a capacidade
  * `editar_organizacao`.
  */

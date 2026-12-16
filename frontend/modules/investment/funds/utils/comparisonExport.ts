@@ -7,7 +7,7 @@ import { CHANGE_LABELS, COMPARISON_LABELS } from './portfolioTools';
 
 /**
  * A Comparação Diária em Excel: uma aba com as linhas que a tela mostra (a visão escolhida, do
- * maior valor para o menor), com o contexto em cima (fundo, classe, as duas datas e a variação
+ * maior valor para o menor), com o contexto em cima (fundo, subclasse, as duas datas e a variação
  * total). Número sai como número e percentual em pontos percentuais.
  */
 export function comparisonSheets(
@@ -21,7 +21,7 @@ export function comparisonSheets(
 ) {
   const header: [string, string | number][] = [
     ['Fundo', context.fundName],
-    ['Classe', context.className],
+    ['Subclasse', context.className],
     ['Carteira', formatDate(data.carteira.data)],
     ['Carteira anterior', formatDate(data.anterior.data)],
     ['Visão', context.viewLabel],

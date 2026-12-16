@@ -28,7 +28,7 @@ import { ComparisonPanel, FeesPanel } from './FundPortfolioTools';
 import { ProvisionsPanel } from './ProvisionsPanel';
 
 /**
- * Panorama: a evolução do PL e da cota patrimonial, a última carteira de cada classe e a
+ * Panorama: a evolução do PL e da cota patrimonial, a última carteira de cada subclasse e a
  * ficha do fundo.
  */
 export function FundPanorama({
@@ -51,7 +51,7 @@ export function FundPanorama({
 }
 
 /**
- * Carteira: a posição do dia e as ferramentas da classe (preço médio, comparação, provisões, taxas e
+ * Carteira: a posição do dia e as ferramentas da subclasse (preço médio, comparação, provisões, taxas e
  * movimentações). A data escolhida no calendário leva à carteira mais recente até ela, e todas as
  * sub-abas leem essa mesma carteira.
  */
@@ -81,12 +81,12 @@ export function FundPortfolio({
   /** Informar e anular o preço médio de uma posição (`informar_preco_medio`). */
   canEditCostAnchors?: boolean;
 }) {
-  // A classe é a da página (barra de classes); a encerrada não entra na barra.
+  // A subclasse é a da página (barra de subclasses); a encerrada não entra na barra.
   const chosen = fund.classes.find((c) => c.id === classId) ?? null;
   const [pickedDate, setPickedDate] = useState<string | null>(null);
 
   if (!chosen) {
-    return <EmptyState title="Sem classes">O fundo não tem classe no cadastro.</EmptyState>;
+    return <EmptyState title="Sem subclasses">O fundo não tem subclasse no cadastro.</EmptyState>;
   }
 
   // O histórico vem da mais nova para a mais antiga.
@@ -199,7 +199,7 @@ export function FundPortfolio({
  * O que o fundo movimentou além da captação: as movimentações realizadas (compras e vendas que o
  * analista confirmou ao subir a carteira), as boletas registradas (com a liquidação e a operação
  * da esteira de cada uma) e os rendimentos e amortizações pagos aos cotistas, que corrigem a cota
- * ajustada e o retorno da classe.
+ * ajustada e o retorno da subclasse.
  */
 function MovementsSections({
   fundId,
@@ -228,7 +228,7 @@ const loadRegistry = (key: string) => {
   return getFundRegistry(id, new URLSearchParams(query));
 };
 
-/** Cadastro: resumo de leitura; a edição fica em Cadastro › Fundos e classes. */
+/** Cadastro: resumo de leitura; a edição fica em Cadastro › Fundos e subclasses. */
 export function FundRegistryTab({ fundId, query }: { fundId: string; query: string }) {
   const remote = useRemote(`${fundId}?${query}`, loadRegistry);
   if (remote?.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
@@ -276,16 +276,16 @@ export function FundRegistryTab({ fundId, query }: { fundId: string; query: stri
           ]}
         />
       </section>
-      <PanelSection title="Classes">
+      <PanelSection title="Subclasses">
         <DataTable
-          caption="Classes do cadastro"
+          caption="Subclasses do cadastro"
           rows={fund.classes}
           getRowKey={(row) => row.id}
           density="dense"
           columns={[
             {
               key: 'nome',
-              header: 'Classe',
+              header: 'Subclasse',
               render: (row) => (
                 <span className="inline-flex items-center gap-2">
                   {row.nome}

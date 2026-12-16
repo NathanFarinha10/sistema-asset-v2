@@ -12,7 +12,7 @@ import { OVERSIZE_PCT } from './policy';
 import type { CompliancePosition } from '@shared/domain/portfolioPositions';
 
 /**
- * A avaliação de uma base (classe ou fundo) num dia: o motor de regras de `shared/`, mais o que
+ * A avaliação de uma base (subclasse ou fundo) num dia: o motor de regras de `shared/`, mais o que
  * a tela precisa para explicar o número — quem compõe a exposição, o que ficou fora da regra e
  * por quê. Puro.
  */
@@ -164,7 +164,7 @@ export function assess(input: {
     if (grossPct > OVERSIZE_PCT) {
       warnings.push({
         kind: 'carteira_maior_que_a_base',
-        text: `A carteira lida soma ${grossPct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do PL da base. Se o arquivo de uma classe traz a carteira do fundo inteiro, configure o fundo para ser avaliado como "fundo inteiro".`,
+        text: `A carteira lida soma ${grossPct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do PL da base. Se o arquivo de uma subclasse traz a carteira do fundo inteiro, configure o fundo para ser avaliado como "fundo inteiro".`,
         count: null,
         value: round(grossPct, 2),
       });

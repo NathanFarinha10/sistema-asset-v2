@@ -25,16 +25,16 @@ import { NewEventModal } from './NewEventModal';
 const loadOverview = () => getOverview();
 
 export interface FundEventsPanelProps {
-  /** A classe da página do fundo: os eventos são da classe, como a cota. */
+  /** A subclasse da página do fundo: os eventos são da subclasse, como a cota. */
   classId: string;
   /** Lançar evento e anular evento: ambos abrem um pedido de aprovação (`lancar_evento`). */
   canWrite: boolean;
 }
 
 /**
- * Rendimentos e amortizações da classe (Fundo › Carteira › Movimentações): o que o fundo pagou
+ * Rendimentos e amortizações da subclasse (Fundo › Carteira › Movimentações): o que o fundo pagou
  * aos cotistas. O evento é registrado e aprovado por outra pessoa, nunca deduzido da queda da
- * cota, e depois de aprovado corrige a cota ajustada e o retorno da classe (Performance, Risco e
+ * cota, e depois de aprovado corrige a cota ajustada e o retorno da subclasse (Performance, Risco e
  * a evolução do fundo leem a mesma cota ajustada). A série só sugere candidatos.
  */
 export function FundEventsPanel({ classId, canWrite }: FundEventsPanelProps) {

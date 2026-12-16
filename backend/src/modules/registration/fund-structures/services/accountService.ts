@@ -11,7 +11,7 @@ import {
 import type { FieldSource } from '../utils/fundEdit';
 
 /**
- * As contas do fundo em Cadastro › Fundos e classes (pacote pagina-fundo, decisão 4). A rota
+ * As contas do fundo em Cadastro › Fundos e subclasses (pacote pagina-fundo, decisão 4). A rota
  * leva o fundo e a conta: a conta só se edita pelo fundo dono (armadilha 9).
  */
 

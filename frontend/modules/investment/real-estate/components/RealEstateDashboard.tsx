@@ -28,7 +28,7 @@ export function useRealEstate(version = 0) {
 }
 
 /**
- * Operação › Monitoramento › Imóveis: a visão geral. O valor e a situação vêm da carteira, e o
+ * Gestão › Monitoramento › Imóveis: a visão geral. O valor e a situação vêm da carteira, e o
  * estado comercial, dos fatos registrados aqui (propostas, venda, bloqueio).
  */
 export function RealEstateDashboard() {

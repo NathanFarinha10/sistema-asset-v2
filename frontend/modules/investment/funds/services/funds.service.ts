@@ -47,7 +47,7 @@ export async function listFunds(query: URLSearchParams): Promise<FundOverview[]>
   return fundListResponseSchema.parse(body).fundos;
 }
 
-/** O relatório gerencial da classe, em PDF (a API gera o arquivo; nada se calcula aqui). */
+/** O relatório gerencial da subclasse, em PDF (a API gera o arquivo; nada se calcula aqui). */
 export async function getFundReport(id: string, query: URLSearchParams): Promise<Blob> {
   return apiFetchBlob(`/investment/funds/${id}/reports/management${suffix(query)}`, {
     fallbackError: 'Não foi possível gerar o relatório do fundo.',
@@ -61,7 +61,7 @@ export async function getFund(id: string, query: URLSearchParams): Promise<FundD
   return fundDetailResponseSchema.parse(body).fundo;
 }
 
-/** A evolução do PL e da cota patrimonial de cada classe até a data (Panorama do fundo). */
+/** A evolução do PL e da cota patrimonial de cada subclasse até a data (Panorama do fundo). */
 export async function getFundEvolution(id: string, query: URLSearchParams): Promise<FundEvolution> {
   const body = await apiFetch<unknown>(`/investment/funds/${id}/evolution${suffix(query)}`, {
     fallbackError: 'Não foi possível carregar a evolução do fundo.',
@@ -69,10 +69,10 @@ export async function getFundEvolution(id: string, query: URLSearchParams): Prom
   return evolutionResponseSchema.parse(body);
 }
 
-/** Análise da classe: Composição e Vencimentos da última carteira até a data. */
+/** Análise da subclasse: Composição e Vencimentos da última carteira até a data. */
 export async function getFundAnalysis(id: string, query: URLSearchParams): Promise<FundAnalysis> {
   const body = await apiFetch<unknown>(`/investment/funds/${id}/analysis${suffix(query)}`, {
-    fallbackError: 'Não foi possível carregar a análise da classe.',
+    fallbackError: 'Não foi possível carregar a análise da subclasse.',
   });
   return analysisResponseSchema.parse(body);
 }
@@ -105,7 +105,7 @@ export async function getHouse(query: URLSearchParams): Promise<HouseOverview | 
   return houseResponseSchema.parse(body).visao;
 }
 
-/** A carteira contra a anterior da mesma classe, linha a linha. */
+/** A carteira contra a anterior da mesma subclasse, linha a linha. */
 export async function getComparison(
   fundId: string,
   positionId: string
@@ -117,7 +117,7 @@ export async function getComparison(
   return comparisonResponseSchema.parse(body);
 }
 
-/** As provisões da carteira contra as da anterior da mesma classe, com a identificação de cada código. */
+/** As provisões da carteira contra as da anterior da mesma subclasse, com a identificação de cada código. */
 export async function getProvisions(fundId: string, positionId: string): Promise<ProvisionsView> {
   const body = await apiFetch<unknown>(
     `/investment/funds/${fundId}/positions/${positionId}/provisions`,
@@ -143,7 +143,7 @@ export async function saveProvisionAlias(
   return provisionAliasResponseSchema.parse(body).apelido;
 }
 
-/** A previsão das taxas da classe na competência (taxa cadastrada × PL de base). */
+/** A previsão das taxas da subclasse na competência (taxa cadastrada × PL de base). */
 export async function getClassFees(
   fundId: string,
   classId: string,
@@ -151,7 +151,7 @@ export async function getClassFees(
 ): Promise<ClassFees> {
   const body = await apiFetch<unknown>(
     `/investment/funds/${fundId}/classes/${classId}/fees${suffix(query)}`,
-    { fallbackError: 'Não foi possível calcular as taxas da classe.' }
+    { fallbackError: 'Não foi possível calcular as taxas da subclasse.' }
   );
   return classFeesResponseSchema.parse(body);
 }

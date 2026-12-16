@@ -14,7 +14,7 @@ import { STATUS_FILTERS, type StatusFilter } from '../utils/tradingView';
 const load = (key: string) => listOperations(key);
 
 /**
- * Operação › Trading › Esteira: onde está cada operação, com quem e até quando. A linha abre
+ * Gestão › Trading › Esteira: onde está cada operação, com quem e até quando. A linha abre
  * a operação.
  */
 export function PipelineBoard() {

@@ -1,5 +1,5 @@
 /**
- * Comparação da carteira com a anterior que existe na mesma classe (pacote
+ * Comparação da carteira com a anterior que existe na mesma subclasse (pacote
  * taxas-provisoes-extrato, regras 1 a 5; portado de `carteira-comparacao.ts` do sistema anterior).
  *
  * É comparação pura de linhas: "entrou" não quer dizer compra e "saiu" não quer dizer venda.

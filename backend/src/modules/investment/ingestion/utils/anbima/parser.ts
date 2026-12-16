@@ -243,7 +243,7 @@ function readFund(node: XmlNode, index: number): ParsedFund {
       'sem_header',
       'erro',
       fundPath,
-      'O <fundo> não traz <header>: não há classe nem data.',
+      'O <fundo> não traz <header>: não há subclasse nem data.',
     );
     return { index, block: null, findings: findings.items };
   }

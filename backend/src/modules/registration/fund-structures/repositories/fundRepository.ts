@@ -20,7 +20,7 @@ export const fundRepository = {
     return new Map(funds.map((fund) => [fund.cnpj, fund.id]));
   },
 
-  /** Grava fundos, versões, nomes, classes e identificadores numa transação. */
+  /** Grava fundos, versões, nomes, subclasses e identificadores numa transação. */
   applyInitialLoad: (rows: FundLoadRows): Promise<FundLoadCounts> =>
     prisma.$transaction(
       async (tx) => ({

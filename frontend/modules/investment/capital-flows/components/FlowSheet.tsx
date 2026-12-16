@@ -153,7 +153,7 @@ export function FlowSheet({
               <FactList
                 items={[
                   ['Tipo', flow.tipo_rotulo],
-                  ['Classe', flow.classe_nome],
+                  ['Subclasse', flow.classe_nome],
                   ['Identificação', flow.identificacao],
                   ['Oferta', flow.oferta],
                   [

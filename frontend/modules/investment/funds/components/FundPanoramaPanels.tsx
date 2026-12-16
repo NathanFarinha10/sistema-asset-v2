@@ -45,9 +45,9 @@ const loadEvolution = (key: string) => getFundEvolution(...splitKey(key));
 const loadRegistry = (key: string) => getFundRegistry(...splitKey(key));
 
 /**
- * Evolução do PL da classe da página (Panorama do fundo). A cota patrimonial anda com o PL e não
- * tem eixo próprio: aparece na dica, ao passar o cursor numa data. A classe vem da barra de
- * classes; sem ela, a primeira viva com série.
+ * Evolução do PL da subclasse da página (Panorama do fundo). A cota patrimonial anda com o PL e não
+ * tem eixo próprio: aparece na dica, ao passar o cursor numa data. A subclasse vem da barra de
+ * subclasses; sem ela, a primeira viva com série.
  */
 export function FundEvolutionCharts({
   fundId,
@@ -74,7 +74,7 @@ export function FundEvolutionCharts({
   if (!chosen) {
     return (
       <EmptyState title="Sem carteira até a data">
-        A evolução aparece quando entra a primeira carteira desta classe (XML do administrador ou
+        A evolução aparece quando entra a primeira carteira desta subclasse (XML do administrador ou
         memória de cálculo).
       </EmptyState>
     );
@@ -100,8 +100,8 @@ export function FundEvolutionCharts({
   );
 }
 /**
- * As classes do fundo e a subordinação, num quadro só (pacote pagina-fundo, regras 1 a 3): cada
- * classe na sua última carteira, da mais sênior para a subordinada, com o tipo e a participação
+ * As subclasses do fundo e a subordinação, num quadro só (pacote pagina-fundo, regras 1 a 3): cada
+ * subclasse na sua última carteira, da mais sênior para a subordinada, com o tipo e a participação
  * no PL. Os índices vêm prontos do backend; a encerrada fica no fim, sem atraso.
  */
 export function FundClassesCard({ fund }: { fund: FundDetail }) {
@@ -116,7 +116,7 @@ export function FundClassesCard({ fund }: { fund: FundDetail }) {
   );
 
   return (
-    <Card title="Classes e subordinação">
+    <Card title="Subclasses e subordinação">
       <div className="flex flex-col gap-4">
         {structure ? (
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -138,14 +138,14 @@ export function FundClassesCard({ fund }: { fund: FundDetail }) {
           </dl>
         ) : null}
         <DataTable
-          caption="Classes do fundo"
+          caption="Subclasses do fundo"
           rows={classes}
           getRowKey={(row) => row.id}
           density="dense"
           columns={[
             {
               key: 'classe',
-              header: 'Classe',
+              header: 'Subclasse',
               render: (row) => (
                 <span className="inline-flex items-center gap-2">
                   {row.nome}
@@ -205,7 +205,7 @@ export function FundClassesCard({ fund }: { fund: FundDetail }) {
         />
         {structure && !structure.mesma_data ? (
           <p className="text-caption text-overdue">
-            As classes estão em carteiras de datas diferentes: cada uma entra na sua última.
+            As subclasses estão em carteiras de datas diferentes: cada uma entra na sua última.
           </p>
         ) : null}
       </div>
@@ -224,13 +224,13 @@ function FactGroup({ title, children }: { title: string; children: ReactNode }) 
 const party = (p: { cnpj: string | null; nome: string | null } | null) =>
   p ? (p.nome ?? formatCnpj(p.cnpj)) : null;
 
-/** O valor da ficha efetiva, marcado quando vem da classe (e não do fundo). */
+/** O valor da ficha efetiva, marcado quando vem da subclasse (e não do fundo). */
 function fromClass(value: ReactNode, origin: 'classe' | 'fundo') {
   if (value === null || value === undefined || value === '') return null;
   return origin === 'classe' ? (
     <span className="inline-flex items-center gap-2">
       {value}
-      <span className="text-caption text-ink-mute">(da classe)</span>
+      <span className="text-caption text-ink-mute">(da subclasse)</span>
     </span>
   ) : (
     value
@@ -238,8 +238,8 @@ function fromClass(value: ReactNode, origin: 'classe' | 'fundo') {
 }
 
 /**
- * A ficha do fundo (leitura), com a ficha da classe da página por cima, campo a campo
- * (pacote pagina-fundo, regra 4). A edição fica em Cadastro › Fundos e classes.
+ * A ficha do fundo (leitura), com a ficha da subclasse da página por cima, campo a campo
+ * (pacote pagina-fundo, regra 4). A edição fica em Cadastro › Fundos e subclasses.
  */
 export function FundSheet({
   fundId,
@@ -269,7 +269,7 @@ export function FundSheet({
   return (
     <Card
       title="Ficha do fundo"
-      description={multi && klass ? `Com a ficha da classe ${klass.nome} por cima` : undefined}
+      description={multi && klass ? `Com a ficha da subclasse ${klass.nome} por cima` : undefined}
       actions={
         <Link
           href={`/cadastro/fundos?fundo=${fund.id}&ficha=ficha`}

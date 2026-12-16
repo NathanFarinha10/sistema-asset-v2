@@ -13,7 +13,7 @@ import {
   type RuleStatus,
 } from '../schemas/compliance.schemas';
 
-/** "Fundo › Classe"; sem classe, o fundo inteiro. */
+/** "Fundo › Subclasse"; sem subclasse, o fundo inteiro. */
 export function baseLabel(fund: string | null, className: string | null): string {
   if (!fund && !className) return EMPTY_VALUE;
   return [fund, className].filter((part): part is string => Boolean(part)).join(' › ');

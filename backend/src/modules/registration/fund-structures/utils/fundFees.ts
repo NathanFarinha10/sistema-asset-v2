@@ -154,7 +154,7 @@ export function checkFee(draft: FeeDraft): { ok: true } | Refusal {
   return { ok: true };
 }
 
-/** O escopo da taxa: a classe, ou o fundo todo quando não há classe. */
+/** O escopo da taxa: a subclasse, ou o fundo todo quando não há subclasse. */
 export const scopeKey = (classId: string | null) => classId ?? 'fundo';
 
 /**

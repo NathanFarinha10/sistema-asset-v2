@@ -89,13 +89,13 @@ export const PENDENCY_KINDS = {
     family: 'cadastro',
   },
   classe_com_isin_de_preenchimento: {
-    label: 'Classe com ISIN de preenchimento',
+    label: 'Subclasse com ISIN de preenchimento',
     subjectType: 'fundo',
     resolvedAt: '/cadastro/fundos',
     family: 'cadastro',
   },
   tipo_de_classe_sugerido: {
-    label: 'Tipo de classe a confirmar',
+    label: 'Tipo de subclasse a confirmar',
     subjectType: 'classe',
     resolvedAt: '/cadastro/fundos',
     family: 'cadastro',
@@ -126,7 +126,7 @@ export const PENDENCY_KINDS = {
     family: 'ingestao',
   },
   classe_nao_casada: {
-    label: 'Classe do arquivo sem casamento',
+    label: 'Subclasse do arquivo sem casamento',
     subjectType: 'fundo',
     resolvedAt: '/cadastro/fundos',
     family: 'ingestao',

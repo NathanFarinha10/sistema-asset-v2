@@ -7,7 +7,7 @@ import { SOURCE_LABELS } from './fundView';
 
 /**
  * A carteira do dia em Excel (pacote pagina-fundo, "Arquivos que a página gera"): a aba
- * "Ativos" e a aba "Provisões", com o contexto em cima (fundo, classe, data, fonte,
+ * "Ativos" e a aba "Provisões", com o contexto em cima (fundo, subclasse, data, fonte,
  * validação de valores). Os valores são números formatados nas células.
  */
 
@@ -20,7 +20,7 @@ export function dayPortfolioSheets(
 ) {
   const header: [string, string | number][] = [
     ['Fundo', context.fundName],
-    ['Classe', context.className],
+    ['Subclasse', context.className],
     ['Data da carteira', formatDate(data.carteira.data)],
     ['Fonte', SOURCE_LABELS[data.carteira.fonte] ?? data.carteira.fonte],
     ['Validação de valores', data.carteira.concilia ? 'Valores conferidos' : 'Valores divergentes'],

@@ -11,31 +11,31 @@ import { AlertPill } from './AlertPill';
 
 export interface ClassesViewProps {
   overview: EventsOverview;
-  /** Abre a classe (`?classe=<id>`). */
+  /** Abre a subclasse (`?subclasse=<id>`). */
   onOpen: (classId: string) => void;
 }
 
-/** A visão Classes: o efeito dos eventos no retorno de cada classe e o que falta olhar. */
+/** A visão Subclasses: o efeito dos eventos no retorno de cada subclasse e o que falta olhar. */
 export function ClassesView({ overview, onOpen }: ClassesViewProps) {
   const adjustedSeal = metricSeal(overview.metricas, 'retorno_ajustado_por_eventos', 'managerial');
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-body-md text-ink-secondary">
-        O retorno ajustado é o da série inteira da classe, com os eventos registrados. A queda da
+        O retorno ajustado é o da série inteira da subclasse, com os eventos registrados. A queda da
         cota nunca vira evento sozinha.
       </p>
 
       <DataTable<EventsClass>
-        caption="Classes, eventos de cota registrados e o retorno com e sem eles"
+        caption="Subclasses, eventos de cota registrados e o retorno com e sem eles"
         rows={overview.classes}
         getRowKey={(row) => row.classe_id}
         onRowClick={(row) => onOpen(row.classe_id)}
-        emptyMessage="Nenhuma classe cadastrada."
+        emptyMessage="Nenhuma subclasse cadastrada."
         columns={[
           {
             key: 'classe',
-            header: 'Fundo › classe',
+            header: 'Fundo › subclasse',
             render: (row) => classLabel(row.fundo, row.classe),
           },
           {

@@ -20,7 +20,7 @@ export function PortfoliosSection({ portfolios }: PortfoliosSectionProps) {
         maxHeight={280}
         emptyMessage="Nenhuma carteira lida."
         columns={[
-          { key: 'classe', header: 'Classe', render: (item) => item.classe ?? null },
+          { key: 'classe', header: 'Subclasse', render: (item) => item.classe ?? null },
           { key: 'data', header: 'Data', numeric: true, render: (item) => formatDate(item.data) },
           { key: 'fonte', header: 'Fonte', render: (item) => portfolioSourceLabel(item.fonte) },
           { key: 'pl', header: 'PL', numeric: true, render: (item) => formatCurrency(item.pl) },

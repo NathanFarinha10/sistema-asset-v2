@@ -114,7 +114,7 @@ function flowColumns() {
       header: 'Tipo',
       render: (row: CapitalFlow) => <span className={struck(row)}>{row.tipo_rotulo}</span>,
     },
-    { key: 'classe', header: 'Classe', render: (row: CapitalFlow) => row.classe_nome },
+    { key: 'classe', header: 'Subclasse', render: (row: CapitalFlow) => row.classe_nome },
     {
       key: 'identificacao',
       header: 'Identificação',
@@ -172,7 +172,7 @@ export function CapitalFlowsPanel({
   canManage,
 }: {
   fundId: string;
-  /** A classe da página: já vem escolhida no lançamento. */
+  /** A subclasse da página: já vem escolhida no lançamento. */
   classId: string | null;
   canManage: boolean;
 }) {

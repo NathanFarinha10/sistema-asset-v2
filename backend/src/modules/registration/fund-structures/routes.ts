@@ -73,8 +73,8 @@ import {
 import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from './services/fundExtrasService';
 
 /**
- * Cadastro › Fundos e classes. Todos os perfis leem; escrever pede `editar_cadastro`. Tudo vale
- * na hora, com autor e histórico, menos o tipo de uma classe existente, que abre pedido em
+ * Cadastro › Fundos e subclasses. Todos os perfis leem; escrever pede `editar_cadastro`. Tudo vale
+ * na hora, com autor e histórico, menos o tipo de uma subclasse existente, que abre pedido em
  * Atividades › Aprovações (ADR 0005, fase C).
  */
 export const fundRouter = Router();
@@ -140,7 +140,7 @@ fundRouter.post(
   postWithdrawFundDocument,
 );
 
-// Antes de `/:id`, para "classes" não ser lido como id de fundo.
+// Antes de `/:id`, para "subclasses" não ser lido como id de fundo.
 fundRouter.patch(
   '/classes/:id',
   ...canEdit,
@@ -269,5 +269,5 @@ fundRouter.post(
   endAccount,
 );
 
-/** O executor do pedido de mudança de tipo de classe, para o `app.ts` registrar. */
+/** O executor do pedido de mudança de tipo de subclasse, para o `app.ts` registrar. */
 export { classKindExecutor } from './services/fundWriteService';

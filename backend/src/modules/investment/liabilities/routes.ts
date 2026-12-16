@@ -16,7 +16,7 @@ import {
 } from './schemas/liabilitiesSchemas';
 
 /**
- * Operação › Backoffice › Passivo (pacote cotistas). Todos leem os totais e a concentração;
+ * Gestão › Backoffice › Passivo (pacote cotistas). Todos leem os totais e a concentração;
  * nomes, documentos e movimentações pedem `ver_passivo` (sem ela, a resposta vem sem nomes);
  * lançar e anular movimentação pedem `gerir_passivo`.
  */

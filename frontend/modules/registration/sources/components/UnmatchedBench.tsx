@@ -67,7 +67,7 @@ function LineCard({
       setState({
         busy: false,
         error: null,
-        done: 'A correspondência foi criada. Falta reprocessar o arquivo, em Operação › Backoffice › Ingestão, para a linha casar.',
+        done: 'A correspondência foi criada. Falta reprocessar o arquivo, em Gestão › Backoffice › Ingestão, para a linha casar.',
       });
     } catch (error) {
       setState({
@@ -150,7 +150,7 @@ function LineCard({
           identifique. Não há o que ligar por correspondência. O que resolve é decidir de qual papel
           ela é
           {line.linha?.emissor_cnpj
-            ? ' (o emissor aponta o fundo; falta a classe) e tratar a proposta de união do cadastro'
+            ? ' (o emissor aponta o fundo; falta a subclasse) e tratar a proposta de união do cadastro'
             : ''}
           .
         </p>

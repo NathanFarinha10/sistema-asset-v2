@@ -196,7 +196,7 @@ export function stageTask(
     title: `Esteira · ${STAGE_LABELS[stage]} · ${SIDE_LABELS[operation.side]} ${operation.assetLabel} — ${operation.fundName}`,
     description: `${STAGE_DESCRIPTIONS[stage]} Operação de ${amount}.${
       toCommittee ? ' A operação vai ao comitê: precisa da ata do comitê que a aprova.' : ''
-    } Registre a etapa em Operação › Trading › Esteira.`,
+    } Registre a etapa em Gestão › Trading › Esteira.`,
     priority: toCommittee ? 'HIGH' : 'MEDIUM',
     area: STAGE_AREAS[stage],
     dueDate: addBusinessDays(today, STAGE_DUE_BUSINESS_DAYS[stage]),

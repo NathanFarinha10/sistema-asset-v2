@@ -22,14 +22,14 @@ export interface FeeDialogProps {
   fundName: string;
   /** Os tipos de taxa em uso (os inativos não se escolhem). */
   types: FeeType[];
-  /** As classes vigentes, para a taxa de uma classe só. */
+  /** As subclasses vigentes, para a taxa de uma subclasse só. */
   classes: { id: string; nome: string }[];
   onClose: () => void;
   onSaved: () => void;
 }
 
 /**
- * Registra uma taxa do fundo (ou de uma classe): o tipo, a taxa ao ano, sobre o quê incide, o mínimo
+ * Registra uma taxa do fundo (ou de uma subclasse): o tipo, a taxa ao ano, sobre o quê incide, o mínimo
  * mensal e as condições dos primeiros meses, em degraus (por exemplo, 0,5% até o mês 6 e 1% até o
  * mês 12; depois vale a taxa normal). Para mudar uma taxa vigente, encerra-se a atual e registra-se
  * a nova.

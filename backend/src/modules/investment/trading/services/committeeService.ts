@@ -133,7 +133,7 @@ export const committeeService = {
           });
         if (vote.role !== GUEST && !has.includes(vote.role)) {
           throw new AppError(
-            `O participante não tem o papel "${vote.role}". Registre-o como convidado ou corrija o papel em Gestão › Usuários e acessos.`,
+            `O participante não tem o papel "${vote.role}". Registre-o como convidado ou corrija o papel em Admin › Usuários e acessos.`,
             400,
             { code: 'PAPEL_DO_VOTO' },
           );
@@ -149,7 +149,7 @@ export const committeeService = {
 
   /**
    * Fecha a ata com a decisão. Confere o quórum, congela no servidor o impacto das operações
-   * aprovadas sobre a carteira do fundo na data da reunião (a soma das classes), e deixa a
+   * aprovadas sobre a carteira do fundo na data da reunião (a soma das subclasses), e deixa a
    * versão anterior como substituída.
    */
   async close(id: string, decision: Decision, actorId: string | null, now: Date) {
@@ -184,7 +184,7 @@ export const committeeService = {
       const lines = bases.flatMap((b) => b.lines);
       const { unknownBlocks } = toPretradePositions(lines);
       if (unknownBlocks.length === 0) {
-        // A ata é do fundo: as operações entram na classe de maior PL (motor 1.1.0).
+        // A ata é do fundo: as operações entram na subclasse de maior PL (motor 1.1.0).
         const base = [...bases].sort((a, b) => b.netAssets - a.netAssets)[0];
         const trades: SimTrade[] = [];
         for (const item of row.items) {

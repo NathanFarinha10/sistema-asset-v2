@@ -199,7 +199,7 @@ export function VariationsCard({ h }: { h: HouseOverview }) {
 }
 
 /**
- * Os fundos somados no AUM, um por linha, com as classes juntas. Com `link`, o nome do fundo abre
+ * Os fundos somados no AUM, um por linha, com as subclasses juntas. Com `link`, o nome do fundo abre
  * a página dele; `showManager` mostra a gestora (some na página da própria gestora).
  */
 export function FundsCard({
@@ -216,7 +216,7 @@ export function FundsCard({
   return (
     <Card title={title}>
       <table className="w-full text-body-md">
-        <caption className="sr-only">Fundos somados no AUM, com as classes juntas</caption>
+        <caption className="sr-only">Fundos somados no AUM, com as subclasses juntas</caption>
         <thead>
           <tr className="border-b border-hairline text-left text-caption text-ink-mute">
             <th className="py-1 font-normal">Fundo</th>
@@ -241,7 +241,7 @@ export function FundsCard({
                   f.fundo_nome.toLocaleUpperCase('pt-BR')
                 )}
                 {f.classes > 1 ? (
-                  <span className="text-caption text-ink-mute"> · {f.classes} classes</span>
+                  <span className="text-caption text-ink-mute"> · {f.classes} subclasses</span>
                 ) : null}
               </td>
               {showManager ? <td className="py-1 text-ink-secondary">{f.gestora ?? '—'}</td> : null}

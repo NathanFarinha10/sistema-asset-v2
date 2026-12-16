@@ -85,9 +85,9 @@ export function isGenericDescription(description: string | null | undefined): bo
 }
 
 /**
- * O ISIN de uma classe de fundo da casa numa linha de título privado é suspeito: o XML do
- * FII HIGH traz o CRI "09H00003977-" com o ISIN `BR0E33CTF018`, que é a classe SUB
- * (pacote cadastro-mestre, Armadilha 3). `houseClassIsins` são os ISINs das classes dos
+ * O ISIN de uma subclasse de fundo da casa numa linha de título privado é suspeito: o XML do
+ * FII HIGH traz o CRI "09H00003977-" com o ISIN `BR0E33CTF018`, que é a subclasse SUB
+ * (pacote cadastro-mestre, Armadilha 3). `houseClassIsins` são os ISINs das subclasses dos
  * fundos da gestora.
  */
 export function isSuspiciousPrivateCreditIsin(

@@ -134,12 +134,12 @@ export function categoryLabel(category: string | null): string {
   return vocabularyLabel(CATEGORY_LABELS, category);
 }
 
-/** "Fundo › Classe"; a observação manual não tem fundo. */
+/** "Fundo › Subclasse"; a observação manual não tem fundo. */
 export function classLabel(fund: string | null, className: string | null): string {
   return [fund, className].filter((part): part is string => Boolean(part)).join(' › ');
 }
 
-/** O fundo e a classe de uma observação; sem fundo, é o preço manual aprovado. */
+/** O fundo e a subclasse de uma observação; sem fundo, é o preço manual aprovado. */
 export function observationScope(fund: string | null, className: string | null): string {
   return classLabel(fund, className) || 'Manual aprovado';
 }
@@ -235,7 +235,7 @@ export function filterCount(totals: PriceTotals, filter: PriceFilter): number {
   return byFilter[filter];
 }
 
-/** O texto de ajuda das carteiras: uma linha "fundo › classe: valor" por carteira. */
+/** O texto de ajuda das carteiras: uma linha "fundo › subclasse: valor" por carteira. */
 export function portfoliosTitle(portfolios: PricePortfolio[]): string {
   return portfolios
     .map((item) => `${classLabel(item.fundo, item.classe)}: ${formatCurrency(item.valor)}`)

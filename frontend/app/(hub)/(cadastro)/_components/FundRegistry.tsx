@@ -11,7 +11,7 @@ const load = (key: string) => getHouse(new URLSearchParams(key));
 
 /**
  * Cadastro › Fundos com o PL de cada fundo. O PL é posição, não cadastro: vem da visão da casa (o
- * mesmo de Operação › Fundos, na data de referência da URL), e a casca junta os dois módulos porque
+ * mesmo de Gestão › Fundos, na data de referência da URL), e a casca junta os dois módulos porque
  * um módulo não lê o outro. A tela só mostra o número.
  */
 export function FundRegistry({ canEdit }: { canEdit: boolean }) {

@@ -93,12 +93,12 @@ export interface TemplatesPaneProps {
   className: string;
   assignment: Assignment;
   canWrite: boolean;
-  /** O modelo da classe mudou (a lista de competências e a atribuição recarregam). */
+  /** O modelo da subclasse mudou (a lista de competências e a atribuição recarregam). */
   onAssignmentChanged: () => void;
 }
 
 /**
- * Os modelos de DRE, fluxo de caixa e balanço, e o modelo que vale para a classe. O modelo-base
+ * Os modelos de DRE, fluxo de caixa e balanço, e o modelo que vale para a subclasse. O modelo-base
  * do sistema não se edita: copia-se e edita-se a cópia. Editar abre uma versão nova, e as
  * apurações já feitas não mudam.
  */
@@ -143,7 +143,7 @@ export function TemplatesPane({
   return (
     <section aria-label="Modelos de demonstração" className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-hairline bg-canvas-soft p-4">
-        <Field label={`Modelo da classe ${className}`} className="min-w-64 flex-1">
+        <Field label={`Modelo da subclasse ${className}`} className="min-w-64 flex-1">
           <Select
             value={selected}
             disabled={!canWrite || busy}
@@ -163,13 +163,13 @@ export function TemplatesPane({
             disabled={busy || selected === '' || selected === assignment?.modelo_id}
             onClick={() => void act(() => setAssignment(classId, selected))}
           >
-            Usar nesta classe
+            Usar nesta subclasse
           </Button>
         ) : null}
         <p className="text-body-md text-ink-secondary">
           {assignment
             ? `Em uso desde ${formatDate(assignment.desde)}: ${assignment.modelo}.`
-            : 'A classe ainda não tem modelo.'}
+            : 'A subclasse ainda não tem modelo.'}
         </p>
       </div>
 
@@ -200,7 +200,7 @@ export function TemplatesPane({
           { key: 'linhas', header: 'Linhas', numeric: true, render: (row) => String(row.linhas) },
           {
             key: 'classes',
-            header: 'Classes que usam',
+            header: 'Subclasses que usam',
             numeric: true,
             render: (row) => String(row.classes),
           },
@@ -230,7 +230,7 @@ export function TemplatesPane({
                         disabled={busy || row.classes > 0}
                         title={
                           row.classes > 0
-                            ? 'Há classes usando o modelo: troque o modelo delas antes.'
+                            ? 'Há subclasses usando o modelo: troque o modelo delas antes.'
                             : undefined
                         }
                         onClick={() => void act(() => endTemplate(row.id))}

@@ -48,7 +48,7 @@ interface SubmitState {
 interface PreviewState {
   busy: boolean;
   error: string | null;
-  /** A conferência vale só para a classe, o tipo e o texto com que foi feita. */
+  /** A conferência vale só para a subclasse, o tipo e o texto com que foi feita. */
   forKey: string | null;
   result: PreviewResult | null;
 }
@@ -73,7 +73,10 @@ export function NewEventModal({ classes, types, initial, onClose, onDone }: NewE
 
   const runPreview = async () => {
     if (!form.classId || form.type === '' || form.type === 'grupamento') {
-      setPreview({ ...NO_PREVIEW, error: 'Escolha a classe e o tipo antes de conferir a lista.' });
+      setPreview({
+        ...NO_PREVIEW,
+        error: 'Escolha a subclasse e o tipo antes de conferir a lista.',
+      });
       return;
     }
     if (form.listText.trim() === '') {
@@ -151,17 +154,17 @@ export function NewEventModal({ classes, types, initial, onClose, onDone }: NewE
       <div className="flex flex-col gap-4">
         <p className="text-body-md text-ink-mute">
           Outra pessoa aprova em Atividades › Aprovações. Quem pede não aprova. Aprovado, o evento
-          fica registrado e ajusta a cota e o retorno da classe.
+          fica registrado e ajusta a cota e o retorno da subclasse.
         </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Classe">
+          <Field label="Subclasse">
             <Select
               value={form.classId}
               disabled={locked}
               onChange={(event) => set('classId', event.target.value)}
             >
-              <option value="">Escolha a classe…</option>
+              <option value="">Escolha a subclasse…</option>
               {classes.map((row) => (
                 <option key={row.classe_id} value={row.classe_id}>
                   {classLabel(row.fundo, row.classe)}

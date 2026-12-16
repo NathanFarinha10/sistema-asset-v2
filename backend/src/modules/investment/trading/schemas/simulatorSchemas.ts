@@ -39,14 +39,14 @@ const tradesList = z.array(tradeSchema).max(50, 'No máximo 50 operações');
 const flowsList = z.array(flowSchema).max(20, 'No máximo 20 fluxos');
 
 export const contextQuerySchema = z.object({
-  classe_id: z.uuid('Escolha a classe'),
+  classe_id: z.uuid('Escolha a subclasse'),
   data: isoDay.optional(),
 });
 export type ContextQuery = z.output<typeof contextQuerySchema>;
 
 export const runBodySchema = z
   .object({
-    classe_id: z.uuid('Escolha a classe'),
+    classe_id: z.uuid('Escolha a subclasse'),
     data: nullable(isoDay),
     operacoes: tradesList.default([]),
     fluxos: flowsList.default([]),
@@ -69,7 +69,7 @@ const name = z
 const note = z.string().trim().max(500, 'A nota tem no máximo 500 caracteres');
 
 export const createScenarioBodySchema = z.object({
-  classe_id: z.uuid('Escolha a classe'),
+  classe_id: z.uuid('Escolha a subclasse'),
   nome: name,
   nota: note.nullish().transform((v) => v || null),
   operacoes: tradesList.default([]),

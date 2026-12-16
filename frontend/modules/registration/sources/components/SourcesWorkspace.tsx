@@ -36,7 +36,7 @@ const loadUnmatched = () => listUnmatched();
 const loadCorrespondences = (key: string) =>
   listCorrespondences(new URLSearchParams(key.split('#')[0]));
 
-const ENTITY_LABELS = { instrumento: 'Instrumento', fundo: 'Fundo', classe: 'Classe' } as const;
+const ENTITY_LABELS = { instrumento: 'Instrumento', fundo: 'Fundo', classe: 'Subclasse' } as const;
 const KIND_LABELS: Record<string, string> = {
   ...IDENTIFIER_KIND_LABELS,
   chave_provisoria: 'Chave provisória',
@@ -171,7 +171,7 @@ export function SourcesWorkspace({ canEdit, canReprocess }: SourcesWorkspaceProp
                 <option value="">Tudo</option>
                 <option value="instrumento">Instrumentos</option>
                 <option value="fundo">Fundos</option>
-                <option value="classe">Classes</option>
+                <option value="classe">Subclasses</option>
               </Select>
             </Field>
           </div>

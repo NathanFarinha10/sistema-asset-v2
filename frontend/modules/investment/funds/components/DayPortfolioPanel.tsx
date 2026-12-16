@@ -68,7 +68,7 @@ export function DayPortfolioPanel({
   className: string;
   positionId: string;
   query: string;
-  /** Memória de cálculo de fundo com várias classes: as linhas são do fundo inteiro. */
+  /** Memória de cálculo de fundo com várias subclasses: as linhas são do fundo inteiro. */
   multiClassMemory: boolean;
   /** O seletor de data da carteira, que fica no cabeçalho ao lado do botão de exportar. */
   dateControl: ReactNode;
@@ -280,8 +280,8 @@ export function DayPortfolioPanel({
       />
       {multiClassMemory ? (
         <p className="text-caption text-ink-mute">
-          Na memória de cálculo de um fundo com várias classes, as linhas são os ativos do fundo
-          inteiro; o PL e a cota são os da classe.
+          Na memória de cálculo de um fundo com várias subclasses, as linhas são os ativos do fundo
+          inteiro; o PL e a cota são os da subclasse.
         </p>
       ) : null}
 

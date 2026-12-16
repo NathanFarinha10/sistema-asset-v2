@@ -66,7 +66,7 @@ export async function realEstateProperties() {
 }
 
 /**
- * Cada aparição dos imóveis nas carteiras até o dia, e a data da última carteira de cada classe
+ * Cada aparição dos imóveis nas carteiras até o dia, e a data da última carteira de cada subclasse
  * (para saber se o imóvel ainda está nela).
  */
 export async function propertyEntries(instrumentIds: string[], upTo: string, knownAt: Date) {

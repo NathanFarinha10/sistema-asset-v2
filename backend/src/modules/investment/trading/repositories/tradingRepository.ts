@@ -9,7 +9,7 @@ import {
 } from '@shared/database/workQueue';
 
 /**
- * Leitura e escrita da esteira. Lê o cadastro (fundos, classes, ativos), as carteiras do
+ * Leitura e escrita da esteira. Lê o cadastro (fundos, subclasses, ativos), as carteiras do
  * administrador e as boletas pelas próprias consultas, sem importar esses módulos. Toda escrita
  * grava o evento da trilha, o status da operação e a fila numa transação só.
  */
@@ -49,14 +49,14 @@ export async function classInfo(classId: string): Promise<ClassInfo | null> {
   if (!row) return null;
   return {
     classId: row.id,
-    className: row.versions[0]?.name ?? 'Classe',
+    className: row.versions[0]?.name ?? 'Subclasse',
     fundId: row.fundId,
     fundCnpj: row.fund.cnpj,
     fundName: row.fund.versions[0]?.name ?? row.fund.cnpj,
   };
 }
 
-/** As classes que podem operar: com o fundo, o nome e a carteira mais recente. */
+/** As subclasses que podem operar: com o fundo, o nome e a carteira mais recente. */
 export async function classOptions() {
   const classes = await prisma.fundClass.findMany({
     include: {
@@ -219,7 +219,7 @@ const toBase = (row: PositionWithLines): BasePosition => ({
 });
 
 /**
- * A carteira mais recente da classe até o dia (a vigente, de qualquer fonte; no mesmo dia, a
+ * A carteira mais recente da subclasse até o dia (a vigente, de qualquer fonte; no mesmo dia, a
  * conhecida por último). É a data-base do pré-trade.
  */
 export async function latestBasePosition(
@@ -239,7 +239,7 @@ export async function basePositionById(id: string): Promise<BasePosition | null>
   return row ? toBase(row) : null;
 }
 
-/** A carteira mais recente de cada classe do fundo até o dia (o PL do fundo é a soma). */
+/** A carteira mais recente de cada subclasse do fundo até o dia (o PL do fundo é a soma). */
 export async function fundBasePositions(fundId: string, upTo: string): Promise<BasePosition[]> {
   const latest = await prisma.adminPosition.findMany({
     where: { fundId, classId: { not: null }, knownTo: null, positionDate: { lte: day(upTo) } },
@@ -489,7 +489,7 @@ export async function recordEvent(params: {
 /* ------------------------------------ boletas ------------------------------------ */
 
 /**
- * As boletas que podem ter executado a operação: da mesma classe, do mesmo sentido, não
+ * As boletas que podem ter executado a operação: da mesma subclasse, do mesmo sentido, não
  * canceladas, ainda sem operação, a partir da data da aprovação (e do mesmo ativo, quando a
  * operação tem ativo).
  */

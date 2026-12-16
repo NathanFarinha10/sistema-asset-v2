@@ -15,7 +15,7 @@ export default async function DevPanelLayout({ children }: { children: ReactNode
       <NoPermission
         title="Você não tem permissão de acesso"
         missing="o papel Desenvolvimento"
-        grantedBy="o Administrador, em Gestão › Usuários e Acessos"
+        grantedBy="o Administrador, em Admin › Usuários e Acessos"
       />
     );
   }

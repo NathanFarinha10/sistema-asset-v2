@@ -7,7 +7,7 @@ import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { findPageByPath } from '@/shared/config/navigation';
 
 /**
- * A moldura das páginas do Real Estate Equity (Operação › Monitoramento): o cabeçalho com a
+ * A moldura das páginas do Real Estate Equity (Gestão › Monitoramento): o cabeçalho com a
  * pergunta da página e a data de referência. A troca de visão (Real Estate Equity ·
  * Empreendimentos · Books · Organograma) vem da casca, pelo `dentroDe` do navegacao.json.
  *

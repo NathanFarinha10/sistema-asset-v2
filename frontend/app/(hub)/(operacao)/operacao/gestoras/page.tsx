@@ -10,7 +10,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/gestoras';
 
-/** Operação › Gestão de Fundos › Gestoras: quanto cada gestora da casa administra. */
+/** Gestão › Gestão de Fundos › Gestoras: quanto cada gestora da casa administra. */
 export default function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

@@ -36,7 +36,7 @@ evaluateOnPublishedPortfolios('enquadramento', (fundIds, trigger) =>
 );
 
 /**
- * Operação › Controle › Enquadramento (pacote controle). Todos leem; avaliar, cadastrar e
+ * Gestão › Controle › Enquadramento (pacote controle). Todos leem; avaliar, cadastrar e
  * encerrar regra, configurar o fundo e pedir exceção pedem `gerir_enquadramento`. A exceção abre
  * um pedido de aprovação (202): quem pede não aprova.
  */

@@ -32,7 +32,7 @@ export const movementService = {
       reject('A data da operação não pode ser futura.', 'DATA_FUTURA');
     }
     const fundClass = await repository.findClass(body.classe_id);
-    if (!fundClass) reject('Classe não encontrada.', 'CLASSE_NAO_ENCONTRADA', 404);
+    if (!fundClass) reject('Subclasse não encontrada.', 'CLASSE_NAO_ENCONTRADA', 404);
     const instrument = await repository.findInstrument(body.instrumento_id);
     if (!instrument) reject('Ativo não encontrado no cadastro.', 'ATIVO_NAO_ENCONTRADO', 404);
     const name = instrument.versions[0]?.name ?? 'ativo';
@@ -61,7 +61,7 @@ export const movementService = {
   /**
    * Corrige uma boleta registrada: o que mudou, com motivo, e a revisão guarda o antes e o depois.
    * A boleta cumprida por uma movimentação ou cancelada não se edita; a que uma operação da esteira
-   * já usa não muda de tipo, de classe nem de ativo.
+   * já usa não muda de tipo, de subclasse nem de ativo.
    */
   async editBoleta(id: string, body: EditBoletaBody, userId: string, now: Date) {
     const boleta = await repository.findBoletaForEdit(id);
@@ -138,7 +138,7 @@ export const movementService = {
     let fundId = boleta.fundId;
     if (changes.fields.includes('classe_id')) {
       const fundClass = await repository.findClass(after.classe_id);
-      if (!fundClass) reject('Classe não encontrada.', 'CLASSE_NAO_ENCONTRADA', 404);
+      if (!fundClass) reject('Subclasse não encontrada.', 'CLASSE_NAO_ENCONTRADA', 404);
       fundId = fundClass.fundId;
     }
     if (changes.fields.includes('instrumento_id')) {

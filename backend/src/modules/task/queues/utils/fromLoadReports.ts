@@ -38,7 +38,7 @@ export interface SubjectResolver {
       hasFees?: boolean;
     }
   >;
-  /** `kindConfirmed`: o tipo da classe já é decisão, não palpite pelo nome. */
+  /** `kindConfirmed`: o tipo da subclasse já é decisão, não palpite pelo nome. */
   classByFundAndKey: ReadonlyMap<string, { id: string; name: string; kindConfirmed?: boolean }>;
   issuerByCnpj: ReadonlyMap<string, { id: string; name: string | null }>;
 }

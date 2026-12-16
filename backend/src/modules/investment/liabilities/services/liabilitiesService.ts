@@ -11,7 +11,7 @@ import {
 } from '../utils/liabilities';
 
 /**
- * Operação › Backoffice › Passivo (pacote cotistas; decisões do usuário de 13/11/2026). As
+ * Gestão › Backoffice › Passivo (pacote cotistas; decisões do usuário de 13/11/2026). As
  * movimentações dos cotistas são lançadas à mão, com fonte e autor; a posição e a concentração
  * são derivadas delas e medidas contra as cotas da carteira do administrador. Nomes e
  * movimentações só para quem tem `ver_passivo`; sem ela, os totais e a concentração, sem nomes.
@@ -48,18 +48,18 @@ async function classSummaries(date: string, now: Date) {
 }
 
 export const liabilitiesService = {
-  /** As classes com carteira ou com cotista: cotas do fundo, cadastradas, cobertura e concentração. */
+  /** As subclasses com carteira ou com cotista: cotas do fundo, cadastradas, cobertura e concentração. */
   async overview(date: string | null, now = new Date()) {
     const reference = date ?? dayInSaoPaulo(now);
     return { date: reference, rows: await classSummaries(reference, now) };
   },
 
-  /** Uma classe: os cotistas (com nome, para quem pode ver) e as movimentações. */
+  /** Uma subclasse: os cotistas (com nome, para quem pode ver) e as movimentações. */
   async classDetail(classId: string, date: string | null, canSeeNames: boolean, now = new Date()) {
     const reference = date ?? dayInSaoPaulo(now);
     const all = await classSummaries(reference, now);
     const row = all.find((r) => r.cls.classId === classId);
-    if (!row) throw notFound('Classe', 'CLASSE_NAO_ENCONTRADA');
+    if (!row) throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
     const roles = await repository.shareholderRoles([classId]);
     const people = canSeeNames
       ? await repository.people([
@@ -90,7 +90,7 @@ export const liabilitiesService = {
     const role = await repository.findRole(input.roleId);
     if (!role || role.role !== 'cotista' || !role.classId || !role.fundId) {
       throw new AppError(
-        'Escolha um papel de cotista com classe. Cadastre o papel em Cadastro › Pessoas.',
+        'Escolha um papel de cotista com subclasse. Cadastre o papel em Cadastro › Pessoas.',
         400,
         { code: 'PAPEL_DE_COTISTA_INVALIDO' },
       );

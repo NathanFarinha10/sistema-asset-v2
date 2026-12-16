@@ -11,7 +11,7 @@ type IdentifierRow<Owner extends string> = {
   knownFrom: Date;
 } & Record<Owner, string>;
 
-/** Linhas das tabelas de fundos e classes, prontas para gravar. */
+/** Linhas das tabelas de fundos e subclasses, prontas para gravar. */
 export interface FundLoadRows {
   funds: { id: string; cnpj: string }[];
   fundVersions: {
@@ -53,7 +53,7 @@ export interface FundLoadRows {
 
 const day = (isoDate: string): Date => new Date(`${isoDate.slice(0, 10)}T00:00:00.000Z`);
 
-/** Fonte única de uma linha: se a classe veio de mais de uma fonte, vale "sistema_anterior". */
+/** Fonte única de uma linha: se a subclasse veio de mais de uma fonte, vale "sistema_anterior". */
 const singleSource = (source: string): string =>
   source.includes('+') ? 'sistema_anterior' : source;
 
@@ -85,8 +85,8 @@ export function knownNamesFromFunds(
 
 /**
  * Transforma o plano de fundos nas linhas das tabelas (função pura). Tudo nasce conhecido em
- * `knownAt`; o fundo vale desde a primeira classe, a classe desde a primeira carteira, e a
- * classe encerrada tem fim.
+ * `knownAt`; o fundo vale desde a primeira subclasse, a subclasse desde a primeira carteira, e a
+ * subclasse encerrada tem fim.
  */
 export function toFundLoadRows(
   plan: FundLoadPlan,

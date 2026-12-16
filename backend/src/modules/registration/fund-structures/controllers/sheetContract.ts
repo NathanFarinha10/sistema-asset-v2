@@ -206,8 +206,8 @@ const termsOut = (t: ClassSheet['terms']) => ({
 });
 
 /**
- * A ficha que vale para a classe (pacote pagina-fundo, regra 4): cada campo com o valor e de
- * onde veio (`classe` ou `fundo`). A tela da Operação só lê.
+ * A ficha que vale para a subclasse (pacote pagina-fundo, regra 4): cada campo com o valor e de
+ * onde veio (`subclasse` ou `fundo`). A tela da Operação só lê.
  */
 export function presentEffectiveSheet(fund: FundLevel, klass: ClassLevel) {
   const e = effectiveSheet(fund, klass);

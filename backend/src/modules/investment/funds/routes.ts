@@ -40,7 +40,7 @@ import {
 } from './schemas/fundOverviewSchemas';
 
 /**
- * Operação › Fundos: como está cada fundo no dia, com a última carteira de cada classe (do
+ * Gestão › Fundos: como está cada fundo no dia, com a última carteira de cada subclasse (do
  * administrador ou da reconstrução) e a última oficial. Leitura, com duas escritas: a
  * identificação que o analista dá ao código de provisão do fundo e o preço médio que ele informa
  * para uma posição (lançar e anular).

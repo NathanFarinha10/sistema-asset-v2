@@ -31,7 +31,7 @@ import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from './services/managerServi
 
 /**
  * Cadastro › Gestoras. Todos os perfis leem; escrever e baixar documento pedem `editar_cadastro`.
- * Criar e renomear a gestora (nome e CNPJ) é em Gestão › Organização.
+ * Criar e renomear a gestora (nome e CNPJ) é em Admin › Organização.
  */
 export const managerRouter = Router();
 

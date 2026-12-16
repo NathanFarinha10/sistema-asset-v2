@@ -18,7 +18,7 @@ import { listAssets } from '../services/assets.service';
 const loadList = (key: string) => listAssets(new URLSearchParams(key));
 
 /**
- * Operação › Ativos: o que os fundos têm, por ativo, somando a última carteira de cada classe.
+ * Gestão › Ativos: o que os fundos têm, por ativo, somando a última carteira de cada subclasse.
  * A linha abre a página do ativo.
  */
 export function AssetList() {

@@ -1,7 +1,7 @@
 import { prisma } from './prisma';
 
 /**
- * Os fundos cujas carteiras uma execução da ingestão publicou (casadas com fundo e classe do
+ * Os fundos cujas carteiras uma execução da ingestão publicou (casadas com fundo e subclasse do
  * cadastro). É o que os controles reavaliam quando a execução termina. Promovido a `shared/`
  * porque Enquadramento, Liquidez e Risco escutam o mesmo evento e um módulo não importa o outro.
  */

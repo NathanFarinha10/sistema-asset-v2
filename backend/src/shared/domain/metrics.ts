@@ -34,20 +34,20 @@ export const METRICS: Metric[] = [
   {
     id: 'aum_bruto',
     name: 'AUM bruto',
-    definition: 'O patrimônio sob gestão da casa numa data, somando o PL de cada classe.',
+    definition: 'O patrimônio sob gestão da casa numa data, somando o PL de cada subclasse.',
     formula:
-      'Σ PL da carteira vigente de cada classe (a mais recente em ou antes da data, de qualquer fonte).',
+      'Σ PL da carteira vigente de cada subclasse (a mais recente em ou antes da data, de qualquer fonte).',
     unit: 'BRL',
     source: 'Carteiras do administrador (XML ANBIMA) e memória de cálculo',
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.grossAumAt 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Asset', 'Operação › Gestoras'],
+    screens: ['Dashboard Geral › Asset', 'Gestão › Gestoras'],
     notes: [
       'Conta duas vezes a cota de um fundo da casa dentro de outro (decisão de 09/11/2026: a capa mostra só o bruto).',
       'A evolução (gráfico de área) repete a mesma conta no fim de cada mês e na data pedida, a casa inteira ou uma gestora (`aumEvolution`); nada se deduz de diferença entre fotos.',
-      'Soma carteiras de dias diferentes; a tela declara a janela e a idade de cada classe. Não há corte por idade.',
-      'Não é a soma das posições (Operação › Ativos), que exclui a receber e a pagar.',
+      'Soma carteiras de dias diferentes; a tela declara a janela e a idade de cada subclasse. Não há corte por idade.',
+      'Não é a soma das posições (Gestão › Ativos), que exclui a receber e a pagar.',
     ],
   },
   {
@@ -60,7 +60,7 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.aumChange 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Asset', 'Operação › Gestoras'],
+    screens: ['Dashboard Geral › Asset', 'Gestão › Gestoras'],
     notes: [
       'Antes da primeira carteira da base não há variação: seria só a entrada de dados.',
       'Por gestora, a variação em 12 meses sai do mesmo AUM, repetido 12 meses antes (`managerGrowth`).',
@@ -69,17 +69,17 @@ export const METRICS: Metric[] = [
   {
     id: 'variacao_pl_carteira',
     name: 'Variação do PL da carteira',
-    definition: 'Quanto o PL da classe mudou contra a carteira anterior da mesma classe.',
-    formula: 'PL da carteira ÷ PL da carteira anterior da mesma classe − 1.',
+    definition: 'Quanto o PL da subclasse mudou contra a carteira anterior da mesma subclasse.',
+    formula: 'PL da carteira ÷ PL da carteira anterior da mesma subclasse − 1.',
     unit: 'pct',
     source: 'Carteiras do administrador e memória de cálculo',
     owner: 'Controller',
     engine: 'investment/funds › dayPortfolio.plVariationPct 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Fundos › Carteira › Posição do dia'],
+    screens: ['Gestão › Fundos › Carteira › Posição do dia'],
     notes: [
       'Muda também com aporte e resgate: não é retorno (o retorno sai da cota ajustada).',
-      'Sem carteira anterior da classe não há variação.',
+      'Sem carteira anterior da subclasse não há variação.',
     ],
   },
   {
@@ -88,16 +88,16 @@ export const METRICS: Metric[] = [
     definition:
       'Quanto a posição vale a mais ou a menos que o custo médio histórico das quantidades que estão na carteira, em reais e em %. A soma das posições é o Resultado acumulado total da carteira.',
     formula:
-      'Resultado = valor de mercado da linha − custo médio × quantidade; rentabilidade = valor de mercado ÷ (custo médio × quantidade) − 1. Custo médio: ponto de partida (o preço médio que o analista informou, na data-base dele; sem ele, o PU de compra do arquivo, ou PU da primeira carteira publicada da classe em que o ativo aparece; compra confirmada no dia da entrada vale pelo preço dela) + compras confirmadas, ao custo médio ponderado; venda, vencimento e amortização tiram quantidade ao custo médio; grupamento, desdobramento e bonificação mudam a quantidade e deixam o custo total. Total = Σ resultado das posições com custo.',
+      'Resultado = valor de mercado da linha − custo médio × quantidade; rentabilidade = valor de mercado ÷ (custo médio × quantidade) − 1. Custo médio: ponto de partida (o preço médio que o analista informou, na data-base dele; sem ele, o PU de compra do arquivo, ou PU da primeira carteira publicada da subclasse em que o ativo aparece; compra confirmada no dia da entrada vale pelo preço dela) + compras confirmadas, ao custo médio ponderado; venda, vencimento e amortização tiram quantidade ao custo médio; grupamento, desdobramento e bonificação mudam a quantidade e deixam o custo total. Total = Σ resultado das posições com custo.',
     unit: 'BRL',
     source:
-      'Carteiras publicadas da classe (linhas e `pucompra` do XML), preço médio informado pelo analista, movimentações confirmadas e eventos de posição decididos pelo analista',
+      'Carteiras publicadas da subclasse (linhas e `pucompra` do XML), preço médio informado pelo analista, movimentações confirmadas e eventos de posição decididos pelo analista',
     owner: 'Controller',
     engine: 'investment/funds › positionCost 1.1.0',
     seal: 'estimado',
     screens: [
-      'Operação › Fundos › Carteira › Posição do dia',
-      'Operação › Fundos › Carteira › Preço Médio',
+      'Gestão › Fundos › Carteira › Posição do dia',
+      'Gestão › Fundos › Carteira › Preço Médio',
     ],
     notes: [
       'É o resultado não realizado das quantidades em carteira: o que já foi vendido, amortizado ou pago não entra.',
@@ -111,7 +111,7 @@ export const METRICS: Metric[] = [
     id: 'variacao_provisao',
     name: 'Variação da provisão',
     definition:
-      'Quanto a provisão (por código e sentido, ou linha a linha) mudou contra a carteira anterior da mesma classe.',
+      'Quanto a provisão (por código e sentido, ou linha a linha) mudou contra a carteira anterior da mesma subclasse.',
     formula:
       'Valor da provisão hoje − valor na carteira anterior; em %, sobre o valor da anterior. A linha casa pela chave código + sentido + vencimento e, na mesma chave, pelo valor mais próximo.',
     unit: 'BRL',
@@ -119,30 +119,30 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › provisionComparison 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Fundos › Carteira › Provisões'],
+    screens: ['Gestão › Fundos › Carteira › Provisões'],
     notes: [
       'A provisão que sumiu aparece como "saiu": pode ser pagamento, baixa ou o fim de um vencimento, e o arquivo não diz qual. Não é deduzida como movimentação.',
       'O código tem outro significado em cada administrador; quem dá o nome é a identificação do código no fundo.',
-      'Tolerância absoluta de 0,000001. Sem carteira anterior da classe não há variação.',
+      'Tolerância absoluta de 0,000001. Sem carteira anterior da subclasse não há variação.',
     ],
   },
   {
     id: 'taxas_apropriadas_no_mes',
     name: 'Taxas apropriadas no mês (previsão)',
     definition:
-      'Quanto a classe deveria pagar de administração e de gestão num mês, pelas taxas cadastradas e pelo PL.',
+      'Quanto a subclasse deveria pagar de administração e de gestão num mês, pelas taxas cadastradas e pelo PL.',
     formula:
       'Σ por dia: PL do dia anterior × taxa a.a. ÷ base (252, 360 ou 365), linear, acumulada na competência. A taxa vale como estava no fim do mês.',
     unit: 'BRL',
-    source: 'Taxas cadastradas do fundo e da classe; PL das carteiras da classe',
+    source: 'Taxas cadastradas do fundo e da subclasse; PL das carteiras da subclasse',
     owner: 'Controller',
     engine: 'shared/domain › feeEngine 1.1.1',
     seal: 'estimado',
-    screens: ['Operação › Fundos › Carteira › Previsão de Taxas'],
+    screens: ['Gestão › Fundos › Carteira › Previsão de Taxas'],
     notes: [
       'É simulação, não dado realizado: não vem de pagamento, de lançamento do administrador nem de extrato.',
       'Nas bases 360 e 365 o fim do mês só entra se há PL até perto dele; mês com a carteira cortada no meio não apropria os dias sem PL.',
-      'Não é a receita de gestão da casa (`receita_gestao_estimada`): aquela soma as classes da gestora por período.',
+      'Não é a receita de gestão da casa (`receita_gestao_estimada`): aquela soma as subclasses da gestora por período.',
     ],
   },
   {
@@ -150,13 +150,13 @@ export const METRICS: Metric[] = [
     name: 'Concentração do AUM',
     definition: 'Quanto do AUM está no maior fundo e nos três maiores, e na maior gestora.',
     formula:
-      'PL do fundo (classes somadas) ou da gestora ÷ AUM bruto; os três maiores fundos somam as três maiores participações.',
+      'PL do fundo (subclasses somadas) ou da gestora ÷ AUM bruto; os três maiores fundos somam as três maiores participações.',
     unit: 'pct',
     source: 'Carteiras do administrador e memória de cálculo',
     owner: 'Controller',
     engine: 'investment/funds › aumEvolution.fundConcentration 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Gestoras'],
+    screens: ['Gestão › Gestoras'],
     notes: [
       'É sobre o AUM bruto, como a participação de cada fundo; não é limite de política nem risco.',
     ],
@@ -165,14 +165,15 @@ export const METRICS: Metric[] = [
     id: 'receita_gestao_estimada',
     name: 'Receita de gestão estimada',
     definition: 'Quanto a taxa de gestão renderia num ano sobre o PL de hoje.',
-    formula: 'Σ PL da classe × taxa de gestão anual do fundo; PL sem taxa fica fora e é declarado.',
+    formula:
+      'Σ PL da subclasse × taxa de gestão anual do fundo; PL sem taxa fica fora e é declarado.',
     unit: 'BRL',
     source: 'Cadastro do fundo (taxa de gestão) e carteiras',
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.managementRevenue 1.0.0',
     seal: 'estimado',
     screens: [
-      'Operação › Gestoras (taxa de gestão média)',
+      'Gestão › Gestoras (taxa de gestão média)',
       'Painéis salvos (cartão de receita de gestão)',
     ],
     notes: [
@@ -204,16 +205,16 @@ export const METRICS: Metric[] = [
     name: 'Exposição por classe de ativo',
     definition: 'Quanto da carteira própria dos fundos está em cada classe de ativo.',
     formula:
-      'Σ valor das posições próprias da carteira vigente de cada classe, pela classe de ativo do ativo (exceção do ativo, senão o padrão da categoria).',
+      'Σ valor das posições próprias da carteira vigente de cada subclasse, pela classe de ativo do ativo (exceção do ativo, senão o padrão da categoria).',
     unit: 'BRL',
     source: 'Carteiras do administrador, cadastro de ativos e classificações do Cadastro',
     owner: 'Diretor de gestão',
     engine: 'investment/assets › holdings + assetClassResolution',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Asset', 'Operação › Ativos', 'Operação › Gestoras'],
+    screens: ['Dashboard Geral › Asset', 'Gestão › Ativos', 'Gestão › Gestoras'],
     notes: [
       'É soma de posições, não de PL: não bate com o AUM (não inclui caixa a receber e a pagar).',
-      'A evolução mês a mês repete a mesma conta com a carteira vigente de cada classe em cada data (`classEvolution`).',
+      'A evolução mês a mês repete a mesma conta com a carteira vigente de cada subclasse em cada data (`classEvolution`).',
       'Linhas sem ativo casado no cadastro ficam fora e são declaradas.',
     ],
   },
@@ -223,16 +224,16 @@ export const METRICS: Metric[] = [
     definition:
       'Como a posição própria de um ativo mudou de um mês para o outro: valor, quantidade, PU médio e quanto da variação veio da quantidade e quanto veio do preço.',
     formula:
-      'Valor = Σ valor das posições próprias na carteira vigente de cada classe na data. PU médio = valor ÷ quantidade. Efeito da quantidade = (quantidade agora − antes) × PU antes. Efeito do preço = (PU agora − antes) × quantidade agora. Os dois somam a variação do valor.',
+      'Valor = Σ valor das posições próprias na carteira vigente de cada subclasse na data. PU médio = valor ÷ quantidade. Efeito da quantidade = (quantidade agora − antes) × PU antes. Efeito do preço = (PU agora − antes) × quantidade agora. Os dois somam a variação do valor.',
     unit: 'BRL',
     source:
       'Carteiras do administrador (XML ANBIMA) e memória de cálculo, pelo ativo casado no cadastro',
     owner: 'Diretor de gestão',
     engine: 'investment/assets › positionEvolution 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Ativos › Ativo › Panorama'],
+    screens: ['Gestão › Ativos › Ativo › Panorama'],
     notes: [
-      'A série usa a carteira vigente de cada classe em cada data (a mesma regra da exposição por classe de ativo), de um ponto por mês e da data pedida.',
+      'A série usa a carteira vigente de cada subclasse em cada data (a mesma regra da exposição por classe de ativo), de um ponto por mês e da data pedida.',
       'Só conta a exposição própria; a participação intra-fundo fica fora.',
       'Sem quantidade em alguma posição, não há PU médio nem divisão do efeito: a tela mostra só o valor.',
       'Não é rentabilidade nem cota: a variação mistura compra, venda e preço, e o efeito do preço é a conta sobre o PU médio, não marcação de uma operação.',
@@ -242,7 +243,7 @@ export const METRICS: Metric[] = [
   {
     id: 'variacao_cota',
     name: 'Variação da cota',
-    definition: 'Quanto a cota de cada classe mudou desde a carteira anterior da mesma fonte.',
+    definition: 'Quanto a cota de cada subclasse mudou desde a carteira anterior da mesma fonte.',
     formula: 'cota da carteira vigente ÷ cota da carteira anterior da mesma fonte − 1.',
     unit: 'pct',
     source: 'Carteiras do administrador e memória de cálculo',
@@ -257,9 +258,9 @@ export const METRICS: Metric[] = [
   {
     id: 'fechamento_do_dia',
     name: 'Fechamento do dia',
-    definition: 'Quantas classes já vistas fecharam a data.',
+    definition: 'Quantas subclasses já vistas fecharam a data.',
     formula:
-      'Por classe: sem carteira na data = não recebida; não conciliou = divergente; conciliou = fechada.',
+      'Por subclasse: sem carteira na data = não recebida; não conciliou = divergente; conciliou = fechada.',
     unit: 'quantidade',
     source: 'Carteiras do administrador e ingestão',
     owner: 'Operações',
@@ -382,7 +383,7 @@ export const METRICS: Metric[] = [
     id: 'cota_ajustada_por_eventos',
     name: 'Cota ajustada por eventos',
     definition:
-      'A cota da classe com o passado na escala de hoje: os pagamentos ao cotista somados de volta e os grupamentos desfeitos.',
+      'A cota da subclasse com o passado na escala de hoje: os pagamentos ao cotista somados de volta e os grupamentos desfeitos.',
     formula:
       'Cada cota anterior a um evento é multiplicada pelo fator dele: cota ÷ (cota + valor por cota) no pagamento, ou o fator do grupamento. A cota do dia do evento e as de depois não mudam.',
     unit: 'BRL',
@@ -390,7 +391,7 @@ export const METRICS: Metric[] = [
     owner: 'Operações',
     engine: 'investment/events › quotaEvents.adjustQuota 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Backoffice › Eventos'],
+    screens: ['Gestão › Backoffice › Eventos'],
     notes: [
       'Só entra evento registrado: a queda da cota nunca vira evento sozinha.',
       'O evento sem valor por cota e sem quantidade de cotas no dia fica de fora, e a tela diz.',
@@ -399,14 +400,16 @@ export const METRICS: Metric[] = [
   {
     id: 'retorno_ajustado_por_eventos',
     name: 'Retorno ajustado por eventos',
-    definition: 'O retorno da classe na série inteira, sem contar pagamento ao cotista como perda.',
-    formula: 'Última cota ÷ primeira cota ajustada − 1, da primeira à última carteira da classe.',
+    definition:
+      'O retorno da subclasse na série inteira, sem contar pagamento ao cotista como perda.',
+    formula:
+      'Última cota ÷ primeira cota ajustada − 1, da primeira à última carteira da subclasse.',
     unit: 'pct',
     source: 'Cota ajustada por eventos',
     owner: 'Operações',
     engine: 'investment/events › quotaEvents.periodReturn 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Backoffice › Eventos', 'Operação › Fundo › Panorama (retorno acumulado)'],
+    screens: ['Gestão › Backoffice › Eventos', 'Gestão › Fundo › Panorama (retorno acumulado)'],
     notes: [
       'É o retorno da série inteira, não o de uma janela: o motor de performance ainda não existe.',
       'Sem os eventos, o HGI ATIV mostrava +8,4% no lugar de +83,5% (pacote atividades).',
@@ -416,7 +419,7 @@ export const METRICS: Metric[] = [
     id: 'retorno_na_janela',
     name: 'Retorno na janela',
     definition:
-      'Quanto a cota da classe rendeu numa janela (dia, mês, ano, 12, 24 ou 36 meses, ou desde o início).',
+      'Quanto a cota da subclasse rendeu numa janela (dia, mês, ano, 12, 24 ou 36 meses, ou desde o início).',
     formula:
       'Cota ajustada final ÷ cota ajustada inicial − 1. A final é a última em ou antes da data; a inicial é a última em ou antes do fim do período anterior (mês: último dia do mês anterior; ano: 31/12; N meses: a mesma data N meses antes). Sem cota antes, conta da primeira e a janela é parcial.',
     unit: 'pct',
@@ -424,10 +427,10 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de gestão',
     engine: 'investment/performance › performance.windowReturn 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Performance'],
+    screens: ['Gestão › Controle › Performance'],
     notes: [
       'Uma definição só: o sistema anterior tinha quatro, uma por tela (pacote performance).',
-      'A data de referência é por classe: a última carteira até a data pedida. A tela mostra qual é.',
+      'A data de referência é por subclasse: a última carteira até a data pedida. A tela mostra qual é.',
       'A cota é patrimonial (PL ÷ quantidade), não a cotação em bolsa.',
     ],
   },
@@ -442,7 +445,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de gestão',
     engine: 'investment/performance › performance.stats 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Performance'],
+    screens: ['Gestão › Controle › Performance'],
     notes: [
       'O sistema anterior dividia pelo número de linhas da série: quando a série pulava dias, o tempo encolhia e o anualizado subia.',
     ],
@@ -457,7 +460,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/performance › performance.stats 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Performance'],
+    screens: ['Gestão › Controle › Performance'],
     notes: [
       'Um lançamento e estorno da planilha vira volatilidade: a Subordinada do FII HIGH mostra 3.548% por uma reavaliação lançada e estornada (pacote performance, armadilha 9).',
     ],
@@ -473,25 +476,25 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/performance › performance.stats 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Performance'],
+    screens: ['Gestão › Controle › Performance'],
     notes: ['Sem o evento registrado, uma amortização aparece como drawdown.'],
   },
   {
     id: 'excesso_sobre_o_benchmark',
     name: 'Excesso sobre o benchmark',
     definition:
-      'Quanto a classe rendeu a mais ou a menos que o benchmark, no trecho em que os dois existem.',
+      'Quanto a subclasse rendeu a mais ou a menos que o benchmark, no trecho em que os dois existem.',
     formula:
-      '(Retorno da classe no trecho comparável − retorno do benchmark no mesmo trecho) × 100, em pontos percentuais. O “% do benchmark” só é mostrado quando os dois são positivos.',
+      '(Retorno da subclasse no trecho comparável − retorno do benchmark no mesmo trecho) × 100, em pontos percentuais. O “% do benchmark” só é mostrado quando os dois são positivos.',
     unit: 'pct',
-    source: 'Cota ajustada por eventos; séries de mercado; benchmark cadastrado da classe',
+    source: 'Cota ajustada por eventos; séries de mercado; benchmark cadastrado da subclasse',
     owner: 'Diretor de gestão',
     engine: 'investment/performance › performance.compareWindow 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Performance'],
+    screens: ['Gestão › Controle › Performance'],
     notes: [
       'O trecho comparável começa onde a série do benchmark começa (com folga de 5 dias) e para na última cotação. A tela diz quando houve recorte.',
-      'A classe sem benchmark cadastrado é comparada com o CDI, marcado como provisório.',
+      'A subclasse sem benchmark cadastrado é comparada com o CDI, marcado como provisório.',
       'Índice + spread capitaliza o spread por dia útil, em base 252; % do CDI aplica o percentual sobre a taxa de cada dia; o IPCA é o do próprio mês, pro rata.',
     ],
   },
@@ -499,7 +502,7 @@ export const METRICS: Metric[] = [
     id: 'regras_fora_do_limite',
     name: 'Regras fora do limite',
     definition:
-      'As regras de enquadramento que a carteira não cumpre, por base de avaliação (a classe ou o fundo inteiro).',
+      'As regras de enquadramento que a carteira não cumpre, por base de avaliação (a subclasse ou o fundo inteiro).',
     formula:
       'Contagem dos rompimentos em situação "aberto" ou "com exceção". A regra de máximo rompe quando o número passa do limite mais 0,1 p.p.; a de mínimo, quando fica abaixo do limite menos 0,1 p.p.',
     unit: 'quantidade',
@@ -508,7 +511,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'shared/domain/complianceRules › evaluateRules 1.1.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Enquadramento'],
+    screens: ['Gestão › Controle › Enquadramento'],
     notes: [
       'É o mesmo motor do pré-trade: a simulação e a carteira do dia passam pelas mesmas regras.',
       'As regras-modelo são ponto de partida, com a origem a confirmar; a regra cadastrada do mesmo tipo e alvo as substitui.',
@@ -527,12 +530,12 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'shared/domain/complianceRules › ruleActual 1.1.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Enquadramento'],
+    screens: ['Gestão › Controle › Enquadramento'],
     notes: [
-      'A cota de fundo é emissor por classe investida, não por CNPJ (decisão de 13/11/2026); não há look-through.',
+      'A cota de fundo é emissor por subclasse investida, não por CNPJ (decisão de 13/11/2026); não há look-through.',
       'O emissor de CRI e CRA é a securitizadora, e a tela avisa; o devedor entra quando o cadastro tiver o campo.',
       'O ativo de crédito ou de renda variável sem emissor fica fora da regra, e a execução avisa quantos são e quanto somam.',
-      'Na base "fundo inteiro", o denominador é a soma do PL das classes e as cotas de classes do próprio fundo ficam de fora.',
+      'Na base "fundo inteiro", o denominador é a soma do PL das subclasses e as cotas de subclasses do próprio fundo ficam de fora.',
     ],
   },
   {
@@ -540,13 +543,13 @@ export const METRICS: Metric[] = [
     name: 'Caixa de hoje',
     definition: 'O que o fundo tem para pagar hoje, sem vender nada.',
     formula:
-      'Soma, na carteira mais recente de cada classe, do caixa, das compromissadas e das cotas de fundo com prazo de resgate em D0. Sem a receber, a pagar nem provisões. A política de caixa pode trocá-lo por um valor informado à mão, marcado como manual.',
+      'Soma, na carteira mais recente de cada subclasse, do caixa, das compromissadas e das cotas de fundo com prazo de resgate em D0. Sem a receber, a pagar nem provisões. A política de caixa pode trocá-lo por um valor informado à mão, marcado como manual.',
     unit: 'BRL',
     source: 'Carteira do administrador; perfil de liquidez do instrumento',
     owner: 'Operações',
     engine: 'investment/liquidity › liquidationCurve 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Liquidez'],
+    screens: ['Gestão › Controle › Liquidez'],
     notes: [
       'É a definição B do pacote controle (pergunta 12): a compromissada de um dia é caixa. A definição A, só o segmento caixa, deixava de fora R$ 3,86 mi no FIDC HIGH.',
       'É o D0 da mesma curva de onde saem os degraus: não há uma segunda conta.',
@@ -563,7 +566,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/liquidity › liquidationCurve 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Liquidez'],
+    screens: ['Gestão › Controle › Liquidez'],
     notes: [
       'Uma escada só (decisão de 13/11/2026): as duas do sistema anterior davam números diferentes para a mesma carteira.',
       'O que não vira caixa em 360 dias é ilíquido, e não empurrado para o último dia.',
@@ -580,7 +583,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/liquidity › redemptionCoverage 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Liquidez'],
+    screens: ['Gestão › Controle › Liquidez'],
     notes: [
       'Fundo fechado: não se aplica. Fundo sem condomínio ou sem prazos no cadastro: não é avaliado, e abre pendência no backoffice.',
       'Prazo em dias úteis é convertido pelo calendário de feriados.',
@@ -589,7 +592,7 @@ export const METRICS: Metric[] = [
   {
     id: 'volatilidade_252',
     name: 'Volatilidade em 252 dias úteis',
-    definition: 'Quanto a cota da classe oscila por dia, anualizado, no último ano.',
+    definition: 'Quanto a cota da subclasse oscila por dia, anualizado, no último ano.',
     formula:
       'Desvio-padrão amostral (n − 1) dos retornos diários da cota ajustada por eventos, nos últimos 252 dias úteis até a carteira, × √252. O retorno que atravessa uma lacuna de mais de 5 dias úteis fica de fora. Com menos de 60 retornos, não se calcula.',
     unit: 'pct_aa',
@@ -597,7 +600,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/risk › marketRisk 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Risco'],
+    screens: ['Gestão › Controle › Risco'],
     notes: [
       'Não é a volatilidade anualizada da Performance, que é da série inteira: são duas métricas, com nomes diferentes.',
       'O sistema anterior usava a série inteira: a Subordinada do FII HIGH dava 3.548% pelos saltos antigos da planilha.',
@@ -608,13 +611,13 @@ export const METRICS: Metric[] = [
     name: 'VaR histórico 95% de 1 dia',
     definition: 'A perda diária da cota que só é superada em 5% dos dias da janela.',
     formula:
-      '−quantil de 5% dos retornos diários da janela de 252 dias úteis (interpolação linear), com piso zero. Em R$, × PL da classe. Vêm junto o VaR de 99%, o paramétrico (1,645 e 2,326 × desvio diário) e o CVaR 95% (a média dos retornos até o quantil de 5%).',
+      '−quantil de 5% dos retornos diários da janela de 252 dias úteis (interpolação linear), com piso zero. Em R$, × PL da subclasse. Vêm junto o VaR de 99%, o paramétrico (1,645 e 2,326 × desvio diário) e o CVaR 95% (a média dos retornos até o quantil de 5%).',
     unit: 'pct',
     source: 'Carteira do administrador (série da cota); eventos de cota aprovados',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/risk › marketRisk 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Risco'],
+    screens: ['Gestão › Controle › Risco'],
     notes: [
       'É o VaR da cota, não das posições: não há fatores nem correlações (o sistema anterior também não tinha).',
     ],
@@ -630,9 +633,9 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/risk › concentration 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Risco'],
+    screens: ['Gestão › Controle › Risco'],
     notes: [
-      'A cota de fundo é emissor por classe investida; o ativo sem emissor fica de fora, contado.',
+      'A cota de fundo é emissor por subclasse investida; o ativo sem emissor fica de fora, contado.',
     ],
   },
   {
@@ -647,7 +650,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/risk › applyStress 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Controle › Risco'],
+    screens: ['Gestão › Controle › Risco'],
     notes: [
       'Construção nova (decisão de 13/11/2026): o sistema anterior não tinha stress de mercado. Os choques são do risco; nenhum cenário vem de fábrica.',
       'O choque é em % do valor, sem duration nem sensibilidade a juros.',
@@ -656,15 +659,15 @@ export const METRICS: Metric[] = [
   {
     id: 'posicao_do_cotista',
     name: 'Posição do cotista',
-    definition: 'Quantas cotas de uma classe o cotista tem, e quanto valem.',
+    definition: 'Quantas cotas de uma subclasse o cotista tem, e quanto valem.',
     formula:
-      'Cotas aplicadas − cotas resgatadas − cotas de come-cotas, nas movimentações não anuladas com cotização até a data. Valor = cotas × a cota da carteira mais recente da classe até a data.',
+      'Cotas aplicadas − cotas resgatadas − cotas de come-cotas, nas movimentações não anuladas com cotização até a data. Valor = cotas × a cota da carteira mais recente da subclasse até a data.',
     unit: 'BRL',
     source: 'Movimentações lançadas do cotista; carteira do administrador (a cota)',
     owner: 'Operações',
     engine: 'investment/liabilities › positions 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Backoffice › Passivo'],
+    screens: ['Gestão › Backoffice › Passivo'],
     notes: [
       'Derivada, nunca digitada (pacote cotistas). O come-cotas reduz as cotas (no sistema anterior, não reduzia).',
       'A fonte é a digitação até o arquivo do escriturador existir; quando existir, a diferença entre os dois vira pendência.',
@@ -673,15 +676,15 @@ export const METRICS: Metric[] = [
   {
     id: 'concentracao_de_cotistas',
     name: 'Concentração de cotistas',
-    definition: 'Quanto das cotas de uma classe está no maior cotista e nos cinco maiores.',
+    definition: 'Quanto das cotas de uma subclasse está no maior cotista e nos cinco maiores.',
     formula:
-      'Cotas do cotista ÷ cotas da carteira da classe × 100; HHI = Σ (participação)². A cobertura (cotas lançadas ÷ cotas da carteira) vai ao lado: abaixo de 99,5%, o maior é só o maior conhecido e o HHI é um piso.',
+      'Cotas do cotista ÷ cotas da carteira da subclasse × 100; HHI = Σ (participação)². A cobertura (cotas lançadas ÷ cotas da carteira) vai ao lado: abaixo de 99,5%, o maior é só o maior conhecido e o HHI é um piso.',
     unit: 'pct',
     source: 'Movimentações lançadas do cotista; carteira do administrador (a quantidade de cotas)',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/liabilities › concentration 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Backoffice › Passivo'],
+    screens: ['Gestão › Backoffice › Passivo'],
     notes: [
       'O sistema anterior media sobre o total cadastrado: um cotista de 600 cotas num fundo de 10.000, sozinho no cadastro, aparecia com 100%.',
     ],
@@ -690,46 +693,48 @@ export const METRICS: Metric[] = [
     id: 'indice_de_subordinacao',
     name: 'Índice de subordinação',
     definition:
-      'Quanto do patrimônio do fundo está nas classes que absorvem perda antes da sênior.',
+      'Quanto do patrimônio do fundo está nas subclasses que absorvem perda antes da sênior.',
     formula:
-      '(PL das classes mezanino + subordinada) ÷ PL somado das classes vivas, cada uma na sua última carteira até a data. Classe encerrada fica de fora; com uma classe só, não há índice.',
+      '(PL das subclasses mezanino + subordinada) ÷ PL somado das subclasses vivas, cada uma na sua última carteira até a data. Subclasse encerrada fica de fora; com uma subclasse só, não há índice.',
     unit: 'pct',
-    source: 'Tipo da classe (Cadastro › Fundos e classes) e carteiras do administrador ou memória',
+    source:
+      'Tipo da subclasse (Cadastro › Fundos e subclasses) e carteiras do administrador ou memória',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › classStructure 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Panorama (estrutura de classes)'],
+    screens: ['Gestão › Fundo › Panorama (estrutura de subclasses)'],
     notes: [
-      'O tipo da classe vem do cadastro; o sistema anterior deduzia do nome quando faltava e, no FII HIGH, tinha o tipo invertido: mostrava 26,27% no lugar de 50,14% (pacote pagina-fundo).',
-      'Com classes em datas diferentes, a tela avisa: cada uma está na sua última carteira.',
+      'O tipo da subclasse vem do cadastro; o sistema anterior deduzia do nome quando faltava e, no FII HIGH, tinha o tipo invertido: mostrava 26,27% no lugar de 50,14% (pacote pagina-fundo).',
+      'Com subclasses em datas diferentes, a tela avisa: cada uma está na sua última carteira.',
     ],
   },
   {
     id: 'indice_de_subordinacao_subordinada',
     name: 'Índice de subordinação (só subordinada)',
-    definition: 'Quanto do patrimônio do fundo está só na classe subordinada.',
+    definition: 'Quanto do patrimônio do fundo está só na subclasse subordinada.',
     formula:
-      'PL das classes subordinadas ÷ PL somado das classes vivas, cada uma na sua última carteira até a data. Classe encerrada fica de fora; com uma classe só, não há índice.',
+      'PL das subclasses subordinadas ÷ PL somado das subclasses vivas, cada uma na sua última carteira até a data. Subclasse encerrada fica de fora; com uma subclasse só, não há índice.',
     unit: 'pct',
-    source: 'Tipo da classe (Cadastro › Fundos e classes) e carteiras do administrador ou memória',
+    source:
+      'Tipo da subclasse (Cadastro › Fundos e subclasses) e carteiras do administrador ou memória',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › classStructure 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Panorama (estrutura de classes)'],
+    screens: ['Gestão › Fundo › Panorama (estrutura de subclasses)'],
     notes: [],
   },
   {
     id: 'valor_dos_imoveis',
     name: 'Valor dos imóveis na carteira',
-    definition: 'Quanto valem os imóveis que estão na última carteira de cada classe.',
+    definition: 'Quanto valem os imóveis que estão na última carteira de cada subclasse.',
     formula:
-      'Σ valor de mercado da linha do imóvel na última carteira da classe que o detém (só exposição própria). O imóvel fora da última carteira não entra.',
+      'Σ valor de mercado da linha do imóvel na última carteira da subclasse que o detém (só exposição própria). O imóvel fora da última carteira não entra.',
     unit: 'BRL',
     source: 'Carteiras do administrador e memória de cálculo; imóvel do cadastro mestre',
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateView 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Monitoramento › Imóveis'],
+    screens: ['Gestão › Monitoramento › Imóveis'],
     notes: [
       'O valor vem da carteira, não de campo digitado: o `valor de mercado` do sistema anterior estava preenchido em 1 de 43 unidades.',
       'A reavaliação é semestral e em bloco (30/06 e 31/12); o valor muda quando a carteira muda.',
@@ -738,15 +743,16 @@ export const METRICS: Metric[] = [
   {
     id: 'imoveis_na_carteira',
     name: 'Imóveis na carteira',
-    definition: 'Quantos imóveis do cadastro aparecem na última carteira da classe que os detém.',
+    definition:
+      'Quantos imóveis do cadastro aparecem na última carteira da subclasse que os detém.',
     formula:
-      'Contagem dos imóveis cuja última aparição é a data da última carteira da classe. Os que apareceram e não estão mais contam à parte como fora da carteira; os que nunca apareceram, como sem carteira.',
+      'Contagem dos imóveis cuja última aparição é a data da última carteira da subclasse. Os que apareceram e não estão mais contam à parte como fora da carteira; os que nunca apareceram, como sem carteira.',
     unit: 'quantidade',
     source: 'Carteiras do administrador e memória de cálculo; imóvel do cadastro mestre',
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateView 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Monitoramento › Imóveis'],
+    screens: ['Gestão › Monitoramento › Imóveis'],
     notes: [
       '"Fora da carteira" não quer dizer vendido: é o que a carteira mostra. A venda será um evento registrado e aprovado, com data e preço.',
     ],
@@ -762,7 +768,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateView 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Monitoramento › Imóveis'],
+    screens: ['Gestão › Monitoramento › Imóveis'],
     notes: [
       'Mistura reavaliação e amortização (o valor de algumas unidades cai devagar como o de um recebível). Não é retorno nem ROI: o ROI do sistema anterior (−100% sem preço) não foi trazido.',
     ],
@@ -779,7 +785,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateLedger 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Fluxo de Caixa'],
+    screens: ['Gestão › Monitoramento › Imóveis › Fluxo de Caixa'],
     notes: [
       'É o realizado, lançado à mão: não há projeção. A série "projetada" do dashboard do sistema anterior (média × 1,08) era inventada e não veio.',
       'Despesa é o que se repete enquanto o imóvel está na carteira (condomínio, IPTU); custo é gasto pontual (ITBI, reforma, corretagem); receita é o que entra (aluguel).',
@@ -796,7 +802,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateLedger 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Fluxo de Caixa'],
+    screens: ['Gestão › Monitoramento › Imóveis › Fluxo de Caixa'],
     notes: [
       'Com um só mês de lançamento, a média é o gasto desse mês: não diz nada sobre o ritmo.',
       'É o realizado. O previsto está em carrego_mensal_do_imovel (despesas recorrentes × periodicidade).',
@@ -813,7 +819,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateFinance 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Financeiro'],
+    screens: ['Gestão › Monitoramento › Imóveis › Financeiro'],
     notes: [
       'O sistema anterior assumia comissão 0% quando faltava; aqui a ausência não vira número (comissão de 6% estava em 43 de 43 unidades: padrão de preenchimento, não prova).',
     ],
@@ -829,7 +835,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateFinance 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Financeiro'],
+    screens: ['Gestão › Monitoramento › Imóveis › Financeiro'],
     notes: [
       'O sistema anterior mostrava −100% sem preço e tratava aquisição 0 como ausência; aqui ausência é "sem dado" e 0 informado é 0.',
       'Não é a variação do valor na carteira (`variacao_do_imovel`), que mistura reavaliação e amortização.',
@@ -847,7 +853,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateFinance 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Financeiro'],
+    screens: ['Gestão › Monitoramento › Imóveis › Financeiro'],
     notes: ['O sistema anterior dava lucro 0 sem preço; aqui é "sem dado".'],
   },
   {
@@ -861,7 +867,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateFinance 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Financeiro'],
+    screens: ['Gestão › Monitoramento › Imóveis › Financeiro'],
     notes: [
       'No sistema anterior a data de entrada era a da carga (20 a 30/07/2026 nas 43 unidades); só vale a que alguém confirmou.',
     ],
@@ -877,7 +883,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateFinance 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Financeiro'],
+    screens: ['Gestão › Monitoramento › Imóveis › Financeiro'],
     notes: ['É o previsto; o realizado está em `saida_media_mensal_do_imovel`.'],
   },
   {
@@ -891,21 +897,21 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate › realEstateFinance 1.0.0',
     seal: 'manual',
-    screens: ['Operação › Monitoramento › Imóveis › Financeiro'],
+    screens: ['Gestão › Monitoramento › Imóveis › Financeiro'],
     notes: [],
   },
   {
     id: 'pdd_estimada',
-    name: 'PDD estimada da classe',
+    name: 'PDD estimada da subclasse',
     definition: 'Quanto a marcação de crédito da carteira provisiona, somando os ativos.',
     formula:
-      'Σ valor de mercado × % de provisão (`percprovcred` do XML), na última carteira da classe. A média é sobre a exposição a crédito, não sobre o PL.',
+      'Σ valor de mercado × % de provisão (`percprovcred` do XML), na última carteira da subclasse. A média é sobre a exposição a crédito, não sobre o PL.',
     unit: 'BRL',
     source: 'Carteira do administrador (XML ANBIMA); a memória de cálculo não traz a provisão',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeComposition 1.1.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Análise › Composição'],
+    screens: ['Gestão › Fundo › Análise › Composição'],
     notes: [
       'FIDC HIGH em 25/09/2026: R$ 516.195,44, 2,52% do crédito (pacote pagina-fundo).',
       'Sem % de provisão no arquivo, a tela diz que a carteira não traz o dado, e não mostra zero como se fosse medida.',
@@ -916,13 +922,13 @@ export const METRICS: Metric[] = [
     name: 'Exposição bruta',
     definition: 'Quanto a carteira expõe somando comprado e vendido, sem caixa e sem aluguel.',
     formula:
-      'Σ |valor de mercado| das posições de mercado (sem caixa e sem aluguel de ações) ÷ PL da classe. O vendido entra pelo nocional na soma dos vendidos.',
+      'Σ |valor de mercado| das posições de mercado (sem caixa e sem aluguel de ações) ÷ PL da subclasse. O vendido entra pelo nocional na soma dos vendidos.',
     unit: 'pct',
     source: 'Carteira do administrador ou memória de cálculo',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeComposition 1.1.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Análise › Composição'],
+    screens: ['Gestão › Fundo › Análise › Composição'],
     notes: ['Xeque-Mate em 28/09/2026: 148,46% do PL, aluguel de 27,55% (pacote pagina-fundo).'],
   },
   {
@@ -936,7 +942,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeMaturities 1.1.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Análise › Vencimentos'],
+    screens: ['Gestão › Fundo › Análise › Vencimentos'],
     notes: ['FIDC HIGH em 25/09/2026: 1.640 dias (pacote pagina-fundo).'],
   },
   {
@@ -950,7 +956,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeRateSummary 1.1.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Análise › Vencimentos'],
+    screens: ['Gestão › Fundo › Análise › Vencimentos'],
     notes: [
       'O sistema anterior não filtrava: o HGI ATIV mostrava "146,44%", e o FIDC HIGH "IPCA + 7,09%" com uma linha de cupom 80,86 (aqui, "IPCA + 6,21%").',
     ],
@@ -967,7 +973,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Análise › Composição'],
+    screens: ['Gestão › Fundo › Análise › Composição'],
     notes: [
       'Decide quais indicadores abrem a página: o DAMA (só cotas de outros FIIs) é lido como carteira de fundos, mesmo sendo um FII, e não como de crédito.',
     ],
@@ -978,13 +984,13 @@ export const METRICS: Metric[] = [
     definition:
       'Quanto do PL está nas maiores posições, e quantos ativos do mesmo tamanho dariam a mesma concentração.',
     formula:
-      'Top 1, 5 e 10: Σ valor das maiores posições ÷ PL da classe. HHI = Σ (valor ÷ total dos ativos sem caixa)²; número efetivo de ativos = 1 ÷ HHI. A posição é o ativo pelo código; a cota de ISIN de preenchimento (BR0000000000) leva o nome do fundo investido.',
+      'Top 1, 5 e 10: Σ valor das maiores posições ÷ PL da subclasse. HHI = Σ (valor ÷ total dos ativos sem caixa)²; número efetivo de ativos = 1 ÷ HHI. A posição é o ativo pelo código; a cota de ISIN de preenchimento (BR0000000000) leva o nome do fundo investido.',
     unit: 'pct',
     source: 'Carteira do administrador ou memória de cálculo',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Análise › Composição'],
+    screens: ['Gestão › Fundo › Análise › Composição'],
     notes: [
       'Não é a concentração por emissor (`concentracao_aum` e Maiores emissores): aqui é por ativo, sem consolidar o emissor.',
     ],
@@ -1001,7 +1007,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
     seal: 'oficial',
-    screens: ['Operação › Fundo › Análise › Composição'],
+    screens: ['Gestão › Fundo › Análise › Composição'],
     notes: [
       'É um retrato do dia, não o prazo de liquidação do passivo nem o de resgate: a liquidez de resgate é a do módulo de Liquidez.',
       'A memória de cálculo não traz provisões linha a linha: sem elas, a cobertura não é medida.',
@@ -1013,14 +1019,14 @@ export const METRICS: Metric[] = [
     definition:
       'Quanto do PL está exposto a cada devedor final do crédito, que pode ser outro que o emissor (cedente, locatário, tomador).',
     formula:
-      'Σ valor de mercado das posições de crédito por devedor da ficha do instrumento (CNPJ; sem CNPJ, o nome sem acento nem caixa) ÷ PL da classe. O ativo sem devedor no cadastro não entra e é contado à parte, com o valor.',
+      'Σ valor de mercado das posições de crédito por devedor da ficha do instrumento (CNPJ; sem CNPJ, o nome sem acento nem caixa) ÷ PL da subclasse. O ativo sem devedor no cadastro não entra e é contado à parte, com o valor.',
     unit: 'pct',
     source:
       'Ficha do instrumento no Cadastro (devedor ou cedente); na falta, o devedor da última data-base do contrato de crédito',
     owner: 'Diretor de risco e compliance',
     engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
     seal: 'manual',
-    screens: ['Operação › Fundo › Análise › Composição'],
+    screens: ['Gestão › Fundo › Análise › Composição'],
     notes: [
       'Depende do cadastro de cada ativo: o que não tem devedor não aparece nas maiores posições, e a tela diz quantos ativos e quanto valor ficaram de fora.',
     ],
@@ -1036,7 +1042,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › projection 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Santuá: R$ 4.955.377,56 depois do financiamento e R$ 10.683.234,68 antes (pacote real-estate-equity, caso 11).',
       'É projeção da planilha, não resultado realizado, e a 100% do projeto, não na fatia do fundo.',
@@ -1053,7 +1059,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › projection 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Palme Book com financiamento: R$ 52.634.322,92 em 03/2028; somando os piores meses dos quatro projetos seriam R$ 79.562.217,11.',
       'O financiamento poupa capital próprio: o pior mês cai (Santuá, de R$ 50,1 mi para R$ 26,1 mi).',
@@ -1070,7 +1076,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › irr 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Uma TIR só: o sistema anterior tinha cinco implementações que divergiam.',
       'Santuá: 8,63% depois do financiamento e 12,54% antes (caso 11). A TIR alavancada pode superar a não alavancada mesmo com lucro menor: o mesmo retorno sobre menos capital.',
@@ -1087,7 +1093,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › projection 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: ['A unidade é o mês (AAAA-MM). Santuá: 06/2029 depois do financiamento (caso 11).'],
   },
   {
@@ -1101,7 +1107,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › dcf 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Santuá a 15% a.a., data-base 24/11/2026: R$ 18.432.517,62 sobre R$ 24.431.362,08 nominais (caso 12).',
       'A 100% do projeto, não na fatia do fundo. Um laudo antigo e um DCF de hoje divergem muito (Santuá: R$ 3,35 mi contra R$ 18,4 mi): a marcação precisa de data e validade.',
@@ -1118,7 +1124,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › constructionCurve 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Santuá: 52,52% em 11/2026 pela curva financeira; a medição física lançada diz 31,28% em 07/2026. As duas medem coisas diferentes e não são comparáveis sem dizer qual é qual (caso 16).',
     ],
@@ -1135,7 +1141,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › projectTimeline 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity › Books'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity › Books'],
     notes: [
       'O previsto é a curva de CUSTO da planilha (obra paga sobre obra total) e o realizado é a medição FÍSICA: medem coisas diferentes (caso 16). A tela diz qual é qual e não chama o desvio de atraso de cronograma.',
       'Sem medição lançada não há realizado nem desvio: a tela mostra só o previsto, nunca um zero.',
@@ -1152,7 +1158,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › portfolioMetrics 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (dashboard)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (dashboard)'],
     notes: [
       'Hoje os aportes e as distribuições são capital MODELADO pela planilha (necessidade de investimento e retorno), não caixa: o múltiplo mede o modelo contra o modelo até haver extrato real do veículo.',
       'Sem capital aportado não há múltiplo: o valor fica vazio, nunca zero.',
@@ -1168,7 +1174,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › portfolioMetrics 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (dashboard)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (dashboard)'],
     notes: ['Mesma ressalva do MOIC: capital modelado, não caixa.'],
   },
   {
@@ -1183,7 +1189,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor de portfólio',
     engine: 'investment/real-estate-equity › portfolioMetrics 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Monitoramento › Real Estate Equity (dashboard)'],
+    screens: ['Gestão › Monitoramento › Real Estate Equity (dashboard)'],
     notes: [
       'O sistema anterior mostrava 16.782% na safra de 2026 (R$ 144.872,50 de capital chamado): aqui o valor não é reportado.',
       'Mistura marcações de 100% do projeto com capital modelado: não é o retorno da fatia do fundo.',
@@ -1200,7 +1206,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditRating.ltvOf 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'É a única definição de LTV: o rating, a elegibilidade e os indicadores leem a mesma função (o sistema anterior tinha três, que só davam o mesmo número porque o colateral retido está zerado).',
       'O LTV da carteira divide o saldo de todas as CCIs pela garantia total, inclusive o saldo das que não têm garantia (55,25% na base de 28); o LTV só das com garantia é 54,74%. A tela mostra os dois e diz o que cada um mede.',
@@ -1217,7 +1223,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditCashSeries.receiptSeries 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Monitoramento › CCIs'],
+    screens: ['Gestão › Monitoramento › CCIs'],
     notes: [
       'Substitui os recebimentos digitados no código do painel antigo (até 06/2026): aqui o número nasce do arquivo enviado e guarda o lote, o hash e a data em que o sistema soube.',
       'O painel antigo tratava o mês sem número como "não recebeu nada"; aqui ele aparece marcado como não apurado.',
@@ -1234,7 +1240,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditCashSeries.vintageSeries 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Monitoramento › CCIs'],
+    screens: ['Gestão › Monitoramento › CCIs'],
     notes: [
       'A safra recente ainda não terminou de ser paga: o em aberto dela encolhe nos meses seguintes. Comparar safras exige olhar a idade delas.',
       'No arquivo por parcela, a parcela vencida e sem pagamento só conta como em aberto se a data-base for posterior ao vencimento.',
@@ -1251,7 +1257,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditCashSeries.cashCoverage 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Monitoramento › CCIs'],
+    screens: ['Gestão › Monitoramento › CCIs'],
     notes: ['Diz onde o histórico tem buraco, para ninguém ler a lacuna como mês sem recebimento.'],
   },
   {
@@ -1265,7 +1271,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditProvision 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'A provisão não olha a garantia: 245 dias provisionam igual com LTV de 20% e de 130%. É a versão 1.0 da metodologia (decisão de 24/11/2026); o comitê recalibra em versão nova.',
       'A provisão do veículo sem PDD (HIGH REALTY) é apurada fora do modelo: aparece zerada aqui, o que não é isenção de risco.',
@@ -1283,7 +1289,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditProvision.portfolioProvision 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'O grupo é devedor + veículo, pelo nome normalizado: grafia diferente do mesmo devedor quebra o grupo. CCI sem devedor não arrasta nem é arrastada.',
     ],
@@ -1299,7 +1305,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditIndicators.creditKpis 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'Não é o valor vencido: um contrato de R$ 1 mi com R$ 5 mil vencidos entra inteiro aqui e só com os R$ 5 mil na inadimplência.',
     ],
@@ -1316,7 +1322,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditSeries.delinquencySeries 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'Substitui a série de faixa que o sistema anterior lia de constantes digitadas no código (até 06/2026, sem fonte nem data).',
       'Mês sem fato não aparece: a série não inventa ponto. As séries de recebimento e de rastro dependem do que foi pago no mês, que o arquivo da servicer não traz.',
@@ -1332,7 +1338,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditIndicators.creditKpis 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'Medida diferente do saldo com atraso: aqui só entra a parcela vencida, não o contrato.',
     ],
@@ -1348,7 +1354,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditRating.compose 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'Abaixo do mínimo da metodologia (padrão 80%) o rating aparece marcado como preliminar. Na base de 28, nenhuma CCI tem DSCR nem critério qualitativo: a cobertura é de 60% (30% nas duas sem garantia) e todos os ratings são preliminares.',
     ],
@@ -1364,7 +1370,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditProvision.isEligible 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: [
       'Os cortes (90 dias e 100% de LTV) são parâmetros da metodologia, não constantes do código.',
     ],
@@ -1379,7 +1385,7 @@ export const METRICS: Metric[] = [
     owner: 'Analista de crédito',
     engine: 'investment/underlyings › creditIndicators.concentration 1.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Lastros'],
+    screens: ['Gestão › Lastros'],
     notes: ['O grupo é o mesmo do arrasto (devedor + veículo).'],
   },
   {
@@ -1485,7 +1491,7 @@ export const METRICS: Metric[] = [
     owner: 'Backoffice',
     engine: 'investment/trading › boletaBoard 2.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Trading › Boletas'],
+    screens: ['Gestão › Trading › Boletas'],
     notes: ['O período abre nos últimos 30 dias; passa de 500 boletas, a tela avisa que cortou.'],
   },
   {
@@ -1500,7 +1506,7 @@ export const METRICS: Metric[] = [
     owner: 'Backoffice',
     engine: 'investment/trading › boletaBoard 2.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Trading › Boletas'],
+    screens: ['Gestão › Trading › Boletas'],
     notes: [
       'Operação nasce de boleta ou de evento, nunca da diferença entre duas carteiras (regra de dado 1); a boleta sem operação é o inverso e vira pendência com dono.',
       'Boleta registrada antes da esteira existir aparece aqui: ainda não há operação para ela.',
@@ -1517,7 +1523,7 @@ export const METRICS: Metric[] = [
     owner: 'Backoffice',
     engine: 'investment/trading › boletaBoard 2.0.0',
     seal: 'gerencial',
-    screens: ['Operação › Trading › Boletas'],
+    screens: ['Gestão › Trading › Boletas'],
     notes: [
       'A situação vem da data: o sistema não guarda uma confirmação à parte. O documento da boleta (nota de corretagem) é a evidência.',
     ],
@@ -1529,11 +1535,11 @@ export const METRICS: Metric[] = [
     formula:
       'Cotas da carteira anterior × (cota do dia − cota da carteira anterior). Com a captação líquida implícita e a diferença de arredondamento, fecha exatamente a variação do PL.',
     unit: 'BRL',
-    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da subclasse',
     owner: 'Backoffice',
     engine: 'investment/ingestion › consolidationStatement 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    screens: ['Gestão › Backoffice › Nova Carteira (Demonstrativo)'],
     notes: ['Sem carteira anterior publicada, o demonstrativo não tem ponte.'],
   },
   {
@@ -1543,11 +1549,11 @@ export const METRICS: Metric[] = [
       'O valor das cotas que entraram ou saíram entre a carteira anterior e a do dia, à cota do dia.',
     formula: '(Cotas do dia − cotas da carteira anterior) × cota do dia.',
     unit: 'BRL',
-    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da subclasse',
     owner: 'Backoffice',
     engine: 'investment/ingestion › consolidationStatement 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    screens: ['Gestão › Backoffice › Nova Carteira (Demonstrativo)'],
     notes: [
       'É implícita: nasce da diferença do número de cotas, não de uma captação registrada. A captação registrada fica em Fundos › Carteira › Movimentações.',
     ],
@@ -1564,7 +1570,7 @@ export const METRICS: Metric[] = [
     owner: 'Backoffice',
     engine: 'investment/ingestion › consolidationStatement 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    screens: ['Gestão › Backoffice › Nova Carteira (Demonstrativo)'],
     notes: ['Na carteira consolidada com ajustes, o selo é gerencial: o ajuste é do analista.'],
   },
   {
@@ -1575,11 +1581,11 @@ export const METRICS: Metric[] = [
     formula:
       'Efeito quantidade = (quantidade do dia − anterior) × preço anterior; efeito preço = quantidade do dia × (preço do dia − anterior). Posição nova ou encerrada é só quantidade; o que não tem quantidade (o caixa) é efeito de saldo.',
     unit: 'BRL',
-    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da subclasse',
     owner: 'Backoffice',
     engine: 'investment/ingestion › consolidationStatement 1.0.0',
     seal: 'oficial',
-    screens: ['Operação › Backoffice › Nova Carteira (Demonstrativo)'],
+    screens: ['Gestão › Backoffice › Nova Carteira (Demonstrativo)'],
     notes: ['A posição se casa entre os dois dias pelo instrumento; sem ele, pelo ISIN ou código.'],
   },
   {
@@ -1590,12 +1596,12 @@ export const METRICS: Metric[] = [
     formula:
       'Quantidade movida = |quantidade do dia − quantidade anterior|; compra se subiu, venda se caiu. Valor estimado = quantidade movida × preço de referência (o do dia, ou o da véspera se a posição foi encerrada). O caixa não entra.',
     unit: 'BRL',
-    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da classe',
+    source: 'Carteira em revisão (XML ou manual) e carteira publicada anterior da subclasse',
     owner: 'Backoffice',
     engine: 'investment/ingestion › movementSuggestions 1.0.0',
     seal: 'estimado',
     screens: [
-      'Operação › Backoffice › Nova Carteira (Sugestão de Leitura de Movimentação Realizada)',
+      'Gestão › Backoffice › Nova Carteira (Sugestão de Leitura de Movimentação Realizada)',
     ],
     notes: [
       'Sem carteira anterior publicada não há sugestão. O preço do dia nem sempre é o da operação: o valor é estimado, e o preço informado pelo analista ou o da boleta prevalece na movimentação.',
@@ -1613,7 +1619,7 @@ export const METRICS: Metric[] = [
     owner: 'Backoffice',
     engine: 'investment/ingestion › movementDecisions',
     seal: 'manual',
-    screens: ['Operação › Fundos › Carteira › Movimentações'],
+    screens: ['Gestão › Fundos › Carteira › Movimentações'],
     notes: [
       'A movimentação não é apagada: a anulação fica registrada, com o motivo. A movimentação anulada não conta.',
     ],

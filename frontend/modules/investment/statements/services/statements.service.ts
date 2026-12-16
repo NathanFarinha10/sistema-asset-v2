@@ -80,7 +80,7 @@ export async function getAssignment(classId: string): Promise<Assignment> {
   const body = await apiFetch<unknown>(
     `${BASE}/classes/${encodeURIComponent(classId)}/assignment`,
     {
-      fallbackError: 'Não foi possível carregar o modelo da classe.',
+      fallbackError: 'Não foi possível carregar o modelo da subclasse.',
     }
   );
   return assignmentResponseSchema.parse(body).atribuicao;
@@ -91,7 +91,7 @@ export async function setAssignment(classId: string, templateId: string): Promis
     `/classes/${encodeURIComponent(classId)}/assignment`,
     'PUT',
     { modelo_id: templateId },
-    'O modelo não foi atribuído à classe.'
+    'O modelo não foi atribuído à subclasse.'
   );
   return assignmentResponseSchema.parse(body).atribuicao;
 }

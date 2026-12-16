@@ -14,7 +14,7 @@ import {
 export { manualPriceAnnulmentExecutor, manualPriceExecutor } from './services/priceService';
 
 /**
- * Operação › Backoffice › Preços (pacote livro-e-cota-gerencial, seção "Preços"). Todos leem;
+ * Gestão › Backoffice › Preços (pacote livro-e-cota-gerencial, seção "Preços"). Todos leem;
  * informar e anular preço manual pedem `informar_preco` e abrem um pedido de aprovação (202):
  * quem pede não aprova.
  */

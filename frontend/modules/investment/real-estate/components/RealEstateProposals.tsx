@@ -23,7 +23,7 @@ const load = (key: string) => {
 };
 
 /**
- * Operação › Monitoramento › Imóveis › Propostas: o funil de todos os imóveis. A linha abre o
+ * Gestão › Monitoramento › Imóveis › Propostas: o funil de todos os imóveis. A linha abre o
  * imóvel, onde se avança, recusa ou se pede a venda.
  */
 export function RealEstateProposals({

@@ -28,8 +28,8 @@ import {
 } from '../utils/risk';
 
 /**
- * Operação › Controle › Risco (pacote controle; decisões do usuário de 13/11/2026). Por fundo:
- * as estatísticas da cota de cada classe numa janela de 252 dias úteis, a concentração e a
+ * Gestão › Controle › Risco (pacote controle; decisões do usuário de 13/11/2026). Por fundo:
+ * as estatísticas da cota de cada subclasse numa janela de 252 dias úteis, a concentração e a
  * exposição por segmento e por classe de ativo da carteira do fundo, o stress de cada cenário
  * cadastrado e o resumo da última Liquidez. A execução é gravada; a tela só lê.
  */
@@ -112,7 +112,7 @@ async function evaluate(
   ]);
   const built = buildPositions(lines, instruments, issuers, { skipIntraFund: true });
   const className = (classId: string) =>
-    fund.classes.find((c) => c.classId === classId)?.className ?? 'Classe';
+    fund.classes.find((c) => c.classId === classId)?.className ?? 'Subclasse';
 
   // Exposição e stress: uma posição por linha, com a categoria e a classe de ativo do cadastro.
   const stressPositions: StressPosition[] = lines.map((line, index) => {

@@ -20,9 +20,9 @@ import {
 import { emptyClassSheet } from '../utils/fundSheet';
 
 /**
- * A escrita de Cadastro › Fundos e classes (ADR 0005, adendo de 10/11/2026, fase C): novo fundo,
- * edição (ficha, prestadores, taxas e prazos), nova classe, edição e encerramento de classe.
- * Tudo vale na hora, com autor e histórico, menos o tipo de uma classe existente, que passa pelo
+ * A escrita de Cadastro › Fundos e subclasses (ADR 0005, adendo de 10/11/2026, fase C): novo fundo,
+ * edição (ficha, prestadores, taxas e prazos), nova subclasse, edição e encerramento de subclasse.
+ * Tudo vale na hora, com autor e histórico, menos o tipo de uma subclasse existente, que passa pelo
  * segundo olho (decisão do usuário de 11/11/2026; pacote cadastro-mestre, Armadilha 1).
  */
 
@@ -37,7 +37,7 @@ const KIND_LABELS: Record<ClassKind, string> = {
 
 const fundNotFound = () => new AppError('Fundo não encontrado.', 404, { code: 'FUND_NOT_FOUND' });
 const classNotFound = () =>
-  new AppError('Classe não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
+  new AppError('Subclasse não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -83,14 +83,14 @@ async function checkedIsin(value: string, ownClassId: string | null) {
   const isin = realIsin(value);
   if (!isin || !isFundQuotaIsin(isin)) {
     throw new AppError(
-      'Este não é o ISIN de uma classe de fundo: é de preenchimento, ou não é de cota (CTF).',
+      'Este não é o ISIN de uma subclasse de fundo: é de preenchimento, ou não é de cota (CTF).',
       400,
       { code: 'ISIN_NAO_IDENTIFICA' },
     );
   }
   const owner = await repository.classIsinOwner(isin);
   if (owner && owner !== ownClassId) {
-    throw new AppError('Este ISIN já é de outra classe.', 409, { code: 'ISIN_COM_DONO' });
+    throw new AppError('Este ISIN já é de outra subclasse.', 409, { code: 'ISIN_COM_DONO' });
   }
   return owner === ownClassId && ownClassId ? null : isin;
 }
@@ -219,7 +219,7 @@ export const fundWriteService = {
     return repository.addFundLabel({ fundId, value, source, by, now });
   },
 
-  /** Como uma fonte chama a classe: o nome no arquivo (o ISIN entra pela edição da classe). */
+  /** Como uma fonte chama a subclasse: o nome no arquivo (o ISIN entra pela edição da subclasse). */
   async addClassLabel(
     classId: string,
     value: string,
@@ -229,7 +229,7 @@ export const fundWriteService = {
   ) {
     if (!versionAt(await repository.knownClassVersions(classId), now)) throw classNotFound();
     if (await repository.classLabelExists(classId, value, source)) {
-      throw new AppError('A classe já tem esse nome nessa fonte.', 409, {
+      throw new AppError('A subclasse já tem esse nome nessa fonte.', 409, {
         code: 'CORRESPONDENCIA_REPETIDA',
       });
     }
@@ -248,7 +248,7 @@ export const fundWriteService = {
     }
   },
 
-  /* ------------------------------------ classes ------------------------------------ */
+  /* ------------------------------------ subclasses ------------------------------------ */
 
   async createClass(
     fundId: string,
@@ -292,7 +292,7 @@ export const fundWriteService = {
     });
   },
 
-  /** Edita o nome e as taxas da classe, e acrescenta o ISIN quando ele chega. */
+  /** Edita o nome e as taxas da subclasse, e acrescenta o ISIN quando ele chega. */
   async updateClass(
     classId: string,
     patch: ClassPatch,
@@ -331,26 +331,26 @@ export const fundWriteService = {
     return { changed: [...edit.changed, ...(newIsin ? ['isin'] : [])] };
   },
 
-  /** Encerra a classe numa data: ela continua na estrutura do fundo, marcada como encerrada. */
+  /** Encerra a subclasse numa data: ela continua na estrutura do fundo, marcada como encerrada. */
   async endClass(classId: string, endedOn: string, by: string | null, now = new Date()) {
     const known = await repository.knownClassVersions(classId);
     const current = versionAt(known, now);
     if (!current) throw classNotFound();
     if (current.validTo) {
-      throw new AppError('A classe já tem data de encerramento.', 409, {
+      throw new AppError('A subclasse já tem data de encerramento.', 409, {
         code: 'CLASSE_ENCERRADA',
       });
     }
     const end = day(endedOn);
     if (end.getTime() > now.getTime() || end.getTime() <= current.validFrom.getTime()) {
-      throw new AppError('A data de encerramento fica entre o início da classe e hoje.', 400, {
+      throw new AppError('A data de encerramento fica entre o início da subclasse e hoje.', 400, {
         code: 'DATA_DE_ENCERRAMENTO_INVALIDA',
       });
     }
     await repository.endClass({ classId, known, endedOn: end, now });
   },
 
-  /** Pede a mudança do tipo da classe: outra pessoa aprova. */
+  /** Pede a mudança do tipo da subclasse: outra pessoa aprova. */
   async requestKindChange(
     classId: string,
     kind: ClassKind,
@@ -372,7 +372,7 @@ export const fundWriteService = {
       kind: CLASS_KIND_CHANGE,
       subjectType: 'classe',
       subjectId: classId,
-      subjectLabel: `${label.fundName} › ${label.className}: tipo da classe`,
+      subjectLabel: `${label.fundName} › ${label.className}: tipo da subclasse`,
       fundId: label.fundId,
       payload: { class_id: classId, fund_id: label.fundId, kind },
       before: {
@@ -387,7 +387,7 @@ export const fundWriteService = {
       },
       after: {
         efeito:
-          'A classe passa a ter o tipo pedido, marcado como decisão. O tipo define a senioridade na cascata do fundo; a versão anterior fica no histórico.',
+          'A subclasse passa a ter o tipo pedido, marcado como decisão. O tipo define a senioridade na cascata do fundo; a versão anterior fica no histórico.',
       },
       reason,
       requestedBy: by,
@@ -400,7 +400,7 @@ export const fundWriteService = {
 /** O executor do pedido de mudança de tipo, registrado no `app.ts`. */
 export const classKindExecutor: ApprovalExecutor = {
   kind: CLASS_KIND_CHANGE,
-  label: 'Tipo de classe',
+  label: 'Tipo de subclasse',
   capability: 'editar_cadastro',
   whereToSee: (request) =>
     `/cadastro/fundos?fundo=${(request.payload as { fund_id?: string }).fund_id ?? ''}`,
@@ -419,7 +419,7 @@ export const classKindExecutor: ApprovalExecutor = {
       await repository.openClassKinds(label.fundId, now, payload.class_id),
     );
     if (!check.ok) throw new AppError(check.message, 409, { code: check.code });
-    // É correção, não mudança: o tipo certo vale desde o início desta versão da classe. O que
+    // É correção, não mudança: o tipo certo vale desde o início desta versão da subclasse. O que
     // se sabia antes continua consultável pela data de conhecimento.
     await repository.recordClassVersion({
       classId: payload.class_id,

@@ -27,7 +27,7 @@ import { captureTotals, isCondominium, monthlyCapture } from '@shared/domain/cap
  * cálculos moram nos motores de `utils/bigNumbers.ts`; aqui se lê, filtra pela gestora e monta.
  */
 
-/** Acima disto, em dias úteis, a classe entra no AUM com aviso de carteira parada. */
+/** Acima disto, em dias úteis, a subclasse entra no AUM com aviso de carteira parada. */
 export const STALE_AFTER_BUSINESS_DAYS = 5;
 
 const shiftDays = (date: string, days: number): string => {
@@ -54,7 +54,7 @@ export const houseService = {
     const dates = points.map((p) => p.date).sort();
     const minDate = dates[0];
     const maxDate = dates[dates.length - 1];
-    // A data é a pedida ou, sem ela, a de hoje, mesmo com as carteiras atrasadas: cada classe
+    // A data é a pedida ou, sem ela, a de hoje, mesmo com as carteiras atrasadas: cada subclasse
     // entra com a carteira mais recente até o dia (pedido do usuário de 16/11/2026). Antes da
     // primeira carteira, vale a primeira.
     const requested = params.date ?? dayInSaoPaulo(new Date());
@@ -84,7 +84,7 @@ export const houseService = {
       : points;
     const allVigentes = latestByClass(kept, asOf);
     const classNames = await repository.classNames(allVigentes.map((v) => v.classId));
-    // A classe encerrada no cadastro até a data sai da lista e da janela (o PL dela é zero; no
+    // A subclasse encerrada no cadastro até a data sai da lista e da janela (o PL dela é zero; no
     // sistema anterior as Seniores I a IV esticavam a janela até 2025, armadilha 3).
     const vigentes = allVigentes.filter((v) => {
       const closed = classNames.get(v.classId)?.closedOn;
@@ -99,7 +99,7 @@ export const houseService = {
     const typeOf = (p: repository.HousePoint) =>
       registry.get(p.fundId)?.typeCode ?? p.fundTypeCode ?? anyType.get(p.fundId) ?? null;
 
-    // A variação da cota desde a carteira anterior da mesma fonte, por classe.
+    // A variação da cota desde a carteira anterior da mesma fonte, por subclasse.
     const previousSameSource = (v: repository.HousePoint) =>
       kept
         .filter((p) => p.classId === v.classId && p.source === v.source && p.date < v.date)
@@ -254,7 +254,7 @@ export const houseService = {
 
   /**
    * A evolução do AUM bruto mês a mês até a data (a casa ou uma gestora), no total e por gestora, e
-   * o crescimento de cada gestora em 12 meses. Dado contínuo: Operação › Gestoras e o Dashboard.
+   * o crescimento de cada gestora em 12 meses. Dado contínuo: Gestão › Gestoras e o Dashboard.
    */
   async evolution(params: { date?: string; knownAt: Date; manager?: string }) {
     const [points, registry] = await Promise.all([

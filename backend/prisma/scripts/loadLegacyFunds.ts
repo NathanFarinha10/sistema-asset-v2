@@ -1,10 +1,10 @@
 /**
- * Carga inicial de fundos, classes e emissores a partir da exportação do sistema anterior.
+ * Carga inicial de fundos, subclasses e emissores a partir da exportação do sistema anterior.
  *
  * Uso (com o banco no ar):
  *   npm run registration:load-legacy-funds -- ../docs/migracao/pacotes/cadastro-mestre/exportacao
  *
- * Lê `fundos.json` e `emissores.json`. Grava primeiro os fundos e as classes (uma transação)
+ * Lê `fundos.json` e `emissores.json`. Grava primeiro os fundos e as subclasses (uma transação)
  * e depois os emissores (outra), porque o emissor que é fundo da casa aponta para o fundo.
  * Cada parte roda uma vez: a que já foi feita é pulada, e a outra segue.
  */
@@ -43,7 +43,7 @@ async function main(): Promise<void> {
   const { plan: fundPlan, legacy } = planFundsFromExport(read('fundos.json'));
   try {
     const report = await runFundLoad(fundPlan, knownAt);
-    console.log('Fundos e classes carregados.');
+    console.log('Fundos e subclasses carregados.');
     console.table(report.written);
     console.log('Pendências de fundos:', countByKind(report.pendencies));
   } catch (error) {

@@ -267,7 +267,7 @@ describe('buildCreateBody', () => {
 
   it('diz o primeiro problema do formulário', () => {
     const cases: [Partial<EventForm>, string][] = [
-      [{ classId: '' }, 'Escolha a classe.'],
+      [{ classId: '' }, 'Escolha a subclasse.'],
       [{ type: '' }, 'Escolha o tipo do evento.'],
       [{ date: '' }, 'Informe a data do evento.'],
       [{ perQuota: '' }, 'Informe o valor total ou o valor por cota.'],

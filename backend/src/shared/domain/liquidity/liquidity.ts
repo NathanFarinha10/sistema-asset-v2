@@ -279,9 +279,9 @@ export function liquidWithin(curve: LiquidityCurve, days: number): number {
 }
 
 /**
- * O maior cotista conhecido do fundo: as cotas de cada pessoa em cada classe (das movimentações
- * do Passivo) vezes a cota da carteira da classe, somadas por pessoa. O cadastro é completo
- * quando, em toda classe com carteira, as cotas lançadas cobrem ao menos 99,5% das da carteira.
+ * O maior cotista conhecido do fundo: as cotas de cada pessoa em cada subclasse (das movimentações
+ * do Passivo) vezes a cota da carteira da subclasse, somadas por pessoa. O cadastro é completo
+ * quando, em toda subclasse com carteira, as cotas lançadas cobrem ao menos 99,5% das da carteira.
  */
 export function largestHolder(
   holdings: { personId: string; classId: string; quotas: number }[],

@@ -164,7 +164,7 @@ export interface EntityHrefInput {
   entityType: EntityTypeId;
   id: string;
   tab?: TabId | string;
-  /** Só para a classe: o fundo dono dela. */
+  /** Só para a subclasse: o fundo dono dela. */
   parentId?: string;
 }
 

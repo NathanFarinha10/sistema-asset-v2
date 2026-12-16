@@ -18,7 +18,7 @@ export async function getSimulatorContext(classId: string, asOf: string | null) 
   const query = new URLSearchParams({ classe_id: classId });
   if (asOf) query.set('data', asOf);
   const body = await apiFetch<unknown>(`${BASE}/context?${query.toString()}`, {
-    fallbackError: 'Não foi possível carregar a carteira da classe.',
+    fallbackError: 'Não foi possível carregar a carteira da subclasse.',
   });
   return simulatorContextSchema.parse(body).contexto;
 }

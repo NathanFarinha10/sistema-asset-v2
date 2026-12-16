@@ -142,7 +142,7 @@ export function analysisFigures(analysis: Ready): Figure[] {
         {
           label: 'Renda variável',
           value: pct(i.perfil_da_carteira.pct_pl),
-          context: 'Do PL da classe',
+          context: 'Do PL da subclasse',
         },
         largestPosition(analysis),
         top5,

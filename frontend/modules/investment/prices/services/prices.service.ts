@@ -22,7 +22,7 @@ const post = (path: string, body: unknown, fallbackError: string) =>
     fallbackError,
   });
 
-/** Todo ativo da carteira mais recente de cada classe até a data, com o preço escolhido. */
+/** Todo ativo da carteira mais recente de cada subclasse até a data, com o preço escolhido. */
 export async function getPrices(asOf: string | null): Promise<PricesOverview> {
   const body = await apiFetch<unknown>(withDate(`${BASE}/`, asOf), {
     fallbackError: 'Não foi possível carregar os preços.',

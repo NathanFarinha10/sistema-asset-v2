@@ -74,7 +74,7 @@ import {
 } from './schemas/simulatorSchemas';
 
 /**
- * Operação › Trading (pacote esteira-e-comite, ADR 0012 fase 3): a esteira de operações, a
+ * Gestão › Trading (pacote esteira-e-comite, ADR 0012 fase 3): a esteira de operações, a
  * ata do comitê, os pareceres do gestor e o Simulador (Pré Trading). Cada etapa pede a sua capacidade; a
  * segregação de funções é conferida no serviço. Simular é leitura; salvar e arquivar cenário
  * pedem `simular_operacao`.

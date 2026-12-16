@@ -9,7 +9,7 @@ import {
 } from '../schemas/audit.schemas';
 
 /**
- * Estado de Gestão › Auditoria na URL: `?busca=`, `?pessoa=`, `?tipo=`, `?resultado=`, `?area=`,
+ * Estado de Admin › Auditoria na URL: `?busca=`, `?pessoa=`, `?tipo=`, `?resultado=`, `?area=`,
  * `?de=`, `?ate=` e `?pagina=`. Tudo opcional e combinável.
  */
 export interface AuditState {

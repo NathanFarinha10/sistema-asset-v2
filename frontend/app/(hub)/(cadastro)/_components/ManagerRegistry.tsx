@@ -11,7 +11,7 @@ const load = (key: string) => getHouse(new URLSearchParams(key));
 
 /**
  * Cadastro › Gestoras com o PL de cada gestora. O PL é posição, não cadastro: vem da visão da casa
- * (Operação › Gestoras, o mesmo cálculo do Dashboard), e a casca junta os dois módulos porque um
+ * (Gestão › Gestoras, o mesmo cálculo do Dashboard), e a casca junta os dois módulos porque um
  * módulo não lê o outro. A tela só mostra o número; na data de referência da URL, quando houver.
  */
 export function ManagerRegistry({ canEdit }: { canEdit: boolean }) {

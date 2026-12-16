@@ -9,7 +9,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/ativos';
 
-/** Operação › Ativos: o que os fundos têm, por ativo. */
+/** Gestão › Ativos: o que os fundos têm, por ativo. */
 export default function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

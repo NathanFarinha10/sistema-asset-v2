@@ -60,7 +60,7 @@ const FILTERS: { id: UserStatus | 'todos'; label: string }[] = [
 ];
 
 /**
- * Gestão › Usuários e acessos: quem usa o sistema, com quais atribuições e em que áreas. A linha abre
+ * Admin › Usuários e acessos: quem usa o sistema, com quais atribuições e em que áreas. A linha abre
  * a pessoa; "Convidar" cria o acesso. As matrizes de edição e de visualização por papel têm abas próprias.
  */
 export function UsersWorkspace() {

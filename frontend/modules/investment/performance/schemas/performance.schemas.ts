@@ -214,7 +214,7 @@ export const benchmarksResponseSchema = z.object({
 export type BenchmarksCatalog = z.infer<typeof benchmarksResponseSchema>;
 
 export const createBenchmarkBodySchema = z.object({
-  classe_id: z.string().min(1, 'Escolha a classe.'),
+  classe_id: z.string().min(1, 'Escolha a subclasse.'),
   tipo: benchmarkType,
   indice: z.string().min(1, 'Escolha o índice.'),
   percentual: z.number().positive('O percentual precisa ser maior que zero.').optional(),

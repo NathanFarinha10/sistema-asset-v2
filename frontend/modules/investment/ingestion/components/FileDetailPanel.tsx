@@ -62,7 +62,7 @@ function PositionCard({
       <FactList
         items={[
           ['Fonte', label(SOURCE_LABELS, position.fonte)],
-          ['Classe', label(CLASS_MATCH_LABELS, position.classe_casada_por)],
+          ['Subclasse', label(CLASS_MATCH_LABELS, position.classe_casada_por)],
           [
             'PL',
             <span key="pl" className="tnum">

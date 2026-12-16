@@ -26,14 +26,14 @@ const feeNumber = (value: string): number | null => (value === '' ? null : Numbe
 export interface ClassDialogProps {
   fundId: string;
   fundName: string;
-  /** A classe em edição; ausente = nova classe. */
+  /** A subclasse em edição; ausente = nova subclasse. */
   fundClass?: FundClass;
   onClose: () => void;
   onChanged: () => void;
 }
 
 /**
- * Nova classe, ou a classe aberta para editar: nome, ISIN e taxas valem na hora; encerrar pede
+ * Nova subclasse, ou a subclasse aberta para editar: nome, ISIN e taxas valem na hora; encerrar pede
  * a data; mudar o tipo abre pedido de aprovação (o tipo define a senioridade na cascata).
  */
 export function ClassDialog({ fundId, fundName, fundClass, onClose, onChanged }: ClassDialogProps) {
@@ -108,7 +108,7 @@ export function ClassDialog({ fundId, fundName, fundClass, onClose, onChanged }:
   const open = fundClass && !fundClass.encerrada && !fundClass.vigente_ate;
   return (
     <Modal
-      title={fundClass ? `Classe ${fundClass.nome}` : 'Nova classe'}
+      title={fundClass ? `Subclasse ${fundClass.nome}` : 'Nova subclasse'}
       subtitle={fundName}
       open
       onClose={onClose}
@@ -119,16 +119,16 @@ export function ClassDialog({ fundId, fundName, fundClass, onClose, onChanged }:
           </Button>
           {fundClass && !open ? null : (
             <Button variant="primary" onClick={save} disabled={state.busy}>
-              {state.busy ? 'Salvando…' : fundClass ? 'Salvar' : 'Criar classe'}
+              {state.busy ? 'Salvando…' : fundClass ? 'Salvar' : 'Criar subclasse'}
             </Button>
           )}
         </div>
       }
     >
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col gap-4" aria-label="Dados da classe">
+        <section className="flex flex-col gap-4" aria-label="Dados da subclasse">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Nome" hint="Como a classe é lida: Sênior II, Mezanino I.">
+            <Field label="Nome" hint="Como a subclasse é lida: Sênior II, Mezanino I.">
               <TextInput
                 value={form.nome}
                 onChange={(event) => set({ nome: event.target.value })}
@@ -155,7 +155,7 @@ export function ClassDialog({ fundId, fundName, fundClass, onClose, onChanged }:
               </Field>
             )}
             <Field
-              label="ISIN da classe"
+              label="ISIN da subclasse"
               hint={
                 isin
                   ? 'Um ISIN novo é acrescentado; o anterior fica.'
@@ -249,12 +249,12 @@ export function ClassDialog({ fundId, fundName, fundClass, onClose, onChanged }:
         ) : null}
 
         {open ? (
-          <section className="flex flex-col gap-3" aria-label="Encerrar a classe">
-            <h3 className="text-heading-md text-ink-heading">Encerrar a classe</h3>
+          <section className="flex flex-col gap-3" aria-label="Encerrar a subclasse">
+            <h3 className="text-heading-md text-ink-heading">Encerrar a subclasse</h3>
             <div className="flex flex-wrap items-end gap-3">
               <Field
                 label="Encerrada em"
-                hint="A classe continua na estrutura, marcada como encerrada."
+                hint="A subclasse continua na estrutura, marcada como encerrada."
               >
                 <DateInput value={endedOn} onChange={(event) => setEndedOn(event.target.value)} />
               </Field>
@@ -262,7 +262,7 @@ export function ClassDialog({ fundId, fundName, fundClass, onClose, onChanged }:
                 disabled={state.busy || !endedOn}
                 onClick={() => void run(() => endClass(fundClass.id, endedOn), 'close')}
               >
-                Encerrar classe
+                Encerrar subclasse
               </Button>
             </div>
           </section>

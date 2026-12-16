@@ -6,7 +6,7 @@ export { classes, portfolioCounts, quotaSeries } from '@shared/database/classQuo
 
 /**
  * O que o motor de performance lê: os eventos de cota vigentes, as séries de mercado como valem
- * (com as correções aprovadas) e o benchmark de cada classe. Lê as tabelas dos outros módulos
+ * (com as correções aprovadas) e o benchmark de cada subclasse. Lê as tabelas dos outros módulos
  * sem importá-los; escreve só o benchmark.
  */
 
@@ -15,7 +15,7 @@ const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 const num = (value: { toString(): string } | null): number | null =>
   value === null ? null : Number(value.toString());
 
-/** Os eventos de cota vigentes, por classe. */
+/** Os eventos de cota vigentes, por subclasse. */
 export async function eventsByClass(): Promise<Map<string, QuotaEvent[]>> {
   const rows = await prisma.fundQuotaEvent.findMany({
     where: { annulledAt: null },
@@ -114,8 +114,8 @@ export async function findBenchmark(id: string) {
 }
 
 /**
- * Grava o benchmark novo e termina a vigência do que estava aberto na classe, na véspera, numa
- * transação: uma classe tem um benchmark por vez.
+ * Grava o benchmark novo e termina a vigência do que estava aberto na subclasse, na véspera, numa
+ * transação: uma subclasse tem um benchmark por vez.
  */
 export async function createBenchmark(data: {
   classId: string;

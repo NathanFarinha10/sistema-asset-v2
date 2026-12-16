@@ -26,7 +26,7 @@ const VINTAGE_SERIES = [
 
 /**
  * Recebimentos por mês e rastro de inadimplência por safra de vencimento, do arquivo de pagamentos
- * (Operação › Monitoramento › CCIs). A tela lê as séries prontas do servidor; o mês sem dado aparece
+ * (Gestão › Monitoramento › CCIs). A tela lê as séries prontas do servidor; o mês sem dado aparece
  * como lacuna (`*`), nunca como zero.
  */
 export function CreditCashPanel({ refresh }: { refresh: number }) {

@@ -12,7 +12,7 @@
  *    o preço médio, como a posição ao fim do dia informado. Só as decisões **depois** desse dia
  *    mexem no custo (a compra soma ao custo médio ponderado, a venda tira ao custo médio); o que
  *    foi decidido até lá já está dentro do número informado.
- * 1. **Ponto de partida** — a primeira carteira publicada da classe em que o ativo aparece. O custo
+ * 1. **Ponto de partida** — a primeira carteira publicada da subclasse em que o ativo aparece. O custo
  *    é a quantidade × o PU de compra que o arquivo traz (`pucompra`, nos títulos), e, sem ele, a
  *    quantidade × o PU da própria carteira (o ativo "entra" pelo preço do primeiro dia visto).
  *    Se uma compra confirmada naquele dia explica toda a quantidade (o ativo entrou naquele dia),

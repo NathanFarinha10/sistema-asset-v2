@@ -328,7 +328,7 @@ export const personService = {
       });
     }
     if (draft.classId && !(await repository.classOfFund(draft.classId, draft.fundId as string))) {
-      throw new AppError('A classe não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+      throw new AppError('A subclasse não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
     }
     if (draft.distributorId) {
       const distributor = await repository.findPerson(draft.distributorId);

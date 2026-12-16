@@ -16,7 +16,7 @@ const SITUATIONS: Record<DailyQueueClass['recentes'][number]['situacao'], string
 };
 
 /**
- * O histórico de carteiras da classe: o botão abre a lista (da mais nova para a mais antiga), e
+ * O histórico de carteiras da subclasse: o botão abre a lista (da mais nova para a mais antiga), e
  * escolher uma linha abre a carteira daquele dia. A lista não ocupa a tela de quem só vai subir
  * a carteira do dia.
  */
@@ -40,19 +40,19 @@ export function PortfolioHistory({
       </Button>
       <Modal
         title="Histórico de Carteiras"
-        subtitle={`${formatNumber(portfolios.length)} carteira(s) desta classe`}
+        subtitle={`${formatNumber(portfolios.length)} carteira(s) desta subclasse`}
         open={open}
         onClose={() => setOpen(false)}
         className="max-w-xl"
       >
         <DataTable
           key={classe}
-          caption="Carteiras da classe"
+          caption="Carteiras da subclasse"
           rows={portfolios}
           getRowKey={(row) => row.data}
           density="dense"
           maxHeight={420}
-          emptyMessage="Nenhuma carteira enviada para esta classe ainda."
+          emptyMessage="Nenhuma carteira enviada para esta subclasse ainda."
           onRowClick={(row) => {
             setOpen(false);
             onOpen(row.data);

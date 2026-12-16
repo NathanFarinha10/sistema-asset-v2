@@ -44,7 +44,7 @@ export interface ParticipationLine {
   instrumentId: string;
   fundId: string;
   classId: string;
-  /** A data da carteira, e se é a última da classe. */
+  /** A data da carteira, e se é a última da subclasse. */
   date: string;
   latest: boolean;
   value: number;
@@ -52,7 +52,7 @@ export interface ParticipationLine {
 
 /**
  * Quanto a carteira do administrador conta de cada instrumento: as linhas de exposição PRÓPRIA da
- * última carteira de cada classe até o dia (a participação intra-fundo fica de fora). É o número
+ * última carteira de cada subclasse até o dia (a participação intra-fundo fica de fora). É o número
  * que entra no PL e na cota, ao lado do NAV do Equity, que é outro número (a 100% do projeto).
  */
 export async function participationLines(

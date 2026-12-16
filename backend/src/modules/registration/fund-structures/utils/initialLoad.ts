@@ -43,7 +43,7 @@ export interface LegacyFund {
 
 /** As decisões do usuário (pacote cadastro-mestre, "Decisões do usuário"). */
 export interface FundLoadDecisions {
-  /** Tipo e nome confirmados por classe (chave da classe); vale sobre a ficha e o nome. */
+  /** Tipo e nome confirmados por subclasse (chave da subclasse); vale sobre a ficha e o nome. */
   classOverrides: Record<string, { kind: ClassKind; name: string }>;
   /** Campos da ficha do fundo que são dado de teste e não entram (`{ cnpj: [campo] }`). */
   ignoredSheetFields: Record<string, string[]>;
@@ -61,7 +61,7 @@ export interface PlannedParty {
 export type FieldSource = { fonte: string; autor: string | null; em: string };
 
 export interface PlannedClass {
-  /** Chave da classe no sistema anterior (ISIN, vazio ou `MEMORIA-…`). */
+  /** Chave da subclasse no sistema anterior (ISIN, vazio ou `MEMORIA-…`). */
   legacyKey: string;
   kind: ClassKind;
   /** De onde veio o tipo: decisão do usuário, classe única ou sugestão pelo nome. */
@@ -69,10 +69,10 @@ export interface PlannedClass {
   name: string;
   isin: string | null;
   provisionalKey: string | null;
-  /** Os nomes que cada fonte deu à classe, com o período. */
+  /** Os nomes que cada fonte deu à subclasse, com o período. */
   labels: { source: string; name: string }[];
   validFrom: string;
-  /** Classe encerrada (zerada antes do fim do fundo): vale até o dia seguinte ao último. */
+  /** Subclasse encerrada (zerada antes do fim do fundo): vale até o dia seguinte ao último. */
   validTo: string | null;
 }
 
@@ -153,7 +153,7 @@ function planClasses(
   const placeholders = fund.classes.filter((c) => PLACEHOLDER_ISIN.test(c.chave));
 
   for (const placeholder of placeholders) {
-    // Classe chaveada por ISIN de preenchimento: não é identidade. Se o fundo tem uma classe
+    // Subclasse chaveada por ISIN de preenchimento: não é identidade. Se o fundo tem uma subclasse
     // só, ela é a sugestão; a decisão fica com o analista.
     pendencies.push({
       kind: 'classe_com_isin_de_preenchimento',
@@ -211,7 +211,7 @@ function planClasses(
 }
 
 /**
- * Plano da carga inicial de fundos e classes a partir da exportação do sistema anterior.
+ * Plano da carga inicial de fundos e subclasses a partir da exportação do sistema anterior.
  * Função pura: não grava nada.
  *
  * - O fundo é o CNPJ; o nome segue a precedência ficha → memória → XML, e os outros nomes
@@ -219,7 +219,7 @@ function planClasses(
  * - A gestora sai de `resolveFundManagers` (ficha → carteira → nome único).
  * - Prestadores vêm do cabeçalho da carteira mais recente; taxas, listagem e condomínio, da
  *   ficha manual, salvo os campos de teste e as taxas a confirmar.
- * - A classe se identifica pelo ISIN (ou pela chave provisória da memória); o tipo vem da
+ * - A subclasse se identifica pelo ISIN (ou pela chave provisória da memória); o tipo vem da
  *   decisão do usuário, da classe única ou, só como sugestão, do nome.
  */
 export function planFundLoad(legacy: LegacyFund[], decisions: FundLoadDecisions): FundLoadPlan {

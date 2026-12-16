@@ -57,7 +57,7 @@ const ACTION_LABELS: Record<string, string> = {
   conferencia: 'Conferir com as boletas',
 };
 
-/** Operação › Trading › Operação: as etapas, a base congelada, a trilha e a próxima ação. */
+/** Gestão › Trading › Operação: as etapas, a base congelada, a trilha e a próxima ação. */
 export function OperationPage({
   id,
   today,

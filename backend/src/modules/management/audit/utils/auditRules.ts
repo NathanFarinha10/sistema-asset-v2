@@ -1,5 +1,5 @@
 /**
- * Regras da trilha de auditoria (Gestão › Auditoria): funções puras, sem banco nem `req/res`.
+ * Regras da trilha de auditoria (Admin › Auditoria): funções puras, sem banco nem `req/res`.
  *
  * A trilha é só de acréscimo e não guarda o conteúdo enviado: guarda quem, quando, o quê, onde e
  * com que resultado. Uma escrita (POST, PUT, PATCH, DELETE) feita por pessoa logada vira uma

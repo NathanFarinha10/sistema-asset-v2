@@ -162,7 +162,7 @@ function Drafting({ opinion, onChanged }: { opinion: OpinionDetail; onChanged: (
 }
 
 /**
- * Operação › Trading › Comitê e Pareceres › Parecer do gestor: um documento livre, escrito e
+ * Gestão › Trading › Comitê e Pareceres › Parecer do gestor: um documento livre, escrito e
  * assinado só pelo gestor. Quem solicita acompanha e pode cancelar o pedido enquanto não há
  * assinatura. Assinado, o parecer não muda e pode ser impresso ou salvo em PDF.
  */

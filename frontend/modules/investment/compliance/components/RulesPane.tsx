@@ -46,7 +46,7 @@ export function RulesPane({ overview, fundId, canWrite, version, onChanged }: Ru
   const columns: DataTableColumn<RuleRow>[] = [
     {
       key: 'classe',
-      header: 'Classe',
+      header: 'Subclasse',
       render: (row) => row.classe ?? <Pill>fundo inteiro</Pill>,
     },
     { key: 'nome', header: 'Regra', render: (row) => row.nome },

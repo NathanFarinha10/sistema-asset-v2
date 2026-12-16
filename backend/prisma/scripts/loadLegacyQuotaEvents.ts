@@ -1,7 +1,7 @@
 /**
  * Carrega os eventos de cota do sistema anterior (pacote carteiras-reconstrucao; decisão do
  * usuário de 12/11/2026: entram como registrados, com a proveniência, o autor e a data
- * originais, marcados como "sem segundo olho"). O evento de uma classe que o cadastro não
+ * originais, marcados como "sem segundo olho"). O evento de uma subclasse que o cadastro não
  * conhece fica de fora e é listado. Carregar duas vezes não duplica.
  *
  * Uso (com o banco no ar):
@@ -91,7 +91,7 @@ async function main(): Promise<void> {
     `Eventos no arquivo: ${events.length}. Criados: ${created}. Já existiam: ${existing}.`,
   );
   for (const [key, count] of unknown) {
-    console.log(`Classe fora do cadastro, ${count} evento(s) não carregado(s): ${key}`);
+    console.log(`Subclasse fora do cadastro, ${count} evento(s) não carregado(s): ${key}`);
   }
 }
 

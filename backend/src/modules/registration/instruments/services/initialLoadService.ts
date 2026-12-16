@@ -9,7 +9,7 @@ import { toInitialLoadRows } from '../utils/loadRows';
 
 /**
  * Decisões do usuário de 04/11/2026 (pacote cadastro-mestre, "Decisões do usuário"). Os
- * ISINs das classes da casa vêm da própria exportação de fundos.
+ * ISINs das subclasses da casa vêm da própria exportação de fundos.
  */
 export const IGNORED_SHEET_NAMES = ['CRI Teste 1'];
 

@@ -49,7 +49,7 @@ function BoletasNotice({ boletas }: { boletas: DailyMovementBoleta[] }) {
   return (
     <PanelSection title="Boletas do período">
       <p role="status" className="text-body-md text-ink-secondary">
-        Há {boletas.length} boleta(s) registrada(s) para esta classe desde a carteira anterior.
+        Há {boletas.length} boleta(s) registrada(s) para esta subclasse desde a carteira anterior.
         Confira abaixo se a carteira de hoje mostra as operações.
       </p>
       <ul className="flex flex-col gap-2">

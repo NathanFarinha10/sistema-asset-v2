@@ -16,7 +16,7 @@ const XEQUE_MATE = '43049803000143';
 
 /**
  * Decisões do usuário de 04/11/2026 (pacote cadastro-mestre, "Decisões do usuário", itens 1,
- * 2 e 7): o tipo das classes do FII HIGH pela tabela do pacote, os campos de teste do
+ * 2 e 7): o tipo das subclasses do FII HIGH pela tabela do pacote, os campos de teste do
  * XEQUE-MATE fora e as taxas dele à espera de confirmação.
  */
 export const FUND_LOAD_DECISIONS: FundLoadDecisions = {
@@ -46,7 +46,7 @@ export function planFundsFromExport(raw: unknown): { plan: FundLoadPlan; legacy:
 
 export { knownNamesFromFunds };
 
-/** Carga inicial de fundos e classes. Roda uma vez: se já há fundo cadastrado, recusa. */
+/** Carga inicial de fundos e subclasses. Roda uma vez: se já há fundo cadastrado, recusa. */
 export async function runFundLoad(plan: FundLoadPlan, knownAt: Date): Promise<FundLoadReport> {
   const existing = await fundRepository.count();
   if (existing > 0) {

@@ -345,7 +345,7 @@ function FundsTab({ manager }: { manager: ManagerDetail }) {
         { key: 'tipo', header: 'Tipo ANBIMA', numeric: true, render: (row) => row.tipo_anbima },
         {
           key: 'classes',
-          header: 'Classes ativas',
+          header: 'Subclasses ativas',
           numeric: true,
           render: (row) => row.classes_ativas,
         },

@@ -5,7 +5,7 @@ import { IngestionCatalog } from '@/modules/investment/ingestion';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
 
-/** Operação › Backoffice › Arquivos de Carteira (ADR 0007). */
+/** Gestão › Backoffice › Arquivos de Carteira (ADR 0007). */
 export default function Page() {
   return (
     <div className="flex flex-col gap-6">

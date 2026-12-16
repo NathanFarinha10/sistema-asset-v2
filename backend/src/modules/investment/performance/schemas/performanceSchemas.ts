@@ -4,7 +4,7 @@ import { BENCHMARK_KINDS } from '../utils/performance';
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
 
-export const classIdParamsSchema = z.object({ id: z.uuid('Informe um id de classe válido') });
+export const classIdParamsSchema = z.object({ id: z.uuid('Informe um id de subclasse válido') });
 export const benchmarkIdParamsSchema = z.object({ id: z.uuid('Informe um id válido') });
 
 export const asOfQuerySchema = z.object({ data: isoDay.optional() });
@@ -16,7 +16,7 @@ const optionalNumber = z
   .transform((v) => v ?? null);
 
 export const benchmarkBodySchema = z.object({
-  classe_id: z.uuid('Escolha a classe'),
+  classe_id: z.uuid('Escolha a subclasse'),
   tipo: z.enum(BENCHMARK_KINDS, { message: 'Tipo de benchmark inválido' }),
   indice: z.string().trim().min(1, 'Escolha o índice').max(20),
   percentual: optionalNumber,

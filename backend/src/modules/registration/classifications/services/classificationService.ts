@@ -181,7 +181,7 @@ export const classificationService = {
       throw badRequest('O fundo não está no cadastro.', 'FUNDO_INEXISTENTE');
     }
     if (input.classId && !(await repository.classOfFund(input.classId, input.fundId))) {
-      throw badRequest('A classe não é deste fundo.', 'CLASSE_DE_OUTRO_FUNDO');
+      throw badRequest('A subclasse não é deste fundo.', 'CLASSE_DE_OUTRO_FUNDO');
     }
     await nodeOf(input.nodeId, input.axis);
     return repository.setFundClassification({ ...input, today: today(), userId });

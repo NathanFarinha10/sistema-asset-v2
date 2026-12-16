@@ -28,7 +28,7 @@ evaluateOnPublishedPortfolios('liquidez', (fundIds, trigger) =>
 );
 
 /**
- * Operação › Controle › Liquidez (pacote controle). Todos leem; avaliar, gravar a política de caixa e o
+ * Gestão › Controle › Liquidez (pacote controle). Todos leem; avaliar, gravar a política de caixa e o
  * perfil de liquidez de um instrumento pedem `gerir_liquidez`. A fila de resgates é a captação lançada
  * em Carteira › Movimentações.
  */

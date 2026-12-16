@@ -69,7 +69,7 @@ const COUNT_LABELS: Record<string, string> = { uteis: 'dias úteis', corridos: '
 const term = (days: number | null) =>
   days === null ? null : <span className="tnum">D+{formatNumber(days)}</span>;
 
-/** Uma classe num cartão: tipo, identificador, taxa e vigência, legíveis na largura do painel. */
+/** Uma subclasse num cartão: tipo, identificador, taxa e vigência, legíveis na largura do painel. */
 function ClassCard({ row, onOpen }: { row: FundClass; onOpen?: (row: FundClass) => void }) {
   const main = row.identificadores.find((i) => i.tipo !== 'rotulo_fonte');
   const fee = formatFee(row.taxas.gestao);
@@ -123,7 +123,7 @@ function ClassCard({ row, onOpen }: { row: FundClass; onOpen?: (row: FundClass) 
 }
 
 /**
- * As classes vigentes; as encerradas aparecem por filtro, em vez de ficar recolhidas embaixo
+ * As subclasses vigentes; as encerradas aparecem por filtro, em vez de ficar recolhidas embaixo
  * (pedido do usuário de 17/11/2026).
  */
 function ClassList({ fund, onOpen }: { fund: FundDetail; onOpen?: (row: FundClass) => void }) {
@@ -131,7 +131,9 @@ function ClassList({ fund, onOpen }: { fund: FundDetail; onOpen?: (row: FundClas
   const open = fund.classes.filter((c) => !c.encerrada);
   const closed = fund.classes.filter((c) => c.encerrada);
   if (fund.classes.length === 0) {
-    return <p className="text-body-md text-ink-mute">O fundo ainda não tem classe cadastrada.</p>;
+    return (
+      <p className="text-body-md text-ink-mute">O fundo ainda não tem subclasse cadastrada.</p>
+    );
   }
   const rows = view === 'encerradas' && closed.length > 0 ? closed : open;
   return (
@@ -148,7 +150,7 @@ function ClassList({ fund, onOpen }: { fund: FundDetail; onOpen?: (row: FundClas
         />
       ) : null}
       {rows.length === 0 ? (
-        <p className="text-body-md text-ink-mute">Nenhuma classe vigente.</p>
+        <p className="text-body-md text-ink-mute">Nenhuma subclasse vigente.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((row) => (
@@ -198,7 +200,7 @@ function HistorySection({ history }: { history: FundHistory }) {
 
 /** O topo da ficha: o que identifica o fundo num relance, em qualquer aba. */
 function DetailSummary({ fund }: { fund: FundDetail }) {
-  // Só as classes ativas: as encerradas aparecem na aba Classes, não no resumo (27/11/2026).
+  // Só as subclasses ativas: as encerradas aparecem na aba Subclasses, não no resumo (27/11/2026).
   const open = fund.classes.filter((c) => !c.encerrada).length;
   const nameOf = (value: FundDetail['gestora']) =>
     value?.nome ?? (value?.cnpj ? formatCnpj(value.cnpj) : null);
@@ -210,7 +212,7 @@ function DetailSummary({ fund }: { fund: FundDetail }) {
       </span>,
     ],
     [
-      'Classes',
+      'Subclasses',
       <span key="cl" className="tnum">
         {open} {open === 1 ? 'ativa' : 'ativas'}
       </span>,
@@ -241,7 +243,7 @@ function DetailSummary({ fund }: { fund: FundDetail }) {
 
 /**
  * A ficha em abas (pedido do usuário de 16/11/2026: a ficha corrida misturava tudo). O resumo diz
- * quem é o fundo e quem presta serviço; classes, taxas e prazos, documentos e histórico têm aba
+ * quem é o fundo e quem presta serviço; subclasses, taxas e prazos, documentos e histórico têm aba
  * própria.
  */
 function DetailBody({
@@ -256,7 +258,7 @@ function DetailBody({
   history: FundHistory | null;
   tab: FundRecordTab;
   onOpenClass?: (row: FundClass) => void;
-  /** "Nova classe" só aparece na aba Classes (27/11/2026). */
+  /** "Nova subclasse" só aparece na aba Subclasses (27/11/2026). */
   onNewClass?: () => void;
   /** As ações de edição da ficha e das contas; ausente = só leitura. */
   edit?: SheetActions;
@@ -271,17 +273,17 @@ function DetailBody({
 
   if (tab === 'classes') {
     return (
-      <PanelSection title="Classes">
+      <PanelSection title="Subclasses">
         <ClassList fund={fund} onOpen={onOpenClass} />
         {onOpenClass ? (
           <p className="text-caption text-ink-mute">
-            Clique numa classe para editar, encerrar ou pedir a mudança de tipo.
+            Clique numa subclasse para editar, encerrar ou pedir a mudança de tipo.
           </p>
         ) : null}
         {onNewClass ? (
           <div>
             <Button size="sm" onClick={onNewClass}>
-              Nova classe
+              Nova subclasse
             </Button>
           </div>
         ) : null}
@@ -401,9 +403,9 @@ type Dialog =
   | null;
 
 /**
- * O fundo aberto sobre a lista: um resumo fixo no topo e a ficha em abas (resumo, classes,
+ * O fundo aberto sobre a lista: um resumo fixo no topo e a ficha em abas (resumo, subclasses,
  * taxas e prazos, ficha completa, contas, documentos e histórico). Editar vale na hora; o tipo de
- * uma classe muda por aprovação.
+ * uma subclasse muda por aprovação.
  */
 export function FundDetailPanel({
   id,
@@ -473,7 +475,7 @@ export function FundDetailPanel({
                     {ending.confirm ? 'Confirmar: encerrar o fundo' : 'Encerrar fundo'}
                   </Button>
                 ) : null}
-                {/* "Nova classe" fica só na aba Classes (27/11/2026). */}
+                {/* "Nova subclasse" fica só na aba Subclasses (27/11/2026). */}
                 <Button variant="primary" onClick={() => setDialog({ kind: 'fundo' })}>
                   Editar
                 </Button>

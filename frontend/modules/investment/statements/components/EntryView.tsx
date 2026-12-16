@@ -32,7 +32,7 @@ import {
   type LineDrafts,
 } from '../utils/statements';
 
-/** A chave leva a classe, a competência e a versão: `<classe>|<AAAA-MM>#<n>`. */
+/** A chave leva a subclasse, a competência e a versão: `<subclasse>|<AAAA-MM>#<n>`. */
 const loadEntry = (key: string) => {
   const [classId = '', rest = ''] = key.split('|');
   return getEntry(classId, rest.split('#')[0] ?? '');

@@ -17,7 +17,7 @@ const optionalText = (max: number) =>
 
 /** `POST /funds/:fundoId/flows`: o canal não vem no corpo, é o do condomínio do fundo. */
 export const flowBodySchema = z.object({
-  classe_id: z.uuid('Escolha a classe'),
+  classe_id: z.uuid('Escolha a subclasse'),
   tipo: z.enum(FLOW_KINDS, { message: 'Escolha aporte ou resgate' }),
   data_liquidacao: isoDay,
   data_solicitacao: isoDay.nullish().transform((value) => value ?? null),
@@ -52,7 +52,7 @@ const patchText = (max: number) =>
  * corrige: aporte continua aporte. O motivo é obrigatório, porque corrigir é anular e lançar de novo.
  */
 export const correctBodySchema = z.object({
-  classe_id: z.uuid('Escolha a classe').optional(),
+  classe_id: z.uuid('Escolha a subclasse').optional(),
   data_liquidacao: isoDay.optional(),
   data_solicitacao: isoDay.nullable().optional(),
   valor: z.number().positive('O valor tem de ser positivo').optional(),

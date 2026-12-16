@@ -33,14 +33,14 @@ export function profileOfType(anbimaTypeCode: string | null): Profile {
 }
 
 /**
- * A base da avaliação: cada classe com a sua carteira, ou o fundo inteiro (a carteira de todas
- * as classes sobre a soma do PL delas), para o fundo em que o arquivo de uma classe traz a
+ * A base da avaliação: cada subclasse com a sua carteira, ou o fundo inteiro (a carteira de todas
+ * as subclasses sobre a soma do PL delas), para o fundo em que o arquivo de uma subclasse traz a
  * carteira de todas (FII HIGH: a Subordinada dava 419,6% por ativo sobre o PL só dela).
  */
 export const BASES = ['classe', 'fundo'] as const;
 export type Basis = (typeof BASES)[number];
 export const BASIS_LABELS: Record<Basis, string> = {
-  classe: 'Cada classe',
+  classe: 'Cada subclasse',
   fundo: 'Fundo inteiro',
 };
 

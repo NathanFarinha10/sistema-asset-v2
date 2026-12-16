@@ -25,7 +25,7 @@ import {
 } from './schemas/accessSchemas';
 
 /**
- * Gestão › Usuários e Acessos: quem vê o quê e quem edita o quê. A leitura do próprio acesso
+ * Admin › Usuários e Acessos: quem vê o quê e quem edita o quê. A leitura do próprio acesso
  * (`/me`) é de qualquer pessoa logada; o resto é só do Administrador. O que o Administrador muda
  * vale na hora, por cima do padrão do código (`shared/domain/capabilities.ts`).
  */

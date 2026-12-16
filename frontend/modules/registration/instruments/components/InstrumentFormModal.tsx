@@ -81,8 +81,8 @@ function DraftOrigin({ draft }: { draft: LineDraft }) {
       ) : null}
       {draft.rascunho.isin_descartado ? (
         <p className="text-caption text-ink-secondary">
-          O ISIN {draft.rascunho.isin_descartado} foi descartado: parece de classe de fundo, não do
-          papel.
+          O ISIN {draft.rascunho.isin_descartado} foi descartado: parece de subclasse de fundo, não
+          do papel.
         </p>
       ) : null}
     </div>

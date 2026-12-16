@@ -53,7 +53,7 @@ export const boletaRevisionsSchema = z.object({
 });
 export type BoletaRevision = z.infer<typeof boletaRevisionsSchema>['revisoes'][number];
 
-/** As classes em que se pode registrar boleta (`/investment/trading/classes`). */
+/** As subclasses em que se pode registrar boleta (`/investment/trading/subclasses`). */
 export const classOptionsSchema = z.object({
   classes: z.array(
     z.object({
@@ -82,7 +82,7 @@ export type InstrumentOption = z.infer<typeof instrumentSearchSchema>['instrumen
 /** O que o fluxo "Registrar boleta" envia. */
 export const boletaFormSchema = z
   .object({
-    classe_id: z.string().min(1, 'Escolha o fundo e a classe'),
+    classe_id: z.string().min(1, 'Escolha o fundo e a subclasse'),
     tipo: z.enum(['compra', 'venda']),
     data_operacao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data da operação'),
     data_liquidacao: z

@@ -88,7 +88,7 @@ function BreachesTable({
           selectedKey={selectedId}
           onRowClick={(row) => onOpen(row.id)}
           columns={[
-            { key: 'classe', header: 'Classe', render: (row) => row.classe ?? 'Fundo inteiro' },
+            { key: 'classe', header: 'Subclasse', render: (row) => row.classe ?? 'Fundo inteiro' },
             { key: 'regra', header: 'Regra', render: (row) => row.regra },
             { key: 'fonte', header: 'Fonte', render: (row) => row.fonte_nome },
             {

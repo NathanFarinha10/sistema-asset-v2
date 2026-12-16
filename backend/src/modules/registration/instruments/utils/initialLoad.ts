@@ -49,7 +49,7 @@ export interface LegacyInstrument {
 export interface LoadDecisions {
   /** Nomes dados por fichas de teste: o instrumento entra, o nome não. */
   ignoredSheetNames: string[];
-  /** ISINs das classes dos fundos da casa (suspeitos em título privado). */
+  /** ISINs das subclasses dos fundos da casa (suspeitos em título privado). */
   houseClassIsins: string[];
 }
 
@@ -155,7 +155,7 @@ function plannedName(
     .find((description) => description && !/^BR0+$/.test(description) && !realIsin(description));
   if (fallback) return fallback;
   return legacy.emissor_cnpj
-    ? `Cota sem classe identificada (${formatCnpj(legacy.emissor_cnpj)})`
+    ? `Cota sem subclasse identificada (${formatCnpj(legacy.emissor_cnpj)})`
     : name;
 }
 
@@ -235,7 +235,7 @@ function plannedIssuer(item: LegacyInstrument): {
 const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5 };
 
 /**
- * A classe que o nome de uma cota sugere: `mezanino`, `subordinada`, `senior-<n>` ou
+ * A subclasse que o nome de uma cota sugere: `mezanino`, `subordinada`, `senior-<n>` ou
  * `senior` (sem número, ambígua). É só sugestão para a lista do analista.
  */
 export function trancheFromName(name: string): string | null {

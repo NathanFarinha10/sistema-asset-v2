@@ -84,7 +84,7 @@ const upload = uploadSingleFile('arquivo', {
 });
 
 /**
- * Operação › Monitoramento › CCIs (pacote gestao-de-ccis). Os fatos entram pela carga do sistema anterior
+ * Gestão › Monitoramento › CCIs (pacote gestao-de-ccis). Os fatos entram pela carga do sistema anterior
  * e pelo arquivo mensal da servicer (`/servicer-files`: prévia, envio, reprocessamento e histórico,
  * que pedem `enviar_arquivo`). O motor de crédito (rating, provisão e indicadores, versão da
  * metodologia gravada) roda por `POST /assessments`, que pede `gerir_credito`; a tela lê a execução

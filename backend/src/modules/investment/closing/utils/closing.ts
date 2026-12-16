@@ -1,13 +1,13 @@
 /**
  * Fechamento do dia (portado de `fechamento-types` do sistema anterior, com os 13 testes; pacotes
- * livro-e-cota-gerencial e dashboard-geral): a carteira de cada classe chegou, conciliou e
+ * livro-e-cota-gerencial e dashboard-geral): a carteira de cada subclasse chegou, conciliou e
  * fechou numa data?
  *
- * O universo é o das classes já vistas: é isso que permite dizer "faltou". Um fundo que nunca
+ * O universo é o das subclasses já vistas: é isso que permite dizer "faltou". Um fundo que nunca
  * teve carteira não aparece.
  *
  * Divergência (pacote livro-e-cota-gerencial, "Não trazer"): no sistema anterior, "validada" era
- * a conferência do analista. Aqui, a classe fecha quando a carteira do administrador conciliou
+ * a conferência do analista. Aqui, a subclasse fecha quando a carteira do administrador conciliou
  * (o livro e a cota gerencial saíram do sistema em 14/12/2026).
  */
 

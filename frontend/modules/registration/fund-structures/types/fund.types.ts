@@ -15,7 +15,7 @@ export const KIND_SOURCE_LABELS: Record<string, string> = {
 
 export const FUND_ISSUE_LABELS = {
   sem_gestora: 'Sem gestora',
-  tipo_de_classe_sugerido: 'Tipo de classe a confirmar',
+  tipo_de_classe_sugerido: 'Tipo de subclasse a confirmar',
   sem_tipo_anbima: 'Sem tipo ANBIMA',
 } as const;
 export type FundIssue = keyof typeof FUND_ISSUE_LABELS;

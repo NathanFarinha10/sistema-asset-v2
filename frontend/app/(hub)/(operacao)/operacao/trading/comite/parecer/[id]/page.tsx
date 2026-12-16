@@ -2,7 +2,7 @@ import { getHubContext } from '@/app/(hub)/_lib/hubContext';
 import { OpinionPage } from '@/modules/investment/trading';
 import { canDo } from '@/modules/management/auth';
 
-/** Operação › Trading › Comitê e Pareceres › Parecer do gestor. */
+/** Gestão › Trading › Comitê e Pareceres › Parecer do gestor. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { role } = await getHubContext();

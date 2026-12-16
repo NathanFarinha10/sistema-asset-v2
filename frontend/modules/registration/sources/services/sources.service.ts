@@ -46,7 +46,7 @@ export async function listUnmatched(): Promise<UnmatchedLine[]> {
 
 /**
  * Cria a correspondência no dono da entidade: o instrumento recebe qualquer tipo de
- * identificador; o fundo e a classe, o nome que uma fonte de arquivo dá a eles.
+ * identificador; o fundo e a subclasse, o nome que uma fonte de arquivo dá a eles.
  */
 export async function addCorrespondence(input: {
   entityType: EntityType;
@@ -122,7 +122,7 @@ export async function listFundOptions(): Promise<{ id: string; nome: string }[]>
 
 export async function listClassOptions(fundId: string): Promise<{ id: string; nome: string }[]> {
   const body = await apiFetch<unknown>(`/registration/funds/${fundId}`, {
-    fallbackError: 'Não foi possível carregar as classes do fundo.',
+    fallbackError: 'Não foi possível carregar as subclasses do fundo.',
   });
   return fundClassesSchema
     .parse(body)

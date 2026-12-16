@@ -42,7 +42,7 @@ export interface ManagerCatalogProps {
  * Cadastro › Gestoras: as gestoras dos fundos internos do grupo, com a categoria na CVM, o
  * diretor de gestão, quantos fundos gerem e o PL. São sempre poucas: a lista não tem busca nem
  * filtro, nem coluna de pendência ou de código (pedidos de 27/11/2026); o detalhe fica na ficha.
- * A gestora nasce e se renomeia em Gestão › Organização; aqui vive o cadastro dela.
+ * A gestora nasce e se renomeia em Admin › Organização; aqui vive o cadastro dela.
  */
 export function ManagerCatalog({ canEdit, aum }: ManagerCatalogProps) {
   const router = useRouter();
@@ -72,7 +72,7 @@ export function ManagerCatalog({ canEdit, aum }: ManagerCatalogProps) {
       {data ? (
         data.gestoras.length === 0 ? (
           <EmptyState title="Nenhuma gestora cadastrada">
-            As gestoras do grupo são criadas em Gestão › Organização e aparecem aqui.
+            As gestoras do grupo são criadas em Admin › Organização e aparecem aqui.
           </EmptyState>
         ) : (
           <DataTable

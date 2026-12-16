@@ -47,10 +47,10 @@ import {
  *
  * A projeção é feita nas linhas da carteira, o formato que os três motores leem:
  * - compra acrescenta uma linha (do instrumento do cadastro, ou de um ativo livre) e tira do caixa;
- * - venda reduz, na proporção, as linhas do instrumento na classe e entra no caixa; vender mais do
- *   que a classe tem é bloqueante, e a venda fica limitada ao que há;
+ * - venda reduz, na proporção, as linhas do instrumento na subclasse e entra no caixa; vender mais do
+ *   que a subclasse tem é bloqueante, e a venda fica limitada ao que há;
  * - captação soma caixa e PL; resgate tira caixa e PL;
- * - o caixa da classe continua numa linha só (regra 26 do pacote esteira-e-comite).
+ * - o caixa da subclasse continua numa linha só (regra 26 do pacote esteira-e-comite).
  */
 export const SIMULATOR_ENGINE_VERSION = '1.1.0';
 
@@ -104,13 +104,13 @@ export interface SimScenario {
 }
 
 export interface SimInput {
-  /** A classe que opera: as operações e os fluxos são dela. */
+  /** A subclasse que opera: as operações e os fluxos são dela. */
   classId: string;
-  /** As linhas do fundo (todas as classes com carteira), cada uma com a sua classe. */
+  /** As linhas do fundo (todas as subclasses com carteira), cada uma com a sua subclasse. */
   lines: SimLine[];
-  /** PL de cada classe na carteira-base. */
+  /** PL de cada subclasse na carteira-base. */
   classNetAssets: Map<string, number>;
-  /** A base das regras: as classes avaliadas e se a cota do próprio fundo sai. */
+  /** A base das regras: as subclasses avaliadas e se a cota do próprio fundo sai. */
   complianceBase: { classIds: string[]; skipIntraFund: boolean };
   instruments: Map<string, SimInstrument>;
   issuerNames: Map<string, string>;
@@ -238,7 +238,7 @@ export function projectLines(input: {
       cashDelta += value;
       continue;
     }
-    // Venda: só do que a classe tem, na proporção de cada linha do instrumento.
+    // Venda: só do que a subclasse tem, na proporção de cada linha do instrumento.
     const held = lines.filter(
       (l) =>
         l.classId === input.classId &&
@@ -338,7 +338,7 @@ function evaluateState(
   const fundNetAssets = [...classNetAssets.values()].reduce((s, v) => s + v, 0);
   const warnings: { kind: string; text: string }[] = [];
 
-  // Enquadramento: a base da configuração (a classe, ou o fundo sem a cota do próprio fundo).
+  // Enquadramento: a base da configuração (a subclasse, ou o fundo sem a cota do próprio fundo).
   const baseLines = lines.filter((l) => input.complianceBase.classIds.includes(l.classId));
   const complianceNetAssets = input.complianceBase.classIds.reduce(
     (s, id) => s + (classNetAssets.get(id) ?? 0),
@@ -365,7 +365,7 @@ function evaluateState(
     });
   }
 
-  // Liquidez e risco: o fundo, sem a cota de uma classe do próprio fundo (é passivo).
+  // Liquidez e risco: o fundo, sem a cota de uma subclasse do próprio fundo (é passivo).
   const own = lines.filter((l) => l.exposure !== 'participacao_intra_fundo');
   const liquidityPositions = toPositions(own, input.instruments, input.liquidity.profiles).map(
     (p, index) =>
@@ -482,14 +482,14 @@ export function simulateOperation(input: SimInput): Simulation {
     alerts.push({
       id: `venda_acima:${o.instrumentId}`,
       level: 'bloqueante',
-      message: `A venda de ${o.label} (${brl(o.requested)}) passa do que a classe tem na carteira-base (${brl(o.available)}): a simulação vendeu só o que há.`,
+      message: `A venda de ${o.label} (${brl(o.requested)}) passa do que a subclasse tem na carteira-base (${brl(o.available)}): a simulação vendeu só o que há.`,
     });
   }
   if (projection.unmatched.length > 0) {
     alerts.push({
       id: 'venda_sem_cadastro',
       level: 'alerta',
-      message: `${projection.unmatched.length} venda(s) de ativo sem cadastro: medidas como linha negativa, sem conferir quanto a classe tem.`,
+      message: `${projection.unmatched.length} venda(s) de ativo sem cadastro: medidas como linha negativa, sem conferir quanto a subclasse tem.`,
     });
   }
   for (const c of newBreaches) {

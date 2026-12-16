@@ -27,7 +27,7 @@ evaluateOnPublishedPortfolios('risco', (fundIds, trigger) =>
 );
 
 /**
- * Operação › Controle › Risco (pacote controle). Todos leem; avaliar e cadastrar ou encerrar
+ * Gestão › Controle › Risco (pacote controle). Todos leem; avaliar e cadastrar ou encerrar
  * cenário de stress pedem `gerir_risco`.
  */
 export const riskRouter = Router();

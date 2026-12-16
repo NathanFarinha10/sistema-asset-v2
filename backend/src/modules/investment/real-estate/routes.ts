@@ -57,7 +57,7 @@ import {
 } from './schemas/realEstateSchemas';
 
 /**
- * Operação › Monitoramento › Imóveis (Real Estate Assets): a visão dos imóveis pela carteira e o
+ * Gestão › Monitoramento › Imóveis (Real Estate Assets): a visão dos imóveis pela carteira e o
  * ciclo comercial por fatos que só se acrescentam. Ler é livre; escrever pede `gerir_imoveis`, e
  * aprovar a proposta, registrar e estornar a venda passam pelo segundo olho de outra pessoa.
  */

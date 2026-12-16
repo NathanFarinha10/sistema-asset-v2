@@ -12,8 +12,8 @@ import {
 } from './fundSheet';
 
 /**
- * A escrita manual de Cadastro › Fundos e classes (ADR 0005; pacote cadastro-mestre, regras 15
- * e 16 e "Fundos, classes e fundo investido"). Funções puras: o que muda numa edição, a fonte
+ * A escrita manual de Cadastro › Fundos e subclasses (ADR 0005; pacote cadastro-mestre, regras 15
+ * e 16 e "Fundos, subclasses e fundo investido"). Funções puras: o que muda numa edição, a fonte
  * de cada grupo de campos e as pendências da fila que a edição resolve.
  */
 
@@ -277,9 +277,9 @@ export const emptyFund = (name: string): FundFields => ({
   sheet: emptyFundSheet(),
 });
 
-/* ------------------------------------ classes ------------------------------------ */
+/* ------------------------------------ subclasses ------------------------------------ */
 
-/** Os campos de uma versão da classe. As taxas nulas valem as do fundo. */
+/** Os campos de uma versão da subclasse. As taxas nulas valem as do fundo. */
 export interface ClassFields {
   name: string;
   kind: ClassKind;
@@ -288,11 +288,11 @@ export interface ClassFields {
   managementFee: number | null;
   administrationFee: number | null;
   custodyFee: number | null;
-  /** A ficha da classe: nulo = vale o do fundo (pacote pagina-fundo, regra 4). */
+  /** A ficha da subclasse: nulo = vale o do fundo (pacote pagina-fundo, regra 4). */
   sheet: ClassSheet;
 }
 
-/** O tipo não entra aqui: mudar o tipo de uma classe passa por aprovação. */
+/** O tipo não entra aqui: mudar o tipo de uma subclasse passa por aprovação. */
 export type ClassPatch = Partial<Omit<ClassFields, 'kind' | 'kindSource' | 'sheet'>> & {
   sheet?: ClassSheetPatch;
 };
@@ -337,15 +337,15 @@ export function applyClassEdit(
 export type ClassCheck = { ok: true } | { ok: false; code: string; message: string };
 
 /**
- * A classe nova cabe na estrutura do fundo? A classe única é única: não convive com outra
- * classe aberta, e um fundo com classes não ganha uma "única".
+ * A subclasse nova cabe na estrutura do fundo? A classe única é única: não convive com outra
+ * subclasse aberta, e um fundo com subclasses não ganha uma "única".
  */
 export function checkNewClass(kind: ClassKind, openKinds: readonly string[]): ClassCheck {
   if (kind === 'unica' && openKinds.length > 0) {
     return {
       ok: false,
       code: 'CLASSE_UNICA_COM_OUTRAS',
-      message: 'O fundo já tem classe aberta: a classe única não convive com outras.',
+      message: 'O fundo já tem subclasse aberta: a classe única não convive com outras.',
     };
   }
   if (kind !== 'unica' && openKinds.includes('unica')) {
@@ -353,26 +353,26 @@ export function checkNewClass(kind: ClassKind, openKinds: readonly string[]): Cl
       ok: false,
       code: 'FUNDO_DE_CLASSE_UNICA',
       message:
-        'O fundo é de classe única. Encerre a classe única antes de criar classes com senioridade.',
+        'O fundo é de classe única. Encerre a classe única antes de criar subclasses com senioridade.',
     };
   }
   return { ok: true };
 }
 
-/** A mudança de tipo faz sentido? A única não vira outra coisa enquanto for a única classe. */
+/** A mudança de tipo faz sentido? A única não vira outra coisa enquanto for a única subclasse. */
 export function checkKindChange(
   current: ClassKind,
   next: ClassKind,
   otherOpenKinds: readonly string[],
 ): ClassCheck {
   if (current === next) {
-    return { ok: false, code: 'SEM_MUDANCA', message: 'A classe já tem esse tipo.' };
+    return { ok: false, code: 'SEM_MUDANCA', message: 'A subclasse já tem esse tipo.' };
   }
   if (next === 'unica' && otherOpenKinds.length > 0) {
     return {
       ok: false,
       code: 'CLASSE_UNICA_COM_OUTRAS',
-      message: 'O fundo tem outras classes abertas: esta não pode ser a classe única.',
+      message: 'O fundo tem outras subclasses abertas: esta não pode ser a classe única.',
     };
   }
   return { ok: true };

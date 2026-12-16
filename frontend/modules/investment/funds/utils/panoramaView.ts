@@ -4,7 +4,7 @@ import type { ClassEvolution, FundRegistry } from '../schemas/funds.schemas';
 
 /**
  * O que o Panorama do fundo escreve em volta dos gráficos e da ficha (puro). Os números vêm
- * prontos da API: aqui só se escolhe a classe, se monta a nota e se formata.
+ * prontos da API: aqui só se escolhe a subclasse, se monta a nota e se formata.
  */
 
 /** A classe do gráfico: a pedida, se tiver série; senão a primeira viva com série. */
@@ -95,7 +95,7 @@ export function percentLabel(value: number | null): string | null {
 }
 
 /**
- * O ISIN da ficha: o da classe da página; sem classe escolhida, o da única classe viva.
+ * O ISIN da ficha: o da subclasse da página; sem subclasse escolhida, o da única subclasse viva.
  */
 export function classIsin(
   fund: {

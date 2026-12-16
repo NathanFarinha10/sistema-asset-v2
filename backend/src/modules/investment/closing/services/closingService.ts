@@ -6,7 +6,7 @@ import { buildClosing, type DayPosition } from '../utils/closing';
 import { controlsSummary, controlState, sortFundControls } from '../utils/controls';
 
 /**
- * O Dia da operação (Dashboard Geral; Backoffice › Fechamento do dia): o fechamento por classe,
+ * O Dia da operação (Dashboard Geral; Backoffice › Fechamento do dia): o fechamento por subclasse,
  * os controles de cada fundo e as liquidações do dia (boletas).
  */
 export const closingService = {
@@ -42,13 +42,13 @@ export const closingService = {
       [...new Set(seen.map((k) => k.fundId))],
       seen.map((k) => k.classId),
     );
-    // A classe encerrada no cadastro até a data não espera carteira.
+    // A subclasse encerrada no cadastro até a data não espera carteira.
     const known = seen.filter((k) => {
       const closed = closedOn.get(k.classId);
       return !closed || closed > date;
     });
 
-    // Sem livro nem cota gerencial, a classe fecha quando a carteira do administrador conciliou.
+    // Sem livro nem cota gerencial, a subclasse fecha quando a carteira do administrador conciliou.
     const dayPositions: DayPosition[] = ofDay.map((p) => ({
       classId: p.classId,
       positionId: p.id,

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-/** Enquanto a classe não tem página própria, cada aba dela abre a Carteira do fundo. */
+/** Enquanto a subclasse não tem página própria, cada aba dela abre a Carteira do fundo. */
 export default async function Page({
   params,
 }: {

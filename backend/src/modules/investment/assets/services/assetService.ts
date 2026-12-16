@@ -28,13 +28,13 @@ function classifier(
 }
 
 /**
- * Operação › Ativos: o que os fundos têm, por ativo, a partir da última carteira de cada
+ * Gestão › Ativos: o que os fundos têm, por ativo, a partir da última carteira de cada
  * classe até o dia. Filtra por busca no nome.
  */
 export const assetService = {
   /**
    * A exposição própria de cada classe de ativo na data, da casa ou dos fundos de `fundIds`
-   * (Operação › Gestoras).
+   * (Gestão › Gestoras).
    */
   async byAssetClass(params: { date: string; knownAt: Date; fundIds?: string[] }) {
     const { holdings, unmatched } = await repository.latestLines(

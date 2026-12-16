@@ -41,7 +41,7 @@ export function plIdentity(input: {
 }
 
 /**
- * A variação do PL contra a carteira anterior da mesma classe, em %. Sem carteira anterior, ou com
+ * A variação do PL contra a carteira anterior da mesma subclasse, em %. Sem carteira anterior, ou com
  * PL anterior zero, não há variação. O PL muda também com aporte e resgate: o número não é retorno.
  */
 export function plVariationPct(current: number, previous: number | null): number | null {

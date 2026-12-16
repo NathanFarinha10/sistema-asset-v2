@@ -22,11 +22,11 @@ export function SeriesTable({ points }: { points: SeriesPoint[] }) {
   return (
     <div className="flex flex-col gap-3">
       <DataTable<SeriesPoint>
-        caption="Série diária da classe, da mais recente à mais antiga"
+        caption="Série diária da subclasse, da mais recente à mais antiga"
         rows={rows}
         getRowKey={(row) => row.data}
         maxHeight={360}
-        emptyMessage="Esta classe ainda não tem série de cotas."
+        emptyMessage="Esta subclasse ainda não tem série de cotas."
         columns={[
           { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
           {

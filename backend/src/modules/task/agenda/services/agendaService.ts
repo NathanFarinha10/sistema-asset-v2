@@ -151,7 +151,7 @@ export const agendaService = {
   ) {
     if (!(await repository.fundExists(input.fundId))) throw notFound('Fundo');
     if (input.classId && !(await repository.classBelongsTo(input.classId, input.fundId))) {
-      throw new AppError('A classe não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+      throw new AppError('A subclasse não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
     }
     if (input.endsOn && input.endsOn < input.startsOn) {
       throw new AppError('O fim da série é anterior ao início.', 400, { code: 'SERIE_INVALIDA' });

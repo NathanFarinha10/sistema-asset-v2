@@ -164,7 +164,7 @@ export async function stageDailyPortfolio(input: {
   userId: string;
 }) {
   const { draft } = input;
-  if (!draft.fundId || !draft.classId) throw new Error('Carteira diária sem fundo ou classe.');
+  if (!draft.fundId || !draft.classId) throw new Error('Carteira diária sem fundo ou subclasse.');
   const { fundId, classId } = draft;
   return prisma.$transaction(async (tx) => {
     const run = await tx.ingestionRun.create({
@@ -194,7 +194,7 @@ export async function stageDailyPortfolio(input: {
 }
 
 /**
- * Publica a carteira em revisão no histórico oficial da classe. `publication` é o retrato do que
+ * Publica a carteira em revisão no histórico oficial da subclasse. `publication` é o retrato do que
  * foi publicado (ajustes, consolidado, comparação e demonstrativo): fica guardado junto da revisão,
  * porque a carteira publicada pelo próprio analista não passa por um pedido de aprovação que
  * congele o que ele viu.
@@ -336,7 +336,7 @@ export async function publishDailyPortfolio(
   );
 }
 
-/** A série da carteira: mesma fonte, mesmo dia e mesma classe (ou o ISIN do header). */
+/** A série da carteira: mesma fonte, mesmo dia e mesma subclasse (ou o ISIN do header). */
 const seriesWhere = (draft: PositionDraft): Prisma.AdminPositionWhereInput => ({
   fundCnpj: draft.fundCnpj,
   positionDate: day(draft.positionDate),
@@ -346,8 +346,8 @@ const seriesWhere = (draft: PositionDraft): Prisma.AdminPositionWhereInput => ({
 
 /**
  * Grava as carteiras de uma execução numa transação só (ADR 0004): para cada `<fundo>`,
- * fecha o conhecimento da versão vigente da mesma série (fonte, dia e classe, ou o ISIN do
- * header quando a classe não casou) e insere a nova, com linhas e provisões. Nada se apaga.
+ * fecha o conhecimento da versão vigente da mesma série (fonte, dia e subclasse, ou o ISIN do
+ * header quando a subclasse não casou) e insere a nova, com linhas e provisões. Nada se apaga.
  * No fim, a execução é concluída com os achados do arquivo.
  */
 export async function savePositions(params: {

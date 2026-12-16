@@ -1,6 +1,6 @@
 /**
- * O resumo do fundo a partir das carteiras das classes (função pura). O PL do fundo é a soma
- * dos PLs das classes **só quando todas estão no mesmo dia**: somar classes de dias
+ * O resumo do fundo a partir das carteiras das subclasses (função pura). O PL do fundo é a soma
+ * dos PLs das subclasses **só quando todas estão no mesmo dia**: somar subclasses de dias
  * diferentes daria um número que nunca existiu. Nesse caso o PL fica nulo e o motivo vai junto.
  */
 

@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@shared/database/prisma';
 
 /**
- * Os eventos de cota e a série de cota de cada classe. A série vem da carteira do administrador
+ * Os eventos de cota e a série de cota de cada subclasse. A série vem da carteira do administrador
  * (ingestão), lida pelas tabelas, sem importar o módulo dela. O evento não se apaga: anula-se.
  */
 
@@ -135,7 +135,7 @@ export async function userNames(ids: (string | null)[]) {
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
-/** A classe de um fundo pelo código que o sistema anterior usava (ISIN ou chave provisória). */
+/** A subclasse de um fundo pelo código que o sistema anterior usava (ISIN ou chave provisória). */
 export async function classByLegacyKey(fundCnpj: string, key: string) {
   const row = await prisma.fundClassIdentifier.findFirst({
     where: { value: key, knownTo: null, fundClass: { fund: { cnpj: fundCnpj } } },

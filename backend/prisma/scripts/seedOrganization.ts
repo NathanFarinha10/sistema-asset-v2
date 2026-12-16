@@ -1,7 +1,7 @@
 /**
  * Carga inicial da organização (ADR 0012): o grupo, as duas gestoras do cadastro de fundos,
  * as cinco áreas e os cargos (o conceito de mesa saiu do sistema em 09/12/2026). Depois disso, tudo
- * se edita em Gestão › Organização. Rodar de novo não duplica nada (a unidade se acha pelo
+ * se edita em Admin › Organização. Rodar de novo não duplica nada (a unidade se acha pelo
  * slug; o cargo, pelo nome).
  *
  * Uso: npm run org:seed

@@ -39,7 +39,7 @@ const layoutPath = (path: string): string =>
 /**
  * Converte os achados da ingestão em itens da fila (função pura). O mesmo problema visto em
  * muitos arquivos abre **uma** pendência: o papel sem cadastro, pela identidade; o campo
- * fora do leiaute, pelo caminho; o fundo e a classe, pelo CNPJ e pelo ISIN do header.
+ * fora do leiaute, pelo caminho; o fundo e a subclasse, pelo CNPJ e pelo ISIN do header.
  */
 export function pendenciesFromIngestion(
   inputs: IngestionFindingInput[],

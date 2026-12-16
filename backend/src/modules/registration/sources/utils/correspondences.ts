@@ -1,6 +1,6 @@
 /**
  * A tabela de correspondência (ADR 0005): como cada fonte chama cada coisa. Junta os
- * identificadores vigentes de instrumentos, fundos e classes numa lista só, com busca, filtros
+ * identificadores vigentes de instrumentos, fundos e subclasses numa lista só, com busca, filtros
  * e paginação. Função pura.
  */
 

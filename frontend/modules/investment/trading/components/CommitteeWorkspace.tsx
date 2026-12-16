@@ -130,7 +130,7 @@ export function NewMinuteButton({ today }: { today: string }) {
 type Tab = 'atas' | 'pareceres';
 
 /**
- * Operação › Trading › Comitê e Pareceres: o histórico das atas do comitê (rascunho, fechada,
+ * Gestão › Trading › Comitê e Pareceres: o histórico das atas do comitê (rascunho, fechada,
  * substituída) e dos pareceres do gestor, os dois filtráveis por fundo.
  */
 export function CommitteeWorkspace() {

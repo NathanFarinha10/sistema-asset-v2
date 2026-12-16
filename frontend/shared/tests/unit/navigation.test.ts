@@ -62,8 +62,8 @@ describe('o mapa', () => {
       'Atividades',
       'Cadastro',
       'Oportunidades',
-      'Operação',
       'Gestão',
+      'Admin',
     ]);
   });
 

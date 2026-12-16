@@ -17,7 +17,7 @@ O que já veio em pacotes anteriores, e por isso aqui só se pede o que falta:
 ```markdown
 ## Pedido de base — Reconciliação (livro da gestora × carteira do administrador)
 
-Estou construindo a página **Operação › Backoffice › Reconciliação**
+Estou construindo a página **Gestão › Backoffice › Reconciliação**
 (`/operacao/backoffice/reconciliacao`, domínio `investment`, módulo `reconciliation`) na
 plataforma nova. A pergunta da página é "O nosso livro bate com o do administrador?", e o
 conteúdo são as quebras por fundo, linha e valor, com idade e causa. As ações são resolver,

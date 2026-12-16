@@ -3,7 +3,7 @@ import { logger } from '@shared/logger';
 import { prisma } from './prisma';
 
 /**
- * A porta de gravação da trilha de auditoria (Gestão › Auditoria). Mora em `shared` porque quem
+ * A porta de gravação da trilha de auditoria (Admin › Auditoria). Mora em `shared` porque quem
  * grava são módulos diferentes: o `auditTrail`, que registra as escritas, e o módulo de acesso,
  * que registra entrada, saída e senha. A leitura é só do módulo de Auditoria.
  *

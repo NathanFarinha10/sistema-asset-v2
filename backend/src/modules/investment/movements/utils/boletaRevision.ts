@@ -47,7 +47,7 @@ export const BOLETA_FIELD_LABELS: Record<BoletaField, string> = {
   tipo: 'Tipo',
   data_operacao: 'Data da operação',
   data_liquidacao: 'Data de liquidação',
-  classe_id: 'Classe',
+  classe_id: 'Subclasse',
   instrumento_id: 'Ativo',
   quantidade: 'Quantidade',
   preco: 'Preço',

@@ -9,7 +9,7 @@ import {
 } from '@shared/database/workQueue';
 
 /**
- * Os funis de Oportunidades. Lê o cadastro (pessoas, fundos e classes), os usuários e o PL da
+ * Os funis de Oportunidades. Lê o cadastro (pessoas, fundos e subclasses), os usuários e o PL da
  * carteira do administrador direto das tabelas, sem importar os outros módulos.
  */
 
@@ -25,7 +25,7 @@ const dec = (v: Prisma.Decimal | null) => (v === null ? null : Number(v.toString
 
 /* ----------------------------------------- leitura ----------------------------------------- */
 
-/** Nomes vigentes de pessoas, fundos, classes e usuários, por id. */
+/** Nomes vigentes de pessoas, fundos, subclasses e usuários, por id. */
 export async function names(ids: {
   people?: string[];
   parties?: string[];
@@ -74,7 +74,7 @@ export async function names(ids: {
   };
 }
 
-/** O PL de hoje por classe e por fundo: a carteira mais recente de cada classe. */
+/** O PL de hoje por subclasse e por fundo: a carteira mais recente de cada subclasse. */
 export async function latestNetAssets(fundIds: string[]) {
   if (fundIds.length === 0) {
     return {
@@ -103,7 +103,7 @@ export async function latestNetAssets(fundIds: string[]) {
   return { byFund, byClass };
 }
 
-/** As opções dos formulários: fundos com classes vigentes e os usuários ativos. */
+/** As opções dos formulários: fundos com subclasses vigentes e os usuários ativos. */
 export async function options() {
   const [funds, classes, users] = await Promise.all([
     prisma.fundVersion.findMany({

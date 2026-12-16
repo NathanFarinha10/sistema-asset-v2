@@ -32,7 +32,7 @@ export const legacyInstrumentSchema = z.object({
 
 export const legacyInstrumentsSchema = z.array(legacyInstrumentSchema).min(1);
 
-/** Só o que a carga de instrumentos usa dos fundos: os ISINs das classes da casa. */
+/** Só o que a carga de instrumentos usa dos fundos: os ISINs das subclasses da casa. */
 export const legacyFundsSchema = z.array(
   z.object({
     cnpj,

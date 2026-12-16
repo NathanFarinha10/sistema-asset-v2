@@ -1,6 +1,6 @@
 /**
  * O vocabulário da organização (ADR 0012). As unidades, os nomes, os cargos e as ligações
- * são dado (Gestão › Organização); aqui ficam só os tipos fixos, que o código interpreta.
+ * são dado (Admin › Organização); aqui ficam só os tipos fixos, que o código interpreta.
  */
 
 export const ORG_UNIT_KINDS = ['grupo', 'gestora', 'area'] as const;

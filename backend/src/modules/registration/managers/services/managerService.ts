@@ -21,7 +21,7 @@ import {
 
 /**
  * Cadastro › Gestoras (27/11/2026): a ficha das gestoras dos fundos internos do grupo. A gestora
- * é uma unidade da organização: criar e renomear continua em Gestão › Organização. Tudo o que se
+ * é uma unidade da organização: criar e renomear continua em Admin › Organização. Tudo o que se
  * escreve aqui vale na hora, com autor e histórico, e nada se apaga.
  */
 

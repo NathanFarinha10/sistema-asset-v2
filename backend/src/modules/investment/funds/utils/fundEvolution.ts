@@ -1,7 +1,7 @@
 import { quantityAtEvent, type QuotaEvent, type QuotaPoint } from '@shared/domain/quotaEvents';
 
 /**
- * A evolução do PL e da cota de uma classe para o Panorama do fundo (pacote performance, regras
+ * A evolução do PL e da cota de uma subclasse para o Panorama do fundo (pacote performance, regras
  * 1, 2 e 4). O gráfico mostra a cota patrimonial **como divulgada**; o retorno de qualquer tela
  * usa a cota ajustada. Por isso o Panorama conta os pagamentos ao cotista do período: são eles
  * que explicam as quedas que não são perda.

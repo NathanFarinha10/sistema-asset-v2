@@ -12,7 +12,7 @@ const ROUTE = '/operacao/trading/simulador';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Operação › Trading › Pré Trading. */
+/** Gestão › Trading › Pré Trading. */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

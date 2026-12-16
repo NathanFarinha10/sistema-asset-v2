@@ -887,7 +887,7 @@ export const pipelineService = {
       repository.latestNetAssets(fundIds),
       repository.listTargets(),
     ]);
-    // A meta de captação do fundo inteiro (a de classe fica na API), contra o PL de hoje.
+    // A meta de captação do fundo inteiro (a de subclasse fica na API), contra o PL de hoje.
     const items = rows.map((r) => {
       const fundPl = pl.byFund.get(r.fundId) ?? null;
       const target = targets.find((t) => t.fundId === r.fundId && t.classId === null);
@@ -967,7 +967,7 @@ export const pipelineService = {
   async createTarget(body: CreateTargetBody, by: string | null) {
     await checkRefs({ fundo_id: body.fundo_id });
     if (body.classe_id && !(await repository.classOfFund(body.classe_id, body.fundo_id))) {
-      throw fail(400, 'CLASSE_DE_OUTRO_FUNDO', 'A classe não é deste fundo.');
+      throw fail(400, 'CLASSE_DE_OUTRO_FUNDO', 'A subclasse não é deste fundo.');
     }
     return repository.createTarget({
       fundId: body.fundo_id,

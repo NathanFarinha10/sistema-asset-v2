@@ -14,13 +14,13 @@ import { POSITION_COST_VERSION } from '../utils/positionCost';
 import { fundOverviewService } from './fundOverviewService';
 
 const noPosition = () =>
-  new AppError('A classe não tem carteira até esta data: não há o que relatar.', 409, {
+  new AppError('A subclasse não tem carteira até esta data: não há o que relatar.', 409, {
     code: 'CLASSE_SEM_CARTEIRA',
   });
 
 export interface FundReportParams {
   fundId: string;
-  /** Sem ela, a classe que carrega a carteira. */
+  /** Sem ela, a subclasse que carrega a carteira. */
   classId?: string;
   date: string;
   asOf: AsOf;
@@ -29,12 +29,12 @@ export interface FundReportParams {
 }
 
 /**
- * O relatório gerencial de uma classe em PDF. Só junta os resultados que os serviços do fundo já
+ * O relatório gerencial de uma subclasse em PDF. Só junta os resultados que os serviços do fundo já
  * calculam para a tela (posição, análise, custo, evolução da cota) e entrega ao documento: nenhum
  * número nasce aqui (ADR 0008).
  */
 export const fundReportService = {
-  /** Os dados do relatório: o mesmo conjunto que a tela da classe lê. */
+  /** Os dados do relatório: o mesmo conjunto que a tela da subclasse lê. */
   async data(params: FundReportParams): Promise<FundReportData> {
     const { fundId, date, asOf } = params;
     const detail = await fundOverviewService.detail({ fundId, date, asOf, history: 1 });
@@ -44,7 +44,7 @@ export const fundReportService = {
         detail.fund.classes.find((c) => c.latest !== null) ??
         detail.fund.classes[0]);
     if (!klass) {
-      throw new AppError('Classe não encontrada neste fundo nesta data.', 404, {
+      throw new AppError('Subclasse não encontrada neste fundo nesta data.', 404, {
         code: 'CLASSE_NAO_ENCONTRADA',
       });
     }

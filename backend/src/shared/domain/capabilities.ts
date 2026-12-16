@@ -89,7 +89,7 @@ export const CAPABILITIES = {
     'Analista de risco e compliance',
   ],
   /**
-   * Editar o cadastro mestre: instrumentos, emissores, fundos e classes (decisão do usuário de
+   * Editar o cadastro mestre: instrumentos, emissores, fundos e subclasses (decisão do usuário de
    * 10/11/2026: o backoffice é o dono). Unir e separar cadastros abrem pedido de aprovação.
    */
   editar_cadastro: ['Administrador', 'Operações', 'Controller'],
@@ -257,12 +257,12 @@ export const CAPABILITIES = {
   ],
   /**
    * Gerir as demonstrações do fundo (Resultados › Demonstrações): criar e editar modelos de DRE,
-   * fluxo de caixa e balanço, atribuí-los às classes, apurar o mês, fechar e reabrir. No sistema
+   * fluxo de caixa e balanço, atribuí-los às subclasses, apurar o mês, fechar e reabrir. No sistema
    * anterior era `manage_statements`. Matriz proposta em 11/12/2026, a confirmar.
    */
   gerir_demonstracoes: ['Administrador', 'Operações', 'Controller', 'Diretor de gestão'],
   /**
-   * Abrir a trilha de auditoria (Gestão › Auditoria): o que cada pessoa fez e quando entrou.
+   * Abrir a trilha de auditoria (Admin › Auditoria): o que cada pessoa fez e quando entrou.
    * Decisão do usuário de 08/12/2026: quem governa o acesso e quem fiscaliza.
    */
   ver_auditoria: ['Administrador', 'Diretor de risco e compliance'],

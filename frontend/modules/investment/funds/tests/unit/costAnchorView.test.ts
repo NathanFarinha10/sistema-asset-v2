@@ -90,7 +90,7 @@ describe('preço médio informado: o que a pessoa digita', () => {
     expect(() => buildAnchorBody(draft({ price: '' }))).toThrow('Informe o preço médio');
     expect(() => buildAnchorBody(draft({ price: '-3' }))).toThrow('Informe o preço médio');
     expect(() => buildAnchorBody(draft({ reason: ' a ' }))).toThrow('Diga de onde vem');
-    expect(() => buildAnchorBody(draft({ classId: null }))).toThrow('não tem classe');
+    expect(() => buildAnchorBody(draft({ classId: null }))).toThrow('não tem subclasse');
   });
 
   it('a data-base de hoje vale', () => {

@@ -73,7 +73,7 @@ export const listFundOverview: RequestHandler = async (req, res, next) => {
   }
 };
 
-/** A evolução do PL e da cota patrimonial de cada classe, com os pagamentos ao cotista. */
+/** A evolução do PL e da cota patrimonial de cada subclasse, com os pagamentos ao cotista. */
 export const getFundEvolution: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const query = req.query as unknown as FundOverviewQuery;
@@ -159,8 +159,8 @@ export const getFundOverview: RequestHandler<{ id: string }> = async (req, res, 
   }
 };
 
-/** Análise da classe: Composição e Vencimentos da última carteira até a data. */
-/** O relatório gerencial da classe, em PDF (arquivo para baixar). */
+/** Análise da subclasse: Composição e Vencimentos da última carteira até a data. */
+/** O relatório gerencial da subclasse, em PDF (arquivo para baixar). */
 export const getFundReport: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const query = req.query as unknown as FundReportQuery;
@@ -529,7 +529,7 @@ const rateOf = (fields: Record<string, unknown>): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** Comparação da carteira com a anterior da mesma classe (linha a linha, sem deduzir operação). */
+/** Comparação da carteira com a anterior da mesma subclasse (linha a linha, sem deduzir operação). */
 export const getComparison: RequestHandler<{ id: string; carteiraId: string }> = async (
   req,
   res,
@@ -595,7 +595,7 @@ export const getComparison: RequestHandler<{ id: string; carteiraId: string }> =
   }
 };
 
-/** A simulação das taxas apropriadas na competência da classe (taxa cadastrada × PL de base). */
+/** A simulação das taxas apropriadas na competência da subclasse (taxa cadastrada × PL de base). */
 export const getClassFees: RequestHandler<{ id: string; classId: string }> = async (
   req,
   res,
@@ -649,7 +649,7 @@ export const getClassFees: RequestHandler<{ id: string; classId: string }> = asy
 };
 
 /**
- * Diferenças de quantidade entre carteiras vizinhas da classe num mês. Não são operações: a
+ * Diferenças de quantidade entre carteiras vizinhas da subclasse num mês. Não são operações: a
  * operação nasce de boleta ou de evento; isto é o que se investiga quando falta uma e o outro.
  */
 export const getClassDifferences: RequestHandler<{ id: string; classId: string }> = async (
@@ -691,7 +691,7 @@ export const getClassDifferences: RequestHandler<{ id: string; classId: string }
 };
 
 /**
- * As provisões da carteira contra as da anterior da mesma classe: por código e linha a linha, com
+ * As provisões da carteira contra as da anterior da mesma subclasse: por código e linha a linha, com
  * a identificação de cada código. O que sumiu não é dito pagamento: é só a diferença entre duas carteiras.
  */
 export const getProvisions: RequestHandler<{ id: string; carteiraId: string }> = async (
@@ -784,7 +784,7 @@ const anchorOut = (a: CostAnchorRecord, users: Map<string, string>) => ({
   motivo_anulacao: a.annulReason,
 });
 
-/** O preço médio por ativo da carteira e os lançamentos do analista na classe. */
+/** O preço médio por ativo da carteira e os lançamentos do analista na subclasse. */
 export const getCostAnchors: RequestHandler<{ id: string; carteiraId: string }> = async (
   req,
   res,

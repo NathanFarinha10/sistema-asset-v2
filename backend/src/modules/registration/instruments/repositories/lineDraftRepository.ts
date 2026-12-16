@@ -49,7 +49,7 @@ export async function carteiraLine(positionId: string, lineOrder: number) {
   };
 }
 
-/** Os ISINs das classes dos fundos da casa (o ISIN de classe em título privado é suspeito). */
+/** Os ISINs das subclasses dos fundos da casa (o ISIN de subclasse em título privado é suspeito). */
 export async function houseClassIsins(): Promise<Set<string>> {
   const rows = await prisma.fundClassIdentifier.findMany({
     where: { kind: 'isin', knownTo: null },

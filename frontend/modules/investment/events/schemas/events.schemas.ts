@@ -154,7 +154,7 @@ const eventInput = z
   );
 
 export const createBodySchema = z.object({
-  classe_id: z.string().min(1, 'Escolha a classe.'),
+  classe_id: z.string().min(1, 'Escolha a subclasse.'),
   tipo: z.enum(EVENT_TYPE_IDS),
   eventos: z
     .array(eventInput)

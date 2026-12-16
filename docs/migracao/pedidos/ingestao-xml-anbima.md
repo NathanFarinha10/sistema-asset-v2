@@ -7,7 +7,7 @@ Enviado em 04/11/2026. Resposta esperada: o pacote de migração, a guardar em
 ## Pedido de base — Ingestão do XML ANBIMA (carteira do administrador)
 
 Estou construindo a **ingestão do XML ANBIMA** na plataforma nova
-(Operação › Backoffice › Ingestão, rota `/operacao/backoffice/ingestao`, e o fluxo
+(Gestão › Backoffice › Ingestão, rota `/operacao/backoffice/ingestao`, e o fluxo
 "Enviar arquivo"; domínio `investment`). Na arquitetura nova o XML do administrador é o
 **ABOR**: ele entra por um pipeline (receber → guardar o bruto com hash → ler com o parser
 da fonte e do leiaute → normalizar → validar → casar com o cadastro → publicar), e depois

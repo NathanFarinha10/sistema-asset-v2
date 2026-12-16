@@ -105,7 +105,7 @@ export function RuleModal({ overview, funds, fundId, onClose, onDone }: RuleModa
               ))}
             </Select>
           </Field>
-          <Field label="Classe">
+          <Field label="Subclasse">
             <Select
               value={form.classId}
               disabled={state.done || form.fundId === ''}

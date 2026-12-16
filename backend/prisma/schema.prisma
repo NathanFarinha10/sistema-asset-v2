@@ -1625,7 +1625,8 @@ model DeskFundAssignment {
 // ─────────────────────────────────────────────────────────────────────────────
 // registration · classificação de investimento (ADR 0012, fase 2)
 //
-// "Classe de ativo" é sempre por extenso: "classe" sozinha é a classe do fundo (RCVM 175).
+// "Classe de ativo" e "subclasse de ativo" são sempre por extenso: "subclasse" sozinha é a
+// subclasse do fundo (sênior, mezanino, subordinada; RCVM 175). `FundClass` guarda a subclasse.
 // Os nós são bitemporais (renomear ou mover não apaga o que era). As ligações (padrão por
 // categoria, exceção por ativo, mandato do fundo, mesa por classe e por posição) têm período.
 // ─────────────────────────────────────────────────────────────────────────────

@@ -63,7 +63,7 @@ const time = (iso: string | null) =>
     : '—';
 
 /**
- * Dashboard Geral › Operações (pacote dashboard-geral): cada classe já vista chegou,
+ * Dashboard Geral › Operações (pacote dashboard-geral): cada subclasse já vista chegou,
  * conciliou e fechou na data? Cota oficial contra gerencial e as liquidações do dia. A data se
  * escolhe pelo calendário, na linha do título; abre no dia de hoje (pedidos de 16/11 e 26/11/2026).
  */
@@ -116,7 +116,7 @@ function DayBody({ d }: { d: DayView }) {
           {
             label: 'Fechadas',
             value: `${formatNumber(d.por_situacao.validada)} de ${formatNumber(d.total)}`,
-            context: `classes em ${formatDate(d.data)}`,
+            context: `subclasses em ${formatDate(d.data)}`,
           },
           {
             label: 'Não recebidas',
@@ -133,13 +133,13 @@ function DayBody({ d }: { d: DayView }) {
 
       <Card
         title="Carteiras do dia"
-        description="Cada classe já vista: recebida, conciliada e fechada? A que nunca teve carteira não aparece."
+        description="Cada subclasse já vista: recebida, conciliada e fechada? A que nunca teve carteira não aparece."
       >
         <table className="w-full text-body-md">
-          <caption className="sr-only">Fechamento por classe</caption>
+          <caption className="sr-only">Fechamento por subclasse</caption>
           <thead>
             <tr className="border-b border-hairline text-left text-caption text-ink-mute">
-              <th className="py-1 font-normal">Fundo e classe</th>
+              <th className="py-1 font-normal">Fundo e subclasse</th>
               <th className="py-1 font-normal">Situação</th>
               <th className="py-1 font-normal">Enquadramento</th>
               <th className="py-1 font-normal">Arquivo</th>

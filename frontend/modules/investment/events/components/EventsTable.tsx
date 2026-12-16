@@ -30,7 +30,7 @@ function annulledText(event: QuotaEvent): string {
   return `Anulado em ${formatInstant(event.anulado_em)}${by}${why}`;
 }
 
-/** Os eventos da classe, ativos ou anulados, com as ações de editar e excluir. */
+/** Os eventos da subclasse, ativos ou anulados, com as ações de editar e excluir. */
 export function EventsTable({
   events,
   canWrite,
@@ -40,7 +40,7 @@ export function EventsTable({
 }: EventsTableProps) {
   return (
     <DataTable<QuotaEvent>
-      caption="Eventos de cota da classe"
+      caption="Eventos de cota da subclasse"
       rows={events}
       getRowKey={(row) => row.id}
       maxHeight={480}

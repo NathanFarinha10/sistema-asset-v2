@@ -1,7 +1,7 @@
 import type { ClassKind } from '../types/fundStructure.types';
 
 /**
- * Tipo **sugerido** da classe pelo nome (`inferClassKind`): "… SUB", "… MZ", "SENIOR". É só
+ * Tipo **sugerido** da subclasse pelo nome (`inferClassKind`): "… SUB", "… MZ", "SENIOR". É só
  * palpite: o tipo do FII HIGH na ficha antiga estava invertido, e por isso o cadastro novo
  * pede o tipo confirmado (pacote cadastro-mestre, Armadilha 1 e "Não trazer").
  */
@@ -14,7 +14,7 @@ export function suggestClassKind(name: string): Exclude<ClassKind, 'unica'> | nu
 }
 
 /**
- * Nome da classe para leitura: "Senior I", "Mezanino I", "Subordinada". Vem do nome que a
+ * Nome da subclasse para leitura: "Senior I", "Mezanino I", "Subordinada". Vem do nome que a
  * fonte usa ("FII HIGH SENIOR II", "FII HIGH MZ"), sem o nome do fundo.
  */
 export function classDisplayName(kind: ClassKind, sourceName: string): string {

@@ -1,9 +1,9 @@
 /**
  * Motor de viabilidade de novos fundos (ADR 0008: função pura, metodologia versionada). Projeta
- * mês a mês a captação por classe, a carteira (vários ativos com rentabilidade própria), o caixa,
- * as perdas e a valorização, as taxas e os custos, a cascata entre as classes (sênior →
+ * mês a mês a captação por subclasse, a carteira (vários ativos com rentabilidade própria), o caixa,
+ * as perdas e a valorização, as taxas e os custos, a cascata entre as subclasses (sênior →
  * mezanino → subordinada) e a distribuição. Devolve a DRE, o balanço, o fluxo de caixa e os
- * indicadores (retorno por classe e TIR).
+ * indicadores (retorno por subclasse e TIR).
  *
  * Porta de `lib/product-engine.ts` do sistema anterior (pacote oportunidades), com duas
  * metodologias:
@@ -11,7 +11,7 @@
  * - **1.0.0:** igual ao sistema anterior, travada pela simulação real "FIDC High Brave".
  * - **1.1.0:** corrige os quatro defeitos do pacote (decisão do usuário de 16/11/2026):
  *   1. a perda de crédito vale também no FII;
- *   2. o índice de comparação do fundo é o da classe de referência (a única ou a sênior), e
+ *   2. o índice de comparação do fundo é o da subclasse de referência (a única ou a sênior), e
  *      não sempre o CDI;
  *   3. a performance incide sobre o resultado depois das demais despesas, com marca d'água
  *      (o excesso negativo de um mês é compensado antes de cobrar de novo);
@@ -383,7 +383,7 @@ function waterfall(
   return alloc;
 }
 
-/** 1.1.0: o índice do fundo é o da classe de referência (a única ou a sênior). */
+/** 1.1.0: o índice do fundo é o da subclasse de referência (a única ou a sênior). */
 function fundBenchmark(a: ProductAssumptions): { benchmark: Benchmark; annual: number } {
   const ref =
     a.classes.find((c) => c.kind === 'unica') ??
@@ -428,7 +428,7 @@ export function runProjection(
   let performanceCarry = 0;
 
   for (let m = 1; m <= n; m++) {
-    // 1) Captação: cada classe compra cotas na cota corrente.
+    // 1) Captação: cada subclasse compra cotas na cota corrente.
     let inflow = 0;
     const inflowOf = (s: ClassState) =>
       (m === 1 ? s.def.initialCapital : 0) + (m <= s.def.inflowMonths ? s.def.monthlyInflow : 0);

@@ -12,7 +12,7 @@ import {
 } from '../utils/assetEvents';
 
 /**
- * Operação › Backoffice › Eventos, fase B: eventos de ativos (decisões do usuário de
+ * Gestão › Backoffice › Eventos, fase B: eventos de ativos (decisões do usuário de
  * 15/11/2026). Um evento por ativo; lançar e anular pedem a aprovação de outra pessoa. O evento é
  * só o registro aprovado: nada é lançado em carteira nem em caixa (o livro de transações saiu do
  * sistema em 14/12/2026).

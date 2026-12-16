@@ -224,7 +224,7 @@ function DetailBody({
               },
               {
                 key: 'carteira',
-                header: 'Fundo › classe',
+                header: 'Fundo › subclasse',
                 render: (row) => observationScope(row.fundo, row.classe),
               },
             ]}

@@ -34,7 +34,7 @@ export interface CategoryEvidence {
  * do fluxo "Novo instrumento" e da carga inicial; quem confirma é o cadastro.
  *
  * A ordem importa: caixa, imóvel, título público, derivativo, opção; depois crédito pela
- * ficha e pela sigla; cota pela ficha e pelo nome; ação com ticker; o resto da classe
+ * ficha e pela sigla; cota pela ficha e pelo nome; ação com ticker; o resto da subclasse
  * "ação" é participação societária.
  */
 export function suggestCategory(evidence: CategoryEvidence): InstrumentCategory {

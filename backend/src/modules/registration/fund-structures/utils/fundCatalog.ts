@@ -3,7 +3,7 @@ import type { FundSnapshot } from '../repositories/fundReadRepository';
 /**
  * Pendências do cadastro de fundos que o próprio dado mostra:
  * - `sem_gestora`: nem ficha, nem carteira, nem nome único resolveram a gestora (§24);
- * - `tipo_de_classe_sugerido`: alguma classe tem o tipo só pelo nome, sem confirmação;
+ * - `tipo_de_classe_sugerido`: alguma subclasse tem o tipo só pelo nome, sem confirmação;
  * - `sem_tipo_anbima`: o tipo do fundo no leiaute ANBIMA não veio de fonte nenhuma.
  */
 export const FUND_ISSUES = ['sem_gestora', 'tipo_de_classe_sugerido', 'sem_tipo_anbima'] as const;
@@ -17,7 +17,7 @@ export function fundIssues(fund: FundSnapshot): FundIssue[] {
   return issues;
 }
 
-/** A classe já tinha encerrado na data de referência? */
+/** A subclasse já tinha encerrado na data de referência? */
 export const isClassClosed = (fundClass: { validTo: Date | null }, validAt: Date): boolean =>
   fundClass.validTo !== null && fundClass.validTo.getTime() <= validAt.getTime();
 
@@ -36,7 +36,7 @@ export interface FundFilter {
 export type FundCatalogItem = FundSnapshot & { issues: FundIssue[] };
 
 /**
- * A lista de fundos: busca por nome, CNPJ, ISIN de classe ou nome em qualquer fonte; filtro
+ * A lista de fundos: busca por nome, CNPJ, ISIN de subclasse ou nome em qualquer fonte; filtro
  * por gestora e pendência. São dezenas de fundos: a lista vem inteira, ordenada pelo nome.
  */
 export function fundCatalog(

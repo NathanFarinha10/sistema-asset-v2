@@ -34,7 +34,7 @@ function statusPill(status: ProvisionStatus | null): ReactNode {
 }
 
 /**
- * As provisões da carteira contra as da anterior da mesma classe, por código e linha a linha. O
+ * As provisões da carteira contra as da anterior da mesma subclasse, por código e linha a linha. O
  * que sumiu não é dito pagamento: é só a diferença entre duas carteiras. Quem pode editar o
  * cadastro dá ao código a identificação que o analista lê (o código tem outro significado em cada
  * administrador), e ele vale para o fundo em todas as datas.
@@ -128,7 +128,7 @@ export function ProvisionsPanel({
         </p>
       ) : (
         <p className="text-body-md text-ink-mute">
-          Esta classe não tem carteira anterior para comparar.
+          Esta subclasse não tem carteira anterior para comparar.
         </p>
       )}
 

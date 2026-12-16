@@ -66,7 +66,7 @@ export function buildFlowBody(
   rules: FundFlows['aceita'],
   today: string
 ): FlowBuild {
-  if (!form.classId) return { ok: false, message: 'Escolha a classe.' };
+  if (!form.classId) return { ok: false, message: 'Escolha a subclasse.' };
   if (!form.settlementDate) return { ok: false, message: 'Informe a data de liquidação.' };
   if (kind === 'resgate' && !form.requestDate) {
     return { ok: false, message: 'Informe a data de solicitação do resgate.' };
@@ -246,7 +246,7 @@ export function filterHistory(
   );
 }
 
-/** As classes em que se pode lançar: as que não foram encerradas. */
+/** As subclasses em que se pode lançar: as que não foram encerradas. */
 export const activeClasses = (fund: FundFlows) => fund.classes.filter((c) => !c.encerrada_em);
 
 export const CONDOMINIUM_LABELS = { aberto: 'Fundo aberto', fechado: 'Fundo fechado' } as const;

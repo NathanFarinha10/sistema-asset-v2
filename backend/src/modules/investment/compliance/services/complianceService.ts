@@ -31,7 +31,7 @@ import {
 import { buildPositions } from '@shared/domain/portfolioPositions';
 
 /**
- * Operação › Controle › Enquadramento (pacote controle; decisões do usuário de 13/11/2026). Um
+ * Gestão › Controle › Enquadramento (pacote controle; decisões do usuário de 13/11/2026). Um
  * motor de regras só, o do pré-trade; a execução é gravada; a regra fora do limite vira
  * rompimento com "desde quando" e pendência na fila de risco e compliance; a exceção pede a
  * aprovação de outra pessoa e tem validade.
@@ -148,7 +148,7 @@ async function scopes(now: Date): Promise<Scope[]> {
   return list;
 }
 
-/** Avalia uma base numa data. Nulo quando nenhuma classe da base tem carteira até a data. */
+/** Avalia uma base numa data. Nulo quando nenhuma subclasse da base tem carteira até a data. */
 async function evaluate(scope: Scope, date: string, registered: StoredRule[]) {
   const loaded = await Promise.all(
     scope.classes.map((c) => repository.latestPortfolio(c.classId, date)),
@@ -177,7 +177,7 @@ async function evaluate(scope: Scope, date: string, registered: StoredRule[]) {
   const assessment = assess({ rules, positions: built.positions, netAssets });
 
   const className = (classId: string) =>
-    scope.classes.find((c) => c.classId === classId)?.className ?? 'Classe';
+    scope.classes.find((c) => c.classId === classId)?.className ?? 'Subclasse';
   const warnings: { kind: string; text: string; count: number | null; value: number | null }[] = [
     ...assessment.warnings.map((w: AssessmentWarning) => ({ ...w })),
   ];
@@ -210,7 +210,7 @@ async function evaluate(scope: Scope, date: string, registered: StoredRule[]) {
   if (built.intraFund.count > 0) {
     warnings.push({
       kind: 'cota_do_proprio_fundo',
-      text: `${built.intraFund.count} cota(s) de classes do próprio fundo ficaram de fora: na base "fundo inteiro" elas são o passivo, não um ativo.`,
+      text: `${built.intraFund.count} cota(s) de subclasses do próprio fundo ficaram de fora: na base "fundo inteiro" elas são o passivo, não um ativo.`,
       count: built.intraFund.count,
       value: Math.round(built.intraFund.value * 100) / 100,
     });
@@ -222,7 +222,7 @@ const subjectLabel = (scope: Pick<Scope, 'fundName' | 'className'>) =>
   scope.className ? `${scope.fundName} › ${scope.className}` : `${scope.fundName} (fundo inteiro)`;
 
 export const complianceService = {
-  /** As bases (classe ou fundo), com a última execução e os rompimentos de cada uma. */
+  /** As bases (subclasse ou fundo), com a última execução e os rompimentos de cada uma. */
   async overview(now = new Date()) {
     const [list, runs, breaches] = await Promise.all([
       scopes(now),
@@ -442,7 +442,7 @@ export const complianceService = {
       throw new AppError('Fundo não encontrado.', 404, { code: 'FUNDO_NAO_ENCONTRADO' });
     }
     if (input.classId && !(await repository.classOfFund(input.classId, input.fundId))) {
-      throw new AppError('A classe não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+      throw new AppError('A subclasse não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
     }
     const target = normalizeTarget(input.kind, input.target);
     return repository.createRule({

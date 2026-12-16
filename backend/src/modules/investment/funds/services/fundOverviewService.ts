@@ -44,10 +44,10 @@ const feeAsOf = (month: string, params: { today: string; knownAt: Date }): AsOf 
   return { validAt: new Date(`${validAt}T00:00:00.000Z`), knownAt: params.knownAt };
 };
 
-/** A classe é do fundo? Senão, 404. */
+/** A subclasse é do fundo? Senão, 404. */
 async function assertClassOfFund(classId: string, fundId: string): Promise<void> {
   if (!(await repository.classBelongsToFund(classId, fundId))) {
-    throw new AppError('Classe não encontrada neste fundo.', 404, {
+    throw new AppError('Subclasse não encontrada neste fundo.', 404, {
       code: 'CLASSE_NAO_ENCONTRADA',
     });
   }
@@ -57,7 +57,7 @@ async function assertClassOfFund(classId: string, fundId: string): Promise<void>
  * Reconhece, pelo cadastro de hoje, a cota de fundo que o XML mandou com ISIN de preenchimento
  * (`BR0000000000`): o CNPJ do fundo investido identifica o papel quando o cadastro tem uma cota só
  * dele. Nada é gravado; só a leitura passa a saber de quem é a linha (a mesma regra da ingestão,
- * em `shared/domain/identity`). Com várias classes no mesmo CNPJ, a linha segue sem instrumento.
+ * em `shared/domain/identity`). Com várias subclasses no mesmo CNPJ, a linha segue sem instrumento.
  */
 async function withQuotaInstruments<
   L extends {
@@ -109,7 +109,7 @@ async function overview(rows: repository.FundRow[], date: string, asOf: AsOf) {
     repository.latestPositions(classIds, date, asOf.knownAt, OFFICIAL_SOURCES),
   ]);
   return rows.map((fund) => {
-    // Classe encerrada sem carteira não pesa no total; a que ainda existe pesa.
+    // Subclasse encerrada sem carteira não pesa no total; a que ainda existe pesa.
     const classes = fund.classes
       .filter((c) => !c.closed || latest.has(c.id))
       .map((c) => {
@@ -195,7 +195,7 @@ export const fundOverviewService = {
     return overview(rows, params.date, params.asOf);
   },
 
-  /** Um fundo, com as últimas carteiras de cada classe (o histórico curto). */
+  /** Um fundo, com as últimas carteiras de cada subclasse (o histórico curto). */
   async detail(params: { fundId: string; date: string; asOf: AsOf; history: number }) {
     const [fund] = await overview(
       await repository.funds(params.asOf, params.fundId),
@@ -233,8 +233,8 @@ export const fundOverviewService = {
   },
 
   /**
-   * A evolução do PL e da cota de cada classe até o dia (Panorama do fundo), com os pagamentos
-   * ao cotista do período. A classe encerrada só entra se teve carteira.
+   * A evolução do PL e da cota de cada subclasse até o dia (Panorama do fundo), com os pagamentos
+   * ao cotista do período. A subclasse encerrada só entra se teve carteira.
    */
   async evolution(params: { fundId: string; date: string; asOf: AsOf }) {
     const [fund] = await repository.funds(params.asOf, params.fundId);
@@ -265,7 +265,7 @@ export const fundOverviewService = {
   },
 
   /**
-   * A Análise de uma classe (pacote pagina-fundo): a Composição e os Vencimentos da última
+   * A Análise de uma subclasse (pacote pagina-fundo): a Composição e os Vencimentos da última
    * carteira até o dia. O segmento e o emissor vêm do cadastro quando o ativo tem instrumento;
    * senão, do arquivo.
    */
@@ -273,7 +273,7 @@ export const fundOverviewService = {
     const [fund] = await repository.funds(params.asOf, params.fundId);
     const klass = fund?.classes.find((c) => c.id === params.classId);
     if (!fund || !klass) {
-      throw new AppError('Classe não encontrada neste fundo nesta data.', 404, {
+      throw new AppError('Subclasse não encontrada neste fundo nesta data.', 404, {
         code: 'CLASSE_NAO_ENCONTRADA',
       });
     }
@@ -324,7 +324,7 @@ export const fundOverviewService = {
   /**
    * O preço médio por ativo da carteira escolhida (Carteira › Preço Médio): para cada ativo do
    * cadastro, a quantidade, o custo médio que o motor chegou e de onde saiu, mais os lançamentos do
-   * analista na classe (os anulados também). Só lê: o custo é do motor `positionCost`.
+   * analista na subclasse (os anulados também). Só lê: o custo é do motor `positionCost`.
    */
   async costAnchors(params: { fundId: string; positionId: string; knownAt: Date }) {
     const r = await fundOverviewService.dayPortfolio(params);
@@ -441,7 +441,7 @@ export const fundOverviewService = {
   },
 
   /**
-   * As provisões da carteira contra as da anterior da mesma classe, por código e linha a linha,
+   * As provisões da carteira contra as da anterior da mesma subclasse, por código e linha a linha,
    * com a identificação que o analista deu a cada código (pacote taxas-provisoes-extrato, regras 11 e
    * 14). Pura: só compara, nunca deduz pagamento. Sem carteira anterior, vêm só as provisões do
    * dia.
@@ -494,7 +494,7 @@ export const fundOverviewService = {
   },
 
   /**
-   * A comparação da carteira com a anterior da mesma classe (pacote taxas-provisoes-extrato,
+   * A comparação da carteira com a anterior da mesma subclasse (pacote taxas-provisoes-extrato,
    * "Comparação D-1"). Pura: só compara linhas, nunca deduz operação.
    */
   async comparison(params: { fundId: string; positionId: string; knownAt: Date }) {
@@ -533,7 +533,7 @@ export const fundOverviewService = {
   },
 
   /**
-   * As taxas de administração e gestão apropriadas na competência da classe (a simulação: taxa
+   * As taxas de administração e gestão apropriadas na competência da subclasse (a simulação: taxa
    * cadastrada × PL de base). O motor é `@shared/domain/feeEngine`; aqui só se juntam as entradas.
    */
   async classFees(params: {
@@ -563,7 +563,7 @@ export const fundOverviewService = {
   },
 
   /**
-   * As diferenças de quantidade entre carteiras vizinhas da classe num mês. Cada carteira do mês
+   * As diferenças de quantidade entre carteiras vizinhas da subclasse num mês. Cada carteira do mês
    * é comparada com a anterior que existe; o que mudou de quantidade vira uma linha. Não são
    * operações: servem para investigar o que não tem boleta nem evento.
    */

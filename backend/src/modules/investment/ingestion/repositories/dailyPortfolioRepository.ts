@@ -113,7 +113,7 @@ export function voidPublishedReview(id: string, by: string, reason: string, now:
   });
 }
 
-/** Há carteira oficial (versão vigente) da classe nesse dia? */
+/** Há carteira oficial (versão vigente) da subclasse nesse dia? */
 export async function hasPublishedPosition(classId: string, date: string): Promise<boolean> {
   const count = await prisma.adminPosition.count({
     where: { classId, positionDate: day(date), status: 'publicada', knownTo: null },
@@ -155,7 +155,7 @@ export async function instrumentsByIds(ids: string[]) {
 }
 
 /**
- * As boletas registradas da classe que a carteira do dia deveria mostrar: as feitas depois da
+ * As boletas registradas da subclasse que a carteira do dia deveria mostrar: as feitas depois da
  * carteira anterior publicada, até o dia (sem carteira anterior, só as do próprio dia). As mais
  * antigas continuam visíveis na página de Boletas.
  */

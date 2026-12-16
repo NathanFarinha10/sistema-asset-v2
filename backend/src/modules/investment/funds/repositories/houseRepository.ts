@@ -25,7 +25,7 @@ export interface HousePoint {
   administratorName: string | null;
 }
 
-/** Cada carteira de classe casada com o cadastro, a de cada fonte e dia. */
+/** Cada carteira de subclasse casada com o cadastro, a de cada fonte e dia. */
 export async function points(knownAt: Date): Promise<HousePoint[]> {
   const rows = await prisma.adminPosition.findMany({
     where: {
@@ -51,7 +51,7 @@ export async function points(knownAt: Date): Promise<HousePoint[]> {
       administratorName: true,
     },
   });
-  // No mesmo dia e classe, duas fontes: a conhecida por último (como o cadastro de carteiras).
+  // No mesmo dia e subclasse, duas fontes: a conhecida por último (como o cadastro de carteiras).
   const byClassDay = new Map<string, HousePoint>();
   for (const r of rows) {
     if (!r.classId || !r.fundId) continue;
@@ -159,7 +159,7 @@ export async function capturedFlows(from: string, to: string): Promise<CapturedF
   }));
 }
 
-/** O nome de cada classe e, se encerrada no cadastro, desde quando. */
+/** O nome de cada subclasse e, se encerrada no cadastro, desde quando. */
 export async function classNames(
   classIds: string[],
 ): Promise<Map<string, { name: string; closedOn: string | null }>> {

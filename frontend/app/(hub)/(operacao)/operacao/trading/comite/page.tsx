@@ -13,7 +13,7 @@ import { todayIso } from '@/shared/lib/urlContext';
 
 const ROUTE = '/operacao/trading/comite';
 
-/** Operação › Trading › Comitê e Pareceres: as atas e os pareceres do gestor, por fundo. */
+/** Gestão › Trading › Comitê e Pareceres: as atas e os pareceres do gestor, por fundo. */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

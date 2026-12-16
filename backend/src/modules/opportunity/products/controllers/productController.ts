@@ -9,7 +9,7 @@ const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 const METHODOLOGY_NOTES: Record<string, string> = {
   '1.0.0': 'Igual ao sistema anterior (gabarito: FIDC High Brave).',
   '1.1.0':
-    "Corrige a 1.0.0: perda também no FII, índice do fundo pela classe de referência, performance depois das despesas com marca d'água e perda além da subordinada atingindo a mezanino e a sênior.",
+    "Corrige a 1.0.0: perda também no FII, índice do fundo pela subclasse de referência, performance depois das despesas com marca d'água e perda além da subordinada atingindo a mezanino e a sênior.",
 };
 
 /** Oportunidades › Novos Produtos: as simulações, com a última versão resumida. */

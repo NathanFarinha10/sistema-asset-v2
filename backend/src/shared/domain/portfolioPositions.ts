@@ -17,7 +17,7 @@ export const SECURITIZED_CATEGORIES = ['cri', 'cra'];
  * declarado aqui, e não deduzido (decisões do usuário de 13/11/2026):
  * - o segmento é o da categoria do cadastro; sem cadastro, o do bloco do arquivo;
  * - o emissor é o do cadastro; sem cadastro, o do arquivo;
- * - a cota de fundo é emissor por classe investida (cada instrumento de cota é um emissor), e
+ * - a cota de fundo é emissor por subclasse investida (cada instrumento de cota é um emissor), e
  *   não por CNPJ: a Senior V e a Subordinada do mesmo fundo não somam;
  * - o emissor de CRI e CRA é a securitizadora, e a posição leva a marca;
  * - os lotes do mesmo instrumento somam na regra por ativo;
@@ -32,7 +32,7 @@ export interface PortfolioLine {
   issuerCnpj: string | null;
   indexer: string | null;
   marketValue: number;
-  /** `propria` ou `participacao_intra_fundo` (a cota de uma classe do próprio fundo). */
+  /** `propria` ou `participacao_intra_fundo` (a cota de uma subclasse do próprio fundo). */
   exposure: string;
   instrumentId: string | null;
 }
@@ -56,7 +56,7 @@ export interface BuiltPositions {
   positions: CompliancePosition[];
   /** Blocos do arquivo que não estão na tabela de segmentos: a linha fica de fora, com aviso. */
   unknownBlocks: string[];
-  /** Cotas de classes do próprio fundo deixadas de fora (só na base "fundo"). */
+  /** Cotas de subclasses do próprio fundo deixadas de fora (só na base "fundo"). */
   intraFund: { count: number; value: number };
 }
 

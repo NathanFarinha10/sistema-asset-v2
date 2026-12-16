@@ -12,12 +12,12 @@ export interface SimulatorScenariosProps {
   onOpen: (scenario: Scenario) => void;
 }
 
-/** Os cenários salvos da classe: abrir leva as operações e os fluxos para o editor. */
+/** Os cenários salvos da subclasse: abrir leva as operações e os fluxos para o editor. */
 export function SimulatorScenarios({ state, selectedId, onOpen }: SimulatorScenariosProps) {
   return (
-    <Card title="Cenários salvos" description="Da classe escolhida.">
+    <Card title="Cenários salvos" description="Da subclasse escolhida.">
       {state === null ? (
-        <p className="text-body-md text-ink-mute">Escolha uma classe para ver os cenários.</p>
+        <p className="text-body-md text-ink-mute">Escolha uma subclasse para ver os cenários.</p>
       ) : null}
       {state?.status === 'loading' ? (
         <p role="status" className="text-body-md text-ink-mute">
@@ -31,7 +31,7 @@ export function SimulatorScenarios({ state, selectedId, onOpen }: SimulatorScena
       ) : null}
       {state?.status === 'ready' && state.data.length === 0 ? (
         <p className="text-body-md text-ink-mute">
-          Nenhum cenário salvo para esta classe. Monte as operações e use Salvar cenário.
+          Nenhum cenário salvo para esta subclasse. Monte as operações e use Salvar cenário.
         </p>
       ) : null}
       {state?.status === 'ready' && state.data.length > 0 ? (

@@ -425,3 +425,9 @@ o usuário escolheu **ficar sem tela de emissor por ora**, em vez de recriá-la 
 - **Fica sem tela a leitura e a edição do emissor** (nome, grupo, setor, rating), e a pendência
   "Emissor sem nome" passa a abrir a lista de Ativos, sem lugar onde resolver. Volta quando houver
   quem a use, provavelmente como página de Cadastro.
+
+## Adendo de 16/12/2026: a estrutura do fundo se chama subclasse
+
+- **Nomenclatura oficial:** as estruturas do fundo como sênior, mezanino e subordinada são **subclasses**, e não classes. Tudo que o usuário lê (telas, relatório em PDF, Excel, mensagens de erro, descrições da API e documentação) passou a dizer "subclasse" onde antes dizia "classe" do fundo.
+- **Fica como está:** "**classe única**" (termo da CVM e nome que vem de importações), "**classe de ativo**" (a taxonomia de ativos), "classe ANBIMA" e "classe de cotas". Como a taxonomia de ativos já tinha "subclasse de ativo", sempre que o texto falar da taxonomia, a palavra vem por extenso: "subclasse de ativo".
+- **Não mudou, de propósito:** o código (`FundClass`, `classId`), as tabelas, os campos e parâmetros do contrato da API (`classe`, `classe_id`, `classes`) e os caminhos de URL da tela (`/classes/`, `?classe=`). Trocá-los quebraria links salvos e o contrato com quem consome a API; entra numa entrega à parte, se for desejado.

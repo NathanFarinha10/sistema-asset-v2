@@ -34,7 +34,7 @@ import {
 
 /**
  * Resultados › Demonstrações (pacote pagina-fundo). Todos leem; criar e editar modelo, atribuí-lo à
- * classe, apurar, editar, recalcular, fechar e reabrir pedem `gerir_demonstracoes`.
+ * subclasse, apurar, editar, recalcular, fechar e reabrir pedem `gerir_demonstracoes`.
  */
 export const statementsRouter = Router();
 

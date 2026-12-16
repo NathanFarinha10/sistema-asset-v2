@@ -6,7 +6,7 @@ import { getDay, getUpcoming } from './controllers/closingController';
 import { dayQuerySchema, upcomingQuerySchema } from './schemas/closingSchemas';
 
 /**
- * Operação › Backoffice › Fechamento do dia e Dashboard Geral › Dia da operação (pacote
+ * Gestão › Backoffice › Fechamento do dia e Dashboard Geral › Dia da operação (pacote
  * dashboard-geral). Só leitura.
  */
 export const closingRouter = Router();

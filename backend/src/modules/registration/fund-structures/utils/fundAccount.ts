@@ -14,7 +14,7 @@ export const ACCOUNT_KINDS = [
 export const ACCOUNT_TYPES = ['corrente', 'investimento', 'pagamento'] as const;
 
 export interface AccountFields {
-  /** A classe titular; nula = do fundo. */
+  /** A subclasse titular; nula = do fundo. */
   classId: string | null;
   label: string;
   kind: string;
@@ -38,11 +38,11 @@ const refuse = (code: string, message: string): AccountCheck => ({ ok: false, co
 
 /**
  * A conta faz sentido? A conta bancária pede banco, agência e número; a conta no exterior pede o
- * identificador (IBAN ou SWIFT). A classe titular tem de ser do mesmo fundo.
+ * identificador (IBAN ou SWIFT). A subclasse titular tem de ser do mesmo fundo.
  */
 export function checkAccount(fields: AccountFields, fundClassIds: readonly string[]): AccountCheck {
   if (fields.classId && !fundClassIds.includes(fields.classId)) {
-    return refuse('CLASSE_DE_OUTRO_FUNDO', 'A classe titular não é deste fundo.');
+    return refuse('CLASSE_DE_OUTRO_FUNDO', 'A subclasse titular não é deste fundo.');
   }
   if (fields.kind === 'bancaria' && (!fields.bankCode || !fields.branch || !fields.accountNumber)) {
     return refuse(

@@ -16,7 +16,7 @@ export interface EventsWorkspaceProps {
 }
 
 /**
- * Operação › Backoffice › Eventos. Fase A: eventos de cota por classe. Fase B (`?aba=ativos`):
+ * Gestão › Backoffice › Eventos. Fase A: eventos de cota por subclasse. Fase B (`?aba=ativos`):
  * eventos de ativos (rendimento, juros, amortização, vencimento). Em ambas o evento é
  * registrado e aprovado, nunca inferido da queda do preço.
  */

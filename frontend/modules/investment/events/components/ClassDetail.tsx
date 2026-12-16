@@ -50,9 +50,9 @@ export interface ClassDetailProps {
   canWrite: boolean;
   type: TypeFilter;
   situation: Situation;
-  /** Endereço da lista de classes ("← Todas as classes"); sem ele, não há volta. */
+  /** Endereço da lista de subclasses ("← Todas as subclasses"); sem ele, não há volta. */
   backHref?: string;
-  /** Dentro da página do fundo: sem o link de volta nem o título da classe. */
+  /** Dentro da página do fundo: sem o link de volta nem o título da subclasse. */
   embedded?: boolean;
   go: (change: Record<string, string | null>) => void;
   /** Um pedido foi enviado: a visão recarrega. */
@@ -86,7 +86,7 @@ function Figure({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** A classe aberta: retorno com e sem eventos, gráfico das cotas e eventos. */
+/** A subclasse aberta: retorno com e sem eventos, gráfico das cotas e eventos. */
 export function ClassDetail({
   classId,
   version,
@@ -115,7 +115,7 @@ export function ClassDetail({
         href={backHref}
         className="text-body-md text-primary underline-offset-2 hover:underline"
       >
-        ← Todas as classes
+        ← Todas as subclasses
       </Link>
     );
 
@@ -162,7 +162,7 @@ export function ClassDetail({
 
       {missingReturn ? (
         <PartialDataBanner>
-          O retorno desta classe ainda não pôde ser calculado com a série atual.
+          O retorno desta subclasse ainda não pôde ser calculado com a série atual.
         </PartialDataBanner>
       ) : null}
       {pending > 0 ? (
@@ -177,7 +177,7 @@ export function ClassDetail({
       <Section title="Cota do arquivo e cota ajustada">
         {detail.serie.length === 0 ? (
           <EmptyState title="Sem série de cotas">
-            Esta classe ainda não tem cotas importadas dos arquivos do administrador.
+            Esta subclasse ainda não tem cotas importadas dos arquivos do administrador.
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-4 shadow-level-1">
@@ -227,8 +227,8 @@ export function ClassDetail({
           canWrite={canWrite}
           emptyMessage={
             situation === 'anulados'
-              ? 'Nenhum evento anulado nesta classe.'
-              : 'Nenhum evento ativo nesta classe.'
+              ? 'Nenhum evento anulado nesta subclasse.'
+              : 'Nenhum evento ativo nesta subclasse.'
           }
           onEdit={setEditTarget}
           onDelete={setAnnulTarget}

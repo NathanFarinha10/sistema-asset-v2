@@ -38,19 +38,19 @@ export const SOURCES: SourceContract[] = [
     id: 'xml_anbima',
     name: 'XML ANBIMA do administrador',
     status: 'em_uso',
-    brings: 'Carteira, PL, cota, provisões e despesas de cada classe, com o cabeçalho do fundo.',
+    brings: 'Carteira, PL, cota, provisões e despesas de cada subclasse, com o cabeçalho do fundo.',
     cadence: 'D+1, com atrasos',
     role: 'ABOR: conferência e carimbo de oficial. Não é a origem da posição (ADR 0003).',
     ownerArea: 'backoffice',
-    entry: 'Envio em Operação › Backoffice › Ingestão; o arquivo bruto é guardado pelo hash.',
+    entry: 'Envio em Gestão › Backoffice › Ingestão; o arquivo bruto é guardado pelo hash.',
     layout:
-      'Arquivo de posição ANBIMA 4.01 (`arquivoposicao_4_01`): um `<fundo>` por classe, com os blocos titpublico, titprivado, acoes, opcoesacoes, cotas, caixa e imoveis.',
+      'Arquivo de posição ANBIMA 4.01 (`arquivoposicao_4_01`): um `<fundo>` por subclasse, com os blocos titpublico, titprivado, acoes, opcoesacoes, cotas, caixa e imoveis.',
     identifierKinds: ['isin', 'cetip', 'ticker', 'matricula', 'rotulo_fonte'],
     precedence: [
       'Nome do fundo: o do cadastro vale sobre o do XML, que trunca e não acompanha mudança de nome.',
       'Gestora, administrador e custodiante: o cabeçalho do XML vale sobre a memória de cálculo; a edição manual vale sobre os dois.',
       'Emissor do papel: o CNPJ de qualquer aparição preenchida; o vazio não apaga o preenchido.',
-      'ISIN: o real vale; o de preenchimento, o do banco e o de classe de fundo em título privado são descartados.',
+      'ISIN: o real vale; o de preenchimento, o do banco e o de subclasse de fundo em título privado são descartados.',
     ],
     health: 'arquivos',
   },
@@ -70,7 +70,7 @@ export const SOURCES: SourceContract[] = [
     precedence: [
       'Nome do fundo: a ficha vale sobre a lâmina da memória, que vale sobre o XML.',
       'O rótulo da memória só casa com o rótulo da própria memória: o texto livre muda de planilha para planilha.',
-      'Classe: reconhecida pela cota e pelo PL, nunca pela quantidade.',
+      'Subclasse: reconhecida pela cota e pelo PL, nunca pela quantidade.',
     ],
     health: 'arquivos',
   },
@@ -101,7 +101,7 @@ export const SOURCES: SourceContract[] = [
     role: 'Correção e complemento, sempre com autor e histórico.',
     ownerArea: 'backoffice',
     entry:
-      'As telas de escrita; unir, separar, estornar e mudar tipo de classe passam por aprovação.',
+      'As telas de escrita; unir, separar, estornar e mudar tipo de subclasse passam por aprovação.',
     layout: 'Os formulários da plataforma, validados na borda.',
     identifierKinds: ['isin', 'cetip', 'ticker', 'matricula', 'selic_vencimento'],
     precedence: [
@@ -204,7 +204,7 @@ export const SOURCES: SourceContract[] = [
     // Acompanhar o lastro é Monitoramento (26/11/2026).
     ownerArea: 'monitoramento',
     entry:
-      'Envio em Operação › Lastros (POST /investment/underlyings/servicer-files) ou por `npm run investment:ingest-servicer`; o arquivo bruto é guardado pelo hash e o mapeamento confirmado, lembrado.',
+      'Envio em Gestão › Lastros (POST /investment/underlyings/servicer-files) ou por `npm run investment:ingest-servicer`; o arquivo bruto é guardado pelo hash e o mapeamento confirmado, lembrado.',
     layout:
       'CSV (ponto e vírgula; o Excel não é lido): código da servicer, saldo devedor e data-base, mais veículo, devedor, garantia, valor vencido, dias de atraso, parcelas, behavior 30/60/90, taxa, indexador, duration, vencimento, emissão e CETIP. A coluna se acha pelo nome e o mapeamento é confirmado por quem envia.',
     identifierKinds: ['rotulo_fonte', 'cetip'],

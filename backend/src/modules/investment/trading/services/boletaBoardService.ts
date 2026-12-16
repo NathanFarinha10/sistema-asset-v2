@@ -19,7 +19,7 @@ const shift = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /**
- * O quadro de boletas (Operação › Trading › Boletas): as compras e vendas registradas, de todos os
+ * O quadro de boletas (Gestão › Trading › Boletas): as compras e vendas registradas, de todos os
  * fundos, com a liquidação e a operação da esteira de cada boleta. Só leitura: a operação liga a
  * boleta na conferência.
  */

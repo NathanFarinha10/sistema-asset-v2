@@ -36,14 +36,14 @@ export interface FundPl {
 }
 
 /**
- * Cadastro › Fundos: cada fundo com tipo (FII, Multimercado...), gestora, administrador, classes
+ * Cadastro › Fundos: cada fundo com tipo (FII, Multimercado...), gestora, administrador, subclasses
  * ativas e PL. São poucos: a lista
  * não tem busca, filtro nem coluna de pendência (pedidos de 27/11/2026), e o nome vai sempre em
- * maiúsculas. A linha abre o fundo num painel lateral com a estrutura de classes, taxas, contas,
+ * maiúsculas. A linha abre o fundo num painel lateral com a estrutura de subclasses, taxas, contas,
  * documentos e histórico.
  */
 export interface FundCatalogProps {
-  /** Criar e editar fundo e classe (`editar_cadastro`). */
+  /** Criar e editar fundo e subclasse (`editar_cadastro`). */
   canEdit: boolean;
   /** O PL de cada fundo, quando a casca o traz. */
   pl?: FundPl;
@@ -124,7 +124,7 @@ export function FundCatalog({ canEdit, pl }: FundCatalogProps) {
                 },
                 {
                   key: 'classes',
-                  header: 'Classes',
+                  header: 'Subclasses',
                   numeric: true,
                   render: (row) => String(row.classes_ativas),
                 },

@@ -38,7 +38,7 @@ export interface SheetActions {
 const label = (labels: Record<string, string>, value: string | null) =>
   value === null ? null : (labels[value] ?? value);
 
-/** O que a classe tem de diferente do fundo, numa linha; vazio = nada. */
+/** O que a subclasse tem de diferente do fundo, numa linha; vazio = nada. */
 function classDifferences(sheet: ClassSheetView): string[] {
   const parts: string[] = [];
   const perf = performanceLabel(sheet.taxa_performance);
@@ -88,9 +88,9 @@ export function SheetTab({ fund, edit }: { fund: FundDetail; edit?: SheetActions
           </div>
         ) : null}
       </PanelSection>
-      <PanelSection title="Ficha de cada classe">
+      <PanelSection title="Ficha de cada subclasse">
         <p className="text-caption text-ink-mute">
-          A classe vale o que o fundo diz, menos o que ela tiver de diferente.
+          A subclasse vale o que o fundo diz, menos o que ela tiver de diferente.
         </p>
         <ul className="flex flex-col gap-2">
           {live.map((c) => {
@@ -108,7 +108,7 @@ export function SheetTab({ fund, edit }: { fund: FundDetail; edit?: SheetActions
                 </span>
                 {edit ? (
                   <Button variant="ghost" onClick={() => edit.classSheet(c)}>
-                    Editar ficha da classe
+                    Editar ficha da subclasse
                   </Button>
                 ) : null}
               </li>
@@ -161,7 +161,7 @@ export function AccountsTab({ fund, edit }: { fund: FundDetail; edit?: SheetActi
               <span className="tnum text-caption text-ink-secondary">{accountLabel(a)}</span>
               <span className="text-caption text-ink-mute">
                 {classOf(a.classe_id)
-                  ? `Titular: classe ${classOf(a.classe_id)}`
+                  ? `Titular: subclasse ${classOf(a.classe_id)}`
                   : 'Titular: o fundo'}
                 {' · '}desde <span className="tnum">{formatDate(a.vigente_desde)}</span>
               </span>

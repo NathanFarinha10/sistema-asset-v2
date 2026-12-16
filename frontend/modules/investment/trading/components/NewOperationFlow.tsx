@@ -71,7 +71,7 @@ const EMPTY: Draft = {
 };
 
 /**
- * Abrir operação (Operação › Trading › Esteira): o fundo e a classe, o ativo, o sentido, o
+ * Abrir operação (Gestão › Trading › Esteira): o fundo e a subclasse, o ativo, o sentido, o
  * valor e a tese. Quem solicita decide se a aprovação vai ao comitê. Antes de abrir, mostra o
  * que vai ficar congelado: a data-base e o PL.
  */
@@ -156,7 +156,7 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
     >
       <div className="flex flex-col gap-4">
         {classes?.status === 'error' ? <ErrorState>{classes.message}</ErrorState> : null}
-        <Field label="Fundo e classe">
+        <Field label="Fundo e subclasse">
           <Select value={draft.classId} onChange={(event) => set({ classId: event.target.value })}>
             <option value="">Escolha…</option>
             {classes?.status === 'ready'
@@ -312,7 +312,7 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
                         : ''}
                     </span>
                   ) : (
-                    'Sem carteira da classe: o pré-trade não roda'
+                    'Sem carteira da subclasse: o pré-trade não roda'
                   ),
                 ],
                 [

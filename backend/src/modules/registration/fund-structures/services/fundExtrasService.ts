@@ -33,7 +33,7 @@ const dayOf = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : n
 
 /**
  * A taxa normal do fundo vai para o campo da ficha que o motor de receita lê (só a taxa normal:
- * a condição dos primeiros meses e as taxas de classe ficam no cronograma). Se a ficha já tem o
+ * a condição dos primeiros meses e as taxas de subclasse ficam no cronograma). Se a ficha já tem o
  * valor, não há o que registrar.
  */
 async function mirrorToFicha(
@@ -128,7 +128,7 @@ export const fundExtrasService = {
       });
     }
     if (input.classId && !(await repository.classBelongsTo(input.classId, fundId))) {
-      throw new AppError('A classe não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+      throw new AppError('A subclasse não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
     }
     const validFrom = input.validFrom ?? dayInSaoPaulo(now);
     const check = checkFee({ ...input, validFrom });

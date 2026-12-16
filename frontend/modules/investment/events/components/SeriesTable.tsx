@@ -21,7 +21,7 @@ export function SeriesTable({ series }: { series: SeriesPoint[] }) {
         rows={rows}
         getRowKey={(row) => row.data}
         maxHeight={360}
-        emptyMessage="Esta classe ainda não tem série de cotas."
+        emptyMessage="Esta subclasse ainda não tem série de cotas."
         columns={[
           { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
           {

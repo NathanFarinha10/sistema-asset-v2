@@ -23,7 +23,7 @@ export interface ClassesTableProps {
   onSelect: (classId: string | null) => void;
 }
 
-/** Uma linha por classe; a linha aberta mostra o detalhe abaixo. */
+/** Uma linha por subclasse; a linha aberta mostra o detalhe abaixo. */
 export function ClassesTable({ classes, selectedId, onSelect }: ClassesTableProps) {
   const rows = sortClasses(classes);
 
@@ -34,11 +34,11 @@ export function ClassesTable({ classes, selectedId, onSelect }: ClassesTableProp
       getRowKey={(row) => row.classe_id}
       selectedKey={selectedId}
       onRowClick={(row) => onSelect(row.classe_id === selectedId ? null : row.classe_id)}
-      emptyMessage="Nenhuma classe cadastrada."
+      emptyMessage="Nenhuma subclasse cadastrada."
       columns={[
         {
           key: 'classe',
-          header: 'Fundo › classe',
+          header: 'Fundo › subclasse',
           render: (row) => (
             <span className="flex flex-col">
               <span>

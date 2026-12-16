@@ -25,7 +25,7 @@ import {
 const loadCatalog = () => getBenchmarks();
 
 export interface BenchmarkModalProps {
-  /** A classe já escolhida (vazia na visão Benchmarks). */
+  /** A subclasse já escolhida (vazia na visão Benchmarks). */
   classId: string;
   onClose: () => void;
   /** O benchmark foi cadastrado: a visão recarrega. */
@@ -38,7 +38,7 @@ interface SubmitState {
   done: boolean;
 }
 
-/** Cadastra o benchmark de uma classe, com a origem. O anterior é encerrado na véspera. */
+/** Cadastra o benchmark de uma subclasse, com a origem. O anterior é encerrado na véspera. */
 export function BenchmarkModal({ classId, onClose, onDone }: BenchmarkModalProps) {
   const remote = useRemote('catalog', loadCatalog);
   const catalog = remote?.status === 'ready' ? remote.data : null;
@@ -87,7 +87,7 @@ export function BenchmarkModal({ classId, onClose, onDone }: BenchmarkModalProps
     <Modal
       open
       title="Cadastrar benchmark"
-      subtitle="O novo benchmark encerra o anterior da classe na véspera."
+      subtitle="O novo benchmark encerra o anterior da subclasse na véspera."
       className="max-w-2xl"
       onClose={onClose}
       footer={
@@ -114,13 +114,13 @@ export function BenchmarkModal({ classId, onClose, onDone }: BenchmarkModalProps
       {catalog ? (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Classe">
+            <Field label="Subclasse">
               <Select
                 value={form.classId}
                 disabled={state.done}
                 onChange={(event) => set('classId', event.target.value)}
               >
-                <option value="">Escolha a classe…</option>
+                <option value="">Escolha a subclasse…</option>
                 {catalog.classes.map((row) => (
                   <option key={row.classe_id} value={row.classe_id}>
                     {classLabel(row.fundo, row.classe)}

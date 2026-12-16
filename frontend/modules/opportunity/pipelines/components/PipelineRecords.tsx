@@ -502,12 +502,12 @@ function ViabilityModal({
       if (term !== null && !Number.isInteger(term)) throw new Error('Prazo: meses inteiros.');
       const input = {
         classes: classes.map((c, index) => {
-          if (!c.nome.trim()) throw new Error(`Classe ${index + 1}: dê um nome.`);
+          if (!c.nome.trim()) throw new Error(`Subclasse ${index + 1}: dê um nome.`);
           return {
             nome: c.nome.trim(),
             tipo: c.tipo,
-            valor_alvo: number(c.target, `Classe ${c.nome}: PL-alvo`),
-            retorno_esperado: number(c.ret, `Classe ${c.nome}: retorno`),
+            valor_alvo: number(c.target, `Subclasse ${c.nome}: PL-alvo`),
+            retorno_esperado: number(c.ret, `Subclasse ${c.nome}: retorno`),
             base_retorno: c.basis.trim() || null,
           };
         }),
@@ -563,23 +563,23 @@ function ViabilityModal({
       }
     >
       <div className="flex flex-col gap-5">
-        <section aria-label="Estrutura de classes" className="flex flex-col gap-3">
-          <h4 className="micro-cap text-ink-mute">Estrutura de classes</h4>
+        <section aria-label="Estrutura de subclasses" className="flex flex-col gap-3">
+          <h4 className="micro-cap text-ink-mute">Estrutura de subclasses</h4>
           {classes.length === 0 ? (
             <p className="text-body-md text-ink-mute">
-              Sem classes: o fundo tem uma só classe, com o retorno de baixo. Inclua as classes
-              quando houver mais de uma (sênior, mezanino, subordinada).
+              Sem subclasses: o fundo tem uma só subclasse, com o retorno de baixo. Inclua as
+              subclasses quando houver mais de uma (sênior, mezanino, subordinada).
             </p>
           ) : null}
           {classes.map((c, index) => (
             <div
               key={c.key}
               role="group"
-              aria-label={`Classe ${index + 1}`}
+              aria-label={`Subclasse ${index + 1}`}
               className="grid grid-cols-1 gap-3 rounded-md border border-hairline p-3 sm:grid-cols-6"
             >
               <div className="sm:col-span-3">
-                <Field label="Nome da classe">
+                <Field label="Nome da subclasse">
                   <TextInput
                     value={c.nome}
                     onChange={(event) => setClass(c.key, { nome: event.target.value })}
@@ -601,7 +601,7 @@ function ViabilityModal({
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                <Field label="PL-alvo da classe (R$)">
+                <Field label="PL-alvo da subclasse (R$)">
                   <TextInput
                     className="tnum"
                     inputMode="decimal"
@@ -632,17 +632,17 @@ function ViabilityModal({
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Retirar a classe ${index + 1}`}
+                  aria-label={`Retirar a subclasse ${index + 1}`}
                   onClick={() => setClasses((list) => list.filter((x) => x.key !== c.key))}
                 >
-                  Retirar classe
+                  Retirar subclasse
                 </Button>
               </div>
             </div>
           ))}
           <div>
             <Button size="sm" variant="secondary" onClick={addClass}>
-              Incluir classe
+              Incluir subclasse
             </Button>
           </div>
         </section>
@@ -791,11 +791,11 @@ export function ViabilitySection({
             ]}
           />
           {current.classes.length > 0 ? (
-            <table className="w-full text-left text-body-md" aria-label="Estrutura de classes">
+            <table className="w-full text-left text-body-md" aria-label="Estrutura de subclasses">
               <thead>
                 <tr className="micro-cap text-ink-mute">
                   <th scope="col" className="py-1 pr-3 font-normal">
-                    Classe
+                    Subclasse
                   </th>
                   <th scope="col" className="py-1 pr-3 font-normal">
                     Tipo
@@ -839,7 +839,7 @@ export function ViabilitySection({
         </>
       ) : (
         <p className="text-body-md text-ink-mute">
-          Ainda sem viabilidade. Anexe o estudo e registre a estrutura de classes, o retorno e o
+          Ainda sem viabilidade. Anexe o estudo e registre a estrutura de subclasses, o retorno e o
           parecer.
         </p>
       )}

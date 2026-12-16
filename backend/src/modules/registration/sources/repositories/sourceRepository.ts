@@ -4,7 +4,7 @@ import type { Correspondence } from '../utils/correspondences';
 
 /**
  * Leitura para Cadastro › Fontes e correspondências. Lê os identificadores de instrumentos,
- * fundos e classes, os arquivos da ingestão, as coletas de mercado e a fila, cada um na sua
+ * fundos e subclasses, os arquivos da ingestão, as coletas de mercado e a fila, cada um na sua
  * tabela, sem importar os módulos donos (modelo de leitura).
  */
 

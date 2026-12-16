@@ -68,7 +68,7 @@ const findNode = (nodes: UnitNode[], id: string): UnitNode | null => {
 };
 
 /**
- * Gestão › Organização (ADR 0012): o organograma do grupo, com gestoras, áreas, pessoas e os
+ * Admin › Organização (ADR 0012): o organograma do grupo, com gestoras, áreas, pessoas e os
  * cargos. Quem tem `editar_organizacao` muda tudo na própria tela.
  */
 export function OrgWorkspace({ canEdit }: { canEdit: boolean }) {

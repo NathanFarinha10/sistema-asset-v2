@@ -10,7 +10,7 @@ const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 const num = (value: { toString(): string } | null): number | null =>
   value === null ? null : Number(value.toString());
 
-/** Cada classe já vista até a data, com a última data de carteira. */
+/** Cada subclasse já vista até a data, com a última data de carteira. */
 export async function knownClasses(upTo: string) {
   const rows = await prisma.adminPosition.findMany({
     where: {
@@ -32,7 +32,7 @@ export async function knownClasses(upTo: string) {
 
 /**
  * A última execução de cada controle por fundo, lida das tabelas deles (sem importar os
- * módulos), e os rompimentos de enquadramento abertos. No Enquadramento, cada base (classe ou
+ * módulos), e os rompimentos de enquadramento abertos. No Enquadramento, cada base (subclasse ou
  * fundo inteiro) tem a sua execução: vale a mais atrasada das bases do fundo.
  */
 export async function controlRuns(fundIds: string[]) {
@@ -234,7 +234,7 @@ export async function fundAgenda(to: string) {
 
 /**
  * Os vencimentos de ativos no intervalo: as linhas próprias da carteira mais recente de cada
- * classe até `upTo` cujo vencimento cai no intervalo.
+ * subclasse até `upTo` cujo vencimento cai no intervalo.
  */
 export async function maturities(upTo: string, from: string, to: string) {
   const latest = await prisma.adminPosition.findMany({

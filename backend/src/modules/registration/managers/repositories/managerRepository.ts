@@ -273,7 +273,7 @@ export async function userNames(ids: (string | null)[]) {
 }
 
 /**
- * Os fundos vigentes que têm esta gestora (pelo CNPJ), com as classes ativas de cada um. É leitura:
+ * Os fundos vigentes que têm esta gestora (pelo CNPJ), com as subclasses ativas de cada um. É leitura:
  * a gestora do fundo se edita na ficha do fundo.
  */
 export async function fundsOfManagers(cnpjs: string[]) {

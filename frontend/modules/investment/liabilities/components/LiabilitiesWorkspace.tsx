@@ -31,8 +31,8 @@ export interface LiabilitiesWorkspaceProps {
 }
 
 /**
- * Operação › Backoffice › Passivo: quem aplicou e resgatou, e o que está para sair. As classes
- * com a cobertura e a concentração, e o detalhe de cotistas e movimentações da classe aberta.
+ * Gestão › Backoffice › Passivo: quem aplicou e resgatou, e o que está para sair. As subclasses
+ * com a cobertura e a concentração, e o detalhe de cotistas e movimentações da subclasse aberta.
  */
 export function LiabilitiesWorkspace({
   title,
@@ -113,7 +113,7 @@ export function LiabilitiesWorkspace({
             />
           ) : (
             <p className="text-caption text-ink-mute">
-              Clique numa classe para ver os cotistas, os papéis sem posição e as movimentações.
+              Clique numa subclasse para ver os cotistas, os papéis sem posição e as movimentações.
             </p>
           )}
         </div>

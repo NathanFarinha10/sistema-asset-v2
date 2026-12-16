@@ -78,7 +78,7 @@ const memoryName = (line: LegacyLine): string | null => {
   return typeof name === 'string' && name.trim() ? name.trim() : null;
 };
 
-/** A classe da carteira: ISIN, chave provisória, decisão registrada ou a classe única do fundo. */
+/** A subclasse da carteira: ISIN, chave provisória, decisão registrada ou a classe única do fundo. */
 export function resolveLegacyClass(
   portfolio: Pick<
     LegacyPortfolio,
@@ -94,7 +94,7 @@ export function resolveLegacyClass(
       : { classId: null, match: 'chave_provisoria_sem_classe', decision: null };
   }
   if (portfolio.classe_chave === '') {
-    // Fundo sem classe no sistema anterior (HIGH Multi): vale a classe única do cadastro.
+    // Fundo sem subclasse no sistema anterior (HIGH Multi): vale a classe única do cadastro.
     return classes.length === 1
       ? { classId: classes[0].classId, match: 'classe_unica', decision: null }
       : { classId: null, match: 'sem_isin', decision: null };

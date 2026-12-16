@@ -18,7 +18,7 @@ import {
 } from '@shared/domain/quotaEvents';
 
 /**
- * Operação › Backoffice › Eventos, fase A: eventos de cota (decisões do usuário de 12/11/2026).
+ * Gestão › Backoffice › Eventos, fase A: eventos de cota (decisões do usuário de 12/11/2026).
  * Lançar e anular pedem a aprovação de outra pessoa; a série só sugere candidatos; os eventos do
  * sistema anterior entram como registrados, marcados como "sem segundo olho". O evento é só o
  * registro aprovado: nada é lançado em carteira nem em caixa (o livro de transações saiu do sistema).
@@ -32,7 +32,7 @@ const eventOpenKey = (id: string) => `anulacao:${id}`;
 const MAX_EVENTS_PER_REQUEST = 1000;
 
 const classNotFound = () =>
-  new AppError('Classe não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
+  new AppError('Subclasse não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
 const br = (iso: string) => iso.split('-').reverse().join('/');
 const brl = (value: number | null) =>
   value === null ? '—' : value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -66,7 +66,7 @@ const describe = (e: EventDraft) =>
     : `${brl(e.amount)}${e.perQuota !== null ? ` (${plain(e.perQuota)} por cota)` : ''}`;
 
 export const quotaEventService = {
-  /** As classes com os eventos, o retorno bruto e o ajustado, e os candidatos da série. */
+  /** As subclasses com os eventos, o retorno bruto e o ajustado, e os candidatos da série. */
   async overview() {
     const [classes, counts, all] = await Promise.all([
       repository.classes(),
@@ -96,7 +96,7 @@ export const quotaEventService = {
     return rows;
   },
 
-  /** A série da classe: a cota do arquivo, a ajustada, os eventos e os candidatos. */
+  /** A série da subclasse: a cota do arquivo, a ajustada, os eventos e os candidatos. */
   async classDetail(classId: string) {
     const label = await labelOf(classId);
     const [series, stored, pendingNew, pendingAnnul, pendingEdit] = await Promise.all([
@@ -133,7 +133,7 @@ export const quotaEventService = {
     };
   },
 
-  /** Lê a lista colada e confere cada linha contra a série e os eventos da classe. */
+  /** Lê a lista colada e confere cada linha contra a série e os eventos da subclasse. */
   async preview(classId: string, kind: 'amortizacao' | 'rendimento', text: string) {
     await labelOf(classId);
     const list = readEventList(text);
@@ -155,7 +155,7 @@ export const quotaEventService = {
     return { lines, errors: list.errors };
   },
 
-  /** Pede o lançamento de um ou mais eventos da classe: outra pessoa aprova. */
+  /** Pede o lançamento de um ou mais eventos da subclasse: outra pessoa aprova. */
   async request(
     classId: string,
     kind: QuotaEventKind,
@@ -233,7 +233,7 @@ export const quotaEventService = {
       },
       after: {
         efeito:
-          'Os eventos passam a valer na cota ajustada da classe: o valor pago deixa de aparecer como perda no retorno. A cota do arquivo não muda.',
+          'Os eventos passam a valer na cota ajustada da subclasse: o valor pago deixa de aparecer como perda no retorno. A cota do arquivo não muda.',
       },
       reason,
       requestedBy: by,
@@ -339,7 +339,7 @@ export const quotaEventService = {
       },
       after: {
         efeito:
-          'O evento atual fica anulado no histórico, com o motivo, e o evento com os dados novos passa a ajustar a cota da classe.',
+          'O evento atual fica anulado no histórico, com o motivo, e o evento com os dados novos passa a ajustar a cota da subclasse.',
       },
       reason,
       requestedBy: by,

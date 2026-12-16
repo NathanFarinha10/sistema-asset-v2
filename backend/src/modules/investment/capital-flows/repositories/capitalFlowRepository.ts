@@ -2,7 +2,7 @@ import { prisma } from '@shared/database/prisma';
 
 /**
  * A captação registrada (`fund_capital_flows`): só se acrescenta; o erro se anula com motivo. O
- * condomínio e as classes vêm do Cadastro, só para leitura.
+ * condomínio e as subclasses vêm do Cadastro, só para leitura.
  */
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -15,7 +15,7 @@ export interface FundInfo {
   classes: { id: string; name: string; closedOn: string | null }[];
 }
 
-/** O fundo como vale hoje no Cadastro: nome, condomínio e as classes (com a data de encerramento). */
+/** O fundo como vale hoje no Cadastro: nome, condomínio e as subclasses (com a data de encerramento). */
 export async function fundInfo(fundId: string): Promise<FundInfo | null> {
   const fund = await prisma.fund.findUnique({
     where: { id: fundId },

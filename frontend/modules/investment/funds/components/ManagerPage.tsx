@@ -97,7 +97,7 @@ function ManagerRegistryTab({ cnpj }: { cnpj: string }) {
             [
               'Fundos no Cadastro',
               <span key="f" className="tnum">
-                {formatNumber(manager.fundos)} ({formatNumber(manager.classes_ativas)} classes
+                {formatNumber(manager.fundos)} ({formatNumber(manager.classes_ativas)} subclasses
                 ativas)
               </span>,
             ],
@@ -183,7 +183,7 @@ export function ManagerPage({
     <div className="flex flex-col gap-6">
       <EntityHeader
         path={[
-          { label: 'Operação', href: '/operacao' },
+          { label: 'Gestão', href: '/operacao' },
           { label: 'Gestoras', href: `/operacao/gestoras${suffix}` },
           { label: mine.nome },
         ]}

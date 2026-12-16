@@ -272,7 +272,7 @@ O nome e o lugar de cada unidade são bitemporais: renomear ou mover fecha o con
 
 ### Classificação de investimento (`registration/classifications`, ADR 0012, fase 2)
 
-"Classe de ativo" é sempre por extenso: "classe" sozinha é a classe do fundo. O nome e o lugar de cada valor são bitemporais; as ligações têm período e se fecham, não se apagam.
+"Classe de ativo" e "subclasse de ativo" são sempre por extenso: "subclasse" sozinha é a subclasse do fundo. O nome e o lugar de cada valor são bitemporais; as ligações têm período e se fecham, não se apagam.
 
 | Tabela                       | O que guarda                                                                                                          | Observação                                                          |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |

@@ -24,7 +24,7 @@ O que já veio em pacotes anteriores, e por isso aqui só se pede o que falta:
 ```markdown
 ## Pedido de base — Controle: Enquadramento, Liquidez e Risco
 
-Estou construindo as três páginas de **Operação › Controle** que faltam na plataforma nova
+Estou construindo as três páginas de **Gestão › Controle** que faltam na plataforma nova
 (domínio `investment`):
 
 | Onde                     | Rota                               | Pergunta                       | Conteúdo                                                                                             |

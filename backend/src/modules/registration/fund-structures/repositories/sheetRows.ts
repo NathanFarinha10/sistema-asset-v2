@@ -2,7 +2,7 @@ import type { ClassSheet, FundSheet, Performance } from '../utils/fundSheet';
 
 /**
  * Ida e volta da ficha entre as colunas do banco e o domínio, igual na leitura e na escrita
- * (fundo e classe têm as mesmas colunas de performance).
+ * (fundo e subclasse têm as mesmas colunas de performance).
  */
 
 type Decimalish = { toNumber(): number } | null;

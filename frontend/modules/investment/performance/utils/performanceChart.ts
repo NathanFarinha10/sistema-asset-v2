@@ -6,14 +6,14 @@ import { formatDate } from '@/shared/utils/format';
  */
 
 export const CHART_SERIES = [
-  { key: 'fundo', label: 'Classe' },
+  { key: 'fundo', label: 'Subclasse' },
   { key: 'benchmark', label: 'Benchmark' },
 ] as const;
 export type ChartKey = (typeof CHART_SERIES)[number]['key'];
 
 export interface ChartPoint {
   data: string;
-  /** Retorno acumulado da classe, em fração. */
+  /** Retorno acumulado da subclasse, em fração. */
   fundo: number;
   /** Retorno acumulado do benchmark, em fração; nulo fora do trecho em que a série existe. */
   benchmark: number | null;

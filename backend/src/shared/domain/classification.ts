@@ -1,7 +1,8 @@
 /**
  * A classificação de investimento (ADR 0012, fase 2). Os eixos são fixos (o código os
  * interpreta); os valores de cada eixo são dado, editado em Cadastro › Classificações.
- * "Classe de ativo" é sempre por extenso: "classe" sozinha é a classe do fundo.
+ * "Classe de ativo" e "subclasse de ativo" são sempre por extenso: "subclasse" sozinha é a
+ * subclasse do fundo.
  */
 
 export const TAXONOMY_AXES = [
