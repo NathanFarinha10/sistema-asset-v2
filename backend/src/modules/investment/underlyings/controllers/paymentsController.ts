@@ -108,6 +108,7 @@ export const previewPaymentsFile: RequestHandler = async (req, res, next) => {
       layout: body.formato,
       mapping: mappingOf(body),
       asOf: body.data_base,
+      scope: await getManagerScope(req),
     });
     res.json(analysisOf(analysis));
   } catch (error) {
@@ -140,7 +141,7 @@ export const postPaymentsFile: RequestHandler = async (req, res, next) => {
     const outcome = await paymentsIngestionService.receive(
       file.buffer,
       file.originalname,
-      { layout: body.formato, mapping, asOf: body.data_base },
+      { layout: body.formato, mapping, asOf: body.data_base, scope: await getManagerScope(req) },
       actor(req),
     );
     res.status(outcome.status === 'imported' ? 201 : 200).json(outcomeOf(outcome));
@@ -152,7 +153,12 @@ export const postPaymentsFile: RequestHandler = async (req, res, next) => {
 export const reprocessPaymentsBatch: RequestHandler = async (req, res, next) => {
   try {
     const { id } = req.params as unknown as PaymentsBatchParams;
-    const outcome = await paymentsIngestionService.reprocess(id, actor(req));
+    const outcome = await paymentsIngestionService.reprocess(
+      id,
+      actor(req),
+      new Date(),
+      await getManagerScope(req),
+    );
     res.status(outcome.status === 'imported' ? 201 : 200).json(outcomeOf(outcome));
   } catch (error) {
     next(error);
@@ -180,7 +186,7 @@ const batchOf = (b: PaymentBatchRow) => ({
 export const listPaymentBatches: RequestHandler = async (req, res, next) => {
   try {
     const { limite } = req.query as unknown as PaymentsListQuery;
-    const batches = await paymentsIngestionService.list(limite);
+    const batches = await paymentsIngestionService.list(limite, await getManagerScope(req));
     res.json({ lotes: batches.map(batchOf) });
   } catch (error) {
     next(error);

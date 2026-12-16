@@ -245,9 +245,18 @@ export const getPosition: RequestHandler<{ id: string }> = async (req, res, next
 export const previewFile: RequestHandler = async (req, res, next) => {
   try {
     const file = req.file as Express.Multer.File;
-    res.json({
-      previa: { nome: file.originalname, ...toPreview(await previewAnbimaFile(file.buffer)) },
-    });
+    const preview = await previewAnbimaFile(file.buffer);
+    // O arquivo igual que já foi recebido só aparece (nome e id) para quem alcança algum fundo dele.
+    if (
+      preview.alreadyReceived &&
+      !(await ingestionReadService.fileVisible(
+        preview.alreadyReceived.fileId,
+        await getManagerScope(req),
+      ))
+    ) {
+      preview.alreadyReceived = null;
+    }
+    res.json({ previa: { nome: file.originalname, ...toPreview(preview) } });
   } catch (error) {
     next(error);
   }

@@ -1,9 +1,19 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
+import * as credits from '../repositories/creditRepository';
 import * as repository from '../repositories/servicerRepository';
 import type { ServicerBatchFile } from '../repositories/servicerRepository';
+import {
+  batchesInScope,
+  FILE_OUT_OF_SCOPE_MESSAGE,
+  servicerPlanFunds,
+  touchesOutOfScope,
+  vehicleFundIndex,
+} from '../utils/fileScope';
 import {
   planServicerIngestion,
   SERVICER_INGESTION_VERSION,
@@ -39,6 +49,11 @@ export interface ServicerOptions {
   dataBase?: string | null;
   /** O veículo de quem veio sem. */
   defaultVehicle?: string | null;
+  /**
+   * O escopo por gestora de quem envia. Com ele, o arquivo só passa se todos os seus efeitos caírem
+   * em fundos da gestora da pessoa; sem ele (jobs, reprocessamento interno) nada é conferido.
+   */
+  scope?: ManagerScope;
 }
 
 export interface ServicerAnalysis {
@@ -126,6 +141,17 @@ export const servicerIngestionService = {
       withoutCode: converted.withoutCode,
       knownVehicles: vehicles,
     });
+    if (options.scope && !options.scope.all) {
+      const [allowed, vehicleRows] = await Promise.all([
+        fundIdsInScope(options.scope),
+        credits.vehiclesAt(now),
+      ]);
+      if (
+        touchesOutOfScope(servicerPlanFunds(plan, vehicleFundIndex(vehicleRows.values())), allowed)
+      ) {
+        throw new AppError(FILE_OUT_OF_SCOPE_MESSAGE, 403, { code: 'FORA_DA_GESTORA' });
+      }
+    }
     return {
       ...base,
       mappingProblem: null,
@@ -212,7 +238,12 @@ export const servicerIngestionService = {
   },
 
   /** Roda de novo sobre o bruto de um lote, com o mapeamento e as opções que valeram nele. */
-  async reprocess(batchId: string, importedBy: string | null, now = new Date()) {
+  async reprocess(
+    batchId: string,
+    importedBy: string | null,
+    now = new Date(),
+    scope?: ManagerScope,
+  ) {
     const batch = await repository.servicerBatchById(batchId);
     const file = batch?.files[0];
     if (!batch || !file) {
@@ -226,6 +257,7 @@ export const servicerIngestionService = {
         mapping: file.mapping,
         dataBase: file.options.dataBase,
         defaultVehicle: file.options.defaultVehicle,
+        scope,
       },
       importedBy,
       now,
@@ -233,5 +265,8 @@ export const servicerIngestionService = {
     );
   },
 
-  list: (limit = 30) => repository.listServicerBatches(limit),
+  /** O histórico: o lote é da casa inteira, então quem não vê todas só enxerga os que enviou. */
+  async list(limit = 30, scope?: ManagerScope) {
+    return batchesInScope(await repository.listServicerBatches(limit), scope);
+  },
 };

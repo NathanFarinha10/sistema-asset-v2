@@ -220,6 +220,20 @@ describe('escopo por gestora: arquivos e carteiras do administrador', () => {
     });
   });
 
+  it('o arquivo igual já recebido só aparece na prévia para quem alcança algum fundo dele', async () => {
+    mocks.fundsOfFile.mockResolvedValueOnce(['fa', 'fb']);
+    await expect(ingestionReadService.fileVisible('arq', A)).resolves.toBe(true);
+    mocks.fundsOfFile.mockResolvedValueOnce(['fb']);
+    await expect(ingestionReadService.fileVisible('arq', A)).resolves.toBe(false);
+    mocks.fundsOfFile.mockResolvedValueOnce([null]);
+    await expect(ingestionReadService.fileVisible('arq', A)).resolves.toBe(false);
+    mocks.fundsOfFile.mockResolvedValueOnce(null);
+    await expect(ingestionReadService.fileVisible('arq', A)).resolves.toBe(false);
+    mocks.fundsOfFile.mockClear();
+    await expect(ingestionReadService.fileVisible('arq', ALL)).resolves.toBe(true);
+    expect(mocks.fundsOfFile).not.toHaveBeenCalled();
+  });
+
   it('reprocessar: quem vê todas passa sem consultar, e o arquivo inexistente cai no 404 da rota', async () => {
     await expect(ingestionReadService.assertFileInScope('arq', ALL)).resolves.toBeUndefined();
     expect(mocks.fundsOfFile).not.toHaveBeenCalled();

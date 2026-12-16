@@ -8579,7 +8579,7 @@
     "/investment/ingestion/preview": {
       "post": {
         "summary": "Valida um XML de carteira sem guardar",
-        "description": "Lê o XML, verifica o cadastro e devolve as conferências internas de valores (`conferencias`) e o nome informado no arquivo (`nome_no_arquivo`) de cada carteira. Informa se o mesmo conteúdo já foi recebido. O envio confirmado devolve o mesmo resumo de validação.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "Lê o XML, verifica o cadastro e devolve as conferências internas de valores (`conferencias`) e o nome informado no arquivo (`nome_no_arquivo`) de cada carteira. Informa se o mesmo conteúdo já foi recebido. O envio confirmado devolve o mesmo resumo de validação.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum. O `ja_recebido` (nome e id de um arquivo igual já recebido) só aparece para quem alcança algum fundo dele; para os demais vem nulo.",
         "tags": ["Gestão › Backoffice › Ingestão"],
         "security": [
           {
@@ -8774,7 +8774,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice. ou fora da gestora (FORA_DA_GESTORA)",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10580,7 +10580,7 @@
     "/investment/underlyings/payments/files": {
       "get": {
         "summary": "Lotes do arquivo de pagamentos",
-        "description": "O histórico dos arquivos de pagamentos ingeridos, do mais recente para o mais antigo: o arquivo (nome, hash, formato, mapeamento confirmado), os totais e os achados de cada lote. Só leitura.",
+        "description": "O histórico dos arquivos de pagamentos ingeridos, do mais recente para o mais antigo: o arquivo (nome, hash, formato, mapeamento confirmado), os totais e os achados de cada lote. Só leitura. Quem não vê todas as gestoras só enxerga os lotes que ele mesmo enviou.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -10636,7 +10636,7 @@
       },
       "post": {
         "summary": "Enviar o arquivo de pagamentos",
-        "description": "Guarda o arquivo bruto pelo hash e grava, numa transação, o fato de cada veículo e mês (recebido e safra de vencimento). Só se acrescenta: um mês que o arquivo traz de novo fecha o conhecimento da linha e abre outra. Campo em branco nunca apaga o preenchido: herda o valor conhecido. O veículo que o cadastro não conhece fica de fora e vira achado; o arquivo não cria veículo. O formato e o mapeamento precisam ter sido confirmados (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `formato`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD).",
+        "description": "Guarda o arquivo bruto pelo hash e grava, numa transação, o fato de cada veículo e mês (recebido e safra de vencimento). Só se acrescenta: um mês que o arquivo traz de novo fecha o conhecimento da linha e abre outra. Campo em branco nunca apaga o preenchido: herda o valor conhecido. O veículo que o cadastro não conhece fica de fora e vira achado; o arquivo não cria veículo. O formato e o mapeamento precisam ter sido confirmados (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `formato`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD). Escopo por gestora: quem não vê todas as gestoras só passa com um arquivo cujos efeitos caiam todos em fundos da sua gestora (inclusive as CCIs que ele deixa de trazer, que ficariam ausentes); veículo novo, ou sem fundo, só passa para quem vê todas. Fora disso, 403 com FORA_DA_GESTORA.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -10717,7 +10717,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade enviar_arquivo",
+            "description": "Falta a capacidade enviar_arquivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10742,7 +10742,7 @@
     "/investment/underlyings/payments/files/preview": {
       "post": {
         "summary": "Prévia do arquivo de pagamentos",
-        "description": "Lê o arquivo sem gravar nada: reconhece o formato pelas colunas, sugere (ou lembra do último envio) o mapeamento e mostra o que a gravação faria. **Campos obrigatórios:** `arquivo`. **Campos opcionais:** `formato`, `mapeamento`, `data_base` (AAAA-MM-DD).",
+        "description": "Lê o arquivo sem gravar nada: reconhece o formato pelas colunas, sugere (ou lembra do último envio) o mapeamento e mostra o que a gravação faria. **Campos obrigatórios:** `arquivo`. **Campos opcionais:** `formato`, `mapeamento`, `data_base` (AAAA-MM-DD). Escopo por gestora: quem não vê todas as gestoras só passa com um arquivo cujos efeitos caiam todos em fundos da sua gestora (inclusive as CCIs que ele deixa de trazer, que ficariam ausentes); veículo novo, ou sem fundo, só passa para quem vê todas. Fora disso, 403 com FORA_DA_GESTORA.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -10813,7 +10813,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade enviar_arquivo",
+            "description": "Falta a capacidade enviar_arquivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10838,7 +10838,7 @@
     "/investment/underlyings/payments/files/{id}/reprocess": {
       "post": {
         "summary": "Reprocessar um lote de pagamentos",
-        "description": "Roda de novo sobre o arquivo bruto do lote, com o formato, o mapeamento e a data-base que valeram nele. O bruto é imutável. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
+        "description": "Roda de novo sobre o arquivo bruto do lote, com o formato, o mapeamento e a data-base que valeram nele. O bruto é imutável. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum. Escopo por gestora: quem não vê todas as gestoras só passa com um arquivo cujos efeitos caiam todos em fundos da sua gestora (inclusive as CCIs que ele deixa de trazer, que ficariam ausentes); veículo novo, ou sem fundo, só passa para quem vê todas. Fora disso, 403 com FORA_DA_GESTORA.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -10889,7 +10889,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade enviar_arquivo",
+            "description": "Falta a capacidade enviar_arquivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10948,7 +10948,7 @@
     "/investment/underlyings/servicer-files": {
       "get": {
         "summary": "Lotes do arquivo da servicer",
-        "description": "O histórico dos arquivos ingeridos, do mais recente para o mais antigo: o arquivo (nome, hash, mapeamento confirmado), os totais e os achados de cada lote. Só leitura.",
+        "description": "O histórico dos arquivos ingeridos, do mais recente para o mais antigo: o arquivo (nome, hash, mapeamento confirmado), os totais e os achados de cada lote. Só leitura. Quem não vê todas as gestoras só enxerga os lotes que ele mesmo enviou.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -11004,7 +11004,7 @@
       },
       "post": {
         "summary": "Enviar o arquivo mensal da servicer",
-        "description": "Guarda o arquivo bruto pelo hash e grava o lote numa transação: o fato de cada CCI na data-base, os veículos novos e as pendências na fila de Monitoramento (CCI sem cadastro, CCI que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista). Uma regra só para o campo em branco: nunca apaga o preenchido, herda o do fato anterior e fica marcado como herdado. O mapeamento das colunas precisa ter sido confirmado (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD), `veiculo_padrao`.",
+        "description": "Guarda o arquivo bruto pelo hash e grava o lote numa transação: o fato de cada CCI na data-base, os veículos novos e as pendências na fila de Monitoramento (CCI sem cadastro, CCI que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista). Uma regra só para o campo em branco: nunca apaga o preenchido, herda o do fato anterior e fica marcado como herdado. O mapeamento das colunas precisa ter sido confirmado (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD), `veiculo_padrao`. Escopo por gestora: quem não vê todas as gestoras só passa com um arquivo cujos efeitos caiam todos em fundos da sua gestora (inclusive as CCIs que ele deixa de trazer, que ficariam ausentes); veículo novo, ou sem fundo, só passa para quem vê todas. Fora disso, 403 com FORA_DA_GESTORA.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -11084,7 +11084,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade enviar_arquivo",
+            "description": "Falta a capacidade enviar_arquivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11129,7 +11129,7 @@
     "/investment/underlyings/servicer-files/preview": {
       "post": {
         "summary": "Prévia do arquivo da servicer",
-        "description": "Lê o arquivo e mostra o que a ingestão faria, sem gravar nada: as colunas, o mapeamento (o enviado, o lembrado do último envio com o mesmo leiaute ou o sugerido pelo nome das colunas), as CCIs casadas, as sem cadastro, as ausentes do arquivo, os campos herdados, as pendências e os achados. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`. **Campos opcionais:** `mapeamento`, `data_base`, `veiculo_padrao`.",
+        "description": "Lê o arquivo e mostra o que a ingestão faria, sem gravar nada: as colunas, o mapeamento (o enviado, o lembrado do último envio com o mesmo leiaute ou o sugerido pelo nome das colunas), as CCIs casadas, as sem cadastro, as ausentes do arquivo, os campos herdados, as pendências e os achados. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`. **Campos opcionais:** `mapeamento`, `data_base`, `veiculo_padrao`. Escopo por gestora: quem não vê todas as gestoras só passa com um arquivo cujos efeitos caiam todos em fundos da sua gestora (inclusive as CCIs que ele deixa de trazer, que ficariam ausentes); veículo novo, ou sem fundo, só passa para quem vê todas. Fora disso, 403 com FORA_DA_GESTORA.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -11199,7 +11199,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade enviar_arquivo",
+            "description": "Falta a capacidade enviar_arquivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11234,7 +11234,7 @@
     "/investment/underlyings/servicer-files/{id}/reprocess": {
       "post": {
         "summary": "Reprocessar um lote da servicer",
-        "description": "Roda de novo sobre o arquivo bruto do lote, com o mapeamento e as opções que valeram nele: serve para quando uma CCI do arquivo ganhou cadastro depois do envio. O bruto é imutável. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
+        "description": "Roda de novo sobre o arquivo bruto do lote, com o mapeamento e as opções que valeram nele: serve para quando uma CCI do arquivo ganhou cadastro depois do envio. O bruto é imutável. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum. Escopo por gestora: quem não vê todas as gestoras só passa com um arquivo cujos efeitos caiam todos em fundos da sua gestora (inclusive as CCIs que ele deixa de trazer, que ficariam ausentes); veículo novo, ou sem fundo, só passa para quem vê todas. Fora disso, 403 com FORA_DA_GESTORA.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -11285,7 +11285,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade enviar_arquivo",
+            "description": "Falta a capacidade enviar_arquivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {

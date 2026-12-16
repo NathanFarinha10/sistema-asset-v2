@@ -65,6 +65,17 @@ export const ingestionReadService = {
   },
 
   /**
+   * O arquivo já recebido pode aparecer para quem o reenvia? Só se ele alcança ao menos um dos fundos
+   * dele (a mesma regra da lista). Arquivo sem carteira casada é só de quem vê todas.
+   */
+  async fileVisible(id: string, scope: ManagerScope): Promise<boolean> {
+    if (scope.all) return true;
+    const [allowed, funds] = await Promise.all([fundIdsInScope(scope), repository.fundsOfFile(id)]);
+    if (allowed === null) return true;
+    return (funds ?? []).some((fundId) => fundId !== null && allowed.has(fundId));
+  },
+
+  /**
    * Reprocessar refaz as carteiras de todos os fundos do arquivo: só passa quem alcança todos eles
    * (e quando há ao menos um, já casado). Arquivo inexistente passa: o 404 é da rota.
    */

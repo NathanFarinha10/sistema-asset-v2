@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { AppError } from '@shared/errors';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { ServicerBatchRow } from '../repositories/servicerRepository';
 import {
   FIELD_CONTRACT,
@@ -109,6 +110,7 @@ export const previewServicerFile: RequestHandler = async (req, res, next) => {
       mapping: body.mapeamento,
       dataBase: body.data_base,
       defaultVehicle: body.veiculo_padrao,
+      scope: await getManagerScope(req),
     });
     res.json(analysisOf(analysis));
   } catch (error) {
@@ -147,6 +149,7 @@ export const postServicerFile: RequestHandler = async (req, res, next) => {
         mapping: body.mapeamento,
         dataBase: body.data_base,
         defaultVehicle: body.veiculo_padrao,
+        scope: await getManagerScope(req),
       },
       actor(req),
     );
@@ -159,7 +162,12 @@ export const postServicerFile: RequestHandler = async (req, res, next) => {
 export const reprocessServicerBatch: RequestHandler = async (req, res, next) => {
   try {
     const { id } = req.params as unknown as ServicerBatchParams;
-    const outcome = await servicerIngestionService.reprocess(id, actor(req));
+    const outcome = await servicerIngestionService.reprocess(
+      id,
+      actor(req),
+      new Date(),
+      await getManagerScope(req),
+    );
     res.status(outcome.status === 'imported' ? 201 : 200).json(outcomeOf(outcome));
   } catch (error) {
     next(error);
@@ -169,7 +177,7 @@ export const reprocessServicerBatch: RequestHandler = async (req, res, next) => 
 export const listServicerBatches: RequestHandler = async (req, res, next) => {
   try {
     const { limite } = req.query as unknown as ServicerListQuery;
-    const batches = await servicerIngestionService.list(limite);
+    const batches = await servicerIngestionService.list(limite, await getManagerScope(req));
     res.json({ lotes: batches.map(batchOf) });
   } catch (error) {
     next(error);

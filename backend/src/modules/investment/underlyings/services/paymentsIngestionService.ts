@@ -14,6 +14,13 @@ import {
   vintageSeries,
 } from '../utils/creditCashSeries';
 import {
+  batchesInScope,
+  FILE_OUT_OF_SCOPE_MESSAGE,
+  paymentsFunds,
+  touchesOutOfScope,
+  vehicleFundIndex,
+} from '../utils/fileScope';
+import {
   detectLayout,
   INSTALLMENT_FIELDS,
   MONTHLY_FIELDS,
@@ -44,6 +51,11 @@ export interface PaymentsOptions {
   mapping?: PaymentMapping<string>;
   /** A data-base de quem não a traz no arquivo (`AAAA-MM-DD`). */
   asOf?: string | null;
+  /**
+   * O escopo por gestora de quem envia. Com ele, o arquivo só passa se todos os veículos que ele
+   * grava forem de fundos da gestora da pessoa; sem ele (jobs, reprocessamento interno) nada é conferido.
+   */
+  scope?: ManagerScope;
 }
 
 export interface PaymentsAnalysis {
@@ -138,6 +150,16 @@ export const paymentsIngestionService = {
         ? (code) => vehicleByCode.get(code.toUpperCase().replace(/[^A-Z0-9]/g, '')) ?? null
         : undefined,
     });
+    if (options.scope && !options.scope.all) {
+      const [allowed, vehicleRows] = await Promise.all([
+        fundIdsInScope(options.scope),
+        credits.vehiclesAt(now),
+      ]);
+      const funds = paymentsFunds(read.facts, vehicleFundIndex(vehicleRows.values()));
+      if (touchesOutOfScope(funds, allowed)) {
+        throw new AppError(FILE_OUT_OF_SCOPE_MESSAGE, 403, { code: 'FORA_DA_GESTORA' });
+      }
+    }
     const [known, vehicleIds] = await Promise.all([
       repository.openCashFacts(),
       repository.vehicleIdsByName(now),
@@ -219,7 +241,12 @@ export const paymentsIngestionService = {
   },
 
   /** Roda de novo sobre o bruto de um lote, com o leiaute, o mapeamento e as opções que valeram nele. */
-  async reprocess(batchId: string, importedBy: string | null, now = new Date()) {
+  async reprocess(
+    batchId: string,
+    importedBy: string | null,
+    now = new Date(),
+    scope?: ManagerScope,
+  ) {
     const batch = await repository.paymentBatchById(batchId);
     const file = batch?.files[0];
     if (!batch || !file) {
@@ -231,14 +258,17 @@ export const paymentsIngestionService = {
     return this.receive(
       bytes,
       file.name,
-      { layout: file.layout, mapping: file.mapping, asOf: file.options.asOf },
+      { layout: file.layout, mapping: file.mapping, asOf: file.options.asOf, scope },
       importedBy,
       now,
       'reprocessamento',
     );
   },
 
-  list: (limit = 30) => repository.listPaymentBatches(limit),
+  /** O histórico: o lote é da casa inteira, então quem não vê todas só enxerga os que enviou. */
+  async list(limit = 30, scope?: ManagerScope) {
+    return batchesInScope(await repository.listPaymentBatches(limit), scope);
+  },
 
   /** As séries de recebimento e de rastro do escopo (um veículo, ou todos) e a cobertura do dado. */
   async series(vehicle: string | null, months: number, scope?: ManagerScope) {
