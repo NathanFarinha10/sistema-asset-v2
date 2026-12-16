@@ -29,6 +29,8 @@ export const itemSchema = z.object({
     rotulo: z.string().nullable(),
   }),
   fundo_id: z.string().nullable(),
+  /** A gestora da tarefa é a do fundo; a tarefa sem fundo não tem gestora. */
+  gestora: z.object({ cnpj: z.string(), nome: z.string().nullable() }).nullable(),
   detalhes: z.record(z.string(), z.unknown()),
   onde_resolver: z.string().nullable(),
   recorrencia: z
@@ -53,6 +55,15 @@ export const itemListResponseSchema = z.object({
 export type ItemListResponse = z.infer<typeof itemListResponseSchema>;
 
 export const summaryResponseSchema = z.object({
+  /** As gestoras que a pessoa enxerga, com o que cada uma tem em aberto. */
+  gestoras: z.array(
+    z.object({
+      cnpj: z.string(),
+      nome: z.string().nullable(),
+      abertas: z.number(),
+      na_fila: z.number(),
+    })
+  ),
   filas: z.array(
     z.object({
       area: z.string(),
@@ -67,6 +78,7 @@ export const summaryResponseSchema = z.object({
   ),
 });
 export type QueueSummary = z.infer<typeof summaryResponseSchema>['filas'][number];
+export type QueueManager = z.infer<typeof summaryResponseSchema>['gestoras'][number];
 
 /** Um documento anexado à tarefa; o retirado continua na lista, marcado, com quem e por quê. */
 export const taskDocumentSchema = z.object({

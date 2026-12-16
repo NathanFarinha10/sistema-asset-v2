@@ -14,6 +14,10 @@ const userSchema = z.object({
   criado_em: z.string(),
   permissoes: z.array(z.string()),
   areas: z.array(z.string()),
+  /** Enxerga todas as gestoras (acesso explícito), além das de que é membro. */
+  todas_as_gestoras: z.boolean(),
+  /** As gestoras de que é membro hoje (a participação do Admin › Organização). */
+  gestoras: z.array(z.object({ id: z.string(), nome: z.string() })),
 });
 export type UserView = z.infer<typeof userSchema>;
 

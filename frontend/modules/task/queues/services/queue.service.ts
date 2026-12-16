@@ -7,6 +7,7 @@ import {
   summaryResponseSchema,
   type ItemListResponse,
   type QueueItemDetail,
+  type QueueManager,
   type QueuePerson,
   type QueueSummary,
 } from '../schemas/queue.schemas';
@@ -23,10 +24,22 @@ export async function listItems(query: URLSearchParams): Promise<ItemListRespons
 }
 
 export async function getSummary(): Promise<QueueSummary[]> {
-  const body = await apiFetch<unknown>(`${BASE}/summary`, {
+  return (await getSummaryByManager()).areas;
+}
+
+/**
+ * O resumo por área e as gestoras que a pessoa enxerga. Com `gestora` (CNPJ), as áreas contam só
+ * as tarefas dos fundos dessa gestora.
+ */
+export async function getSummaryByManager(
+  gestora?: string
+): Promise<{ areas: QueueSummary[]; managers: QueueManager[] }> {
+  const suffix = gestora ? `?gestora=${encodeURIComponent(gestora)}` : '';
+  const body = await apiFetch<unknown>(`${BASE}/summary${suffix}`, {
     fallbackError: 'Não foi possível carregar as filas.',
   });
-  return summaryResponseSchema.parse(body).filas;
+  const parsed = summaryResponseSchema.parse(body);
+  return { areas: parsed.filas, managers: parsed.gestoras };
 }
 
 export interface TeamBoardData {

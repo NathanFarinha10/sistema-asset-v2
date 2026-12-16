@@ -29,6 +29,15 @@ export const listItemsQuerySchema = z.object({
 });
 export type ListItemsQuery = z.output<typeof listItemsQuerySchema>;
 
+/** `?gestora=` : só as tarefas dos fundos desta gestora (CNPJ, 14 dígitos). */
+export const summaryQuerySchema = z.object({
+  gestora: z
+    .string()
+    .regex(/^\d{14}$/, 'Informe o CNPJ da gestora, com 14 dígitos')
+    .optional(),
+});
+export type SummaryQuery = z.output<typeof summaryQuerySchema>;
+
 export const itemIdParamsSchema = z.object({ id: z.uuid('Informe um id de item válido') });
 export const documentIdParamsSchema = z.object({
   docId: z.uuid('Informe um id de documento válido'),

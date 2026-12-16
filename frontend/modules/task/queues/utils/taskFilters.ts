@@ -20,6 +20,8 @@ export interface TaskFilters {
   /** A faixa do prazo que a API calcula: atrasado, hoje, próximos dias, depois, sem prazo. */
   prazo: string;
   situacao: string;
+  /** A gestora da tarefa (CNPJ); `sem_gestora` é a tarefa que não é de fundo nenhum. */
+  gestora: string;
 }
 
 export const EMPTY_TASK_FILTERS: TaskFilters = {
@@ -29,12 +31,21 @@ export const EMPTY_TASK_FILTERS: TaskFilters = {
   fila: '',
   prazo: '',
   situacao: '',
+  gestora: '',
 };
 
 export const NO_AREA = 'sem_area';
+export const NO_MANAGER = 'sem_gestora';
 
 /** Os filtros de escolha, na ordem em que aparecem; é também o que vai para a URL. */
-export const CHOICE_FILTERS = ['prioridade', 'origem', 'fila', 'prazo', 'situacao'] as const;
+export const CHOICE_FILTERS = [
+  'prioridade',
+  'origem',
+  'fila',
+  'prazo',
+  'situacao',
+  'gestora',
+] as const;
 export type ChoiceFilter = (typeof CHOICE_FILTERS)[number];
 
 const choiceSchema = z.string().regex(/^[a-z0-9_-]{1,60}$/);
@@ -52,6 +63,7 @@ export function parseTaskFilters(params: Pick<URLSearchParams, 'get'>, q = ''): 
     fila: read('fila'),
     prazo: read('prazo'),
     situacao: read('situacao'),
+    gestora: read('gestora'),
   };
 }
 
@@ -108,6 +120,14 @@ export function filterTasks(items: QueueItem[], filters: TaskFilters): QueueItem
     }
     if (filters.prazo && item.faixa_prazo !== filters.prazo) return false;
     if (filters.situacao && item.situacao !== filters.situacao) return false;
+    if (filters.gestora) {
+      if (
+        filters.gestora === NO_MANAGER
+          ? item.gestora !== null
+          : item.gestora?.cnpj !== filters.gestora
+      )
+        return false;
+    }
     return true;
   });
 }
@@ -123,6 +143,7 @@ export interface TaskFilterOptions {
   fila: FilterOption[];
   prazo: FilterOption[];
   situacao: FilterOption[];
+  gestora: FilterOption[];
 }
 
 const byLabel = (a: FilterOption, b: FilterOption) => a.label.localeCompare(b.label, 'pt-BR');
@@ -150,6 +171,14 @@ export function taskFilterOptions(items: QueueItem[], filters: TaskFilters): Tas
     filters.fila && filters.fila !== NO_AREA ? filters.fila : ''
   );
 
+  const managers = unique(
+    (item) =>
+      item.gestora
+        ? { id: item.gestora.cnpj, label: item.gestora.nome ?? item.gestora.cnpj }
+        : null,
+    filters.gestora && filters.gestora !== NO_MANAGER ? filters.gestora : ''
+  );
+
   return {
     prioridade: Object.entries(PRIORITY_LABELS).map(([id, label]) => ({ id, label })),
     origem: unique(
@@ -164,6 +193,10 @@ export function taskFilterOptions(items: QueueItem[], filters: TaskFilters): Tas
     situacao: unique(
       (item) => ({ id: item.situacao, label: STATUS_LABELS[item.situacao] ?? item.situacao }),
       filters.situacao
+    ),
+    gestora: withTail(
+      managers,
+      items.some((item) => item.gestora === null) ? { id: NO_MANAGER, label: 'Sem gestora' } : null
     ),
   };
 }

@@ -4,7 +4,13 @@ import {
   type ApprovalAction,
   type ApprovalStatus,
 } from '@shared/domain/approvals';
+import { fundIdsInScope, managerCnpjOfFund } from '@shared/database/managerScope';
 import { hasCapability } from '@shared/domain/capabilities';
+import {
+  managerInScope,
+  OUT_OF_SCOPE_MESSAGE,
+  type ManagerScope,
+} from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/approvalRepository';
@@ -21,6 +27,8 @@ export type ApprovalView = (typeof APPROVAL_VIEWS)[number];
 export interface Actor {
   userId: string | null;
   permissions: readonly string[];
+  /** As gestoras que a pessoa enxerga (`attachManagerScope`). */
+  scope: ManagerScope;
 }
 
 const closedAs: Record<ApprovalAction, Exclude<ApprovalStatus, 'pendente'>> = {
@@ -31,20 +39,27 @@ const closedAs: Record<ApprovalAction, Exclude<ApprovalStatus, 'pendente'>> = {
 
 export const approvalService = {
   async list(view: ApprovalView, actor: Actor) {
+    const allowed = await fundIdsInScope(actor.scope);
+    const fundIds = allowed === null ? null : [...allowed];
     const rows = await repository.list(
       view === 'pendentes'
-        ? { statuses: ['pendente'], visibleTo: actor.userId ?? '' }
+        ? { statuses: ['pendente'], visibleTo: actor.userId ?? '', fundIds }
         : view === 'meus'
           ? {
               statuses: ['pendente', 'aprovado', 'devolvido', 'cancelado'],
               requestedBy: actor.userId ?? '',
+              fundIds,
             }
-          : { statuses: ['aprovado', 'devolvido', 'cancelado'], visibleTo: actor.userId ?? '' },
+          : {
+              statuses: ['aprovado', 'devolvido', 'cancelado'],
+              visibleTo: actor.userId ?? '',
+              fundIds,
+            },
     );
     const [people, funds, pending] = await Promise.all([
       repository.userNames(rows.flatMap((r) => [r.requestedBy, r.decidedBy, r.assignedTo])),
       repository.fundNames(rows.map((r) => r.fundId)),
-      repository.countPending(actor.userId ?? ''),
+      repository.countPending(actor.userId ?? '', fundIds),
     ]);
     return { rows, people, funds, pending };
   },
@@ -81,6 +96,10 @@ export const approvalService = {
     if (!actor.userId) throw new AppError('Não autenticado', 401, { code: 'UNAUTHENTICATED' });
     const request = await repository.find(id);
     if (!request) throw new AppError('Pedido não encontrado.', 404, { code: 'NAO_ENCONTRADO' });
+    // O pedido de um fundo é decidido por quem é da gestora do fundo.
+    if (request.fundId && !managerInScope(actor.scope, await managerCnpjOfFund(request.fundId))) {
+      throw new AppError(OUT_OF_SCOPE_MESSAGE, 403, { code: 'FORA_DA_GESTORA' });
+    }
     const executor = approvalExecutor(request.kind);
     if (!executor) {
       throw new AppError('Este tipo de pedido não tem quem o execute.', 500, {

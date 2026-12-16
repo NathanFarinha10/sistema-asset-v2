@@ -2,20 +2,33 @@ import type { Permission, Prisma, Status, User, UserArea, UserPermission } from 
 
 import { prisma } from '@shared/database/prisma';
 
-export type UserWithRelations = User & {
-  status: Status;
-  permissions: (UserPermission & { permission: Permission })[];
-  areas: UserArea[];
-};
-
 /** As áreas de que a pessoa faz parte hoje (período em aberto). */
 const currentAreas = { where: { leftAt: null } } as const;
+
+/**
+ * As gestoras de que a pessoa é membro hoje: a participação em aberto numa unidade do tipo
+ * `gestora` (a mesma que o Admin › Organização edita), com o nome vigente da unidade.
+ */
+const currentManagers = {
+  where: { endedOn: null, unit: { kind: 'gestora' } },
+  select: {
+    unit: {
+      select: {
+        id: true,
+        versions: { where: { knownTo: null, validTo: null }, select: { name: true }, take: 1 },
+      },
+    },
+  },
+} satisfies Prisma.User$orgMembershipsArgs;
 
 const userInclude = {
   status: true,
   permissions: { include: { permission: true } },
   areas: currentAreas,
+  orgMemberships: currentManagers,
 } satisfies Prisma.UserInclude;
+
+export type UserWithRelations = Prisma.UserGetPayload<{ include: typeof userInclude }>;
 
 export type FindManyUsersParams = {
   skip: number;
@@ -36,6 +49,7 @@ export type UpdateUserData = {
   email?: string;
   phone?: string | null;
   statusId?: string;
+  scopeAll?: boolean;
 };
 
 export type UserDirectoryEntry = Pick<User, 'id' | 'name'>;
@@ -181,6 +195,7 @@ export const userRepository = {
           ...(data.email !== undefined ? { email: data.email } : {}),
           ...(data.phone !== undefined ? { phone: data.phone } : {}),
           ...(data.statusId !== undefined ? { statusId: data.statusId } : {}),
+          ...(data.scopeAll !== undefined ? { scopeAll: data.scopeAll } : {}),
         },
         include: userInclude,
       }),

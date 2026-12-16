@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 
 import { areaLabel } from '@shared/domain/areas';
 import { dayInSaoPaulo, isOverdue } from '@shared/domain/calendar';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { ruleOut, type RecurrenceRule } from '@shared/domain/recurrence';
 
 import type { QueueItemRow } from '../repositories/queueRepository';
@@ -10,20 +11,31 @@ import {
   type ActionBody,
   type CreateItemBody,
   type ListItemsQuery,
+  type SummaryQuery,
   type WithdrawDocumentBody,
 } from '../schemas/queueSchemas';
-import { queueService } from '../services/queueService';
+import { queueService, type ScopedActor } from '../services/queueService';
 import { PRIORITY_LABELS, QUEUE_STATUS_LABELS } from '../types/queue.types';
-import { daysSince, dueBucket, type QueueAction, type QueueActor } from '../utils/queueRules';
+import { daysSince, dueBucket, type QueueAction } from '../utils/queueRules';
 import { opportunityLink, pendencyLink, relationLink, structuringLink } from '../utils/resolveLink';
 
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
 
-const actorOf = (req: Request): QueueActor => ({
+/** Sem o middleware `attachManagerScope`, o escopo é vazio: a pessoa não enxerga gestora nenhuma. */
+const scopeOf = (req: Request): ManagerScope =>
+  req.managerScope ?? { userId: req.auth?.userId ?? '', all: false, managerCnpjs: [] };
+
+const actorOf = (req: Request): ScopedActor => ({
   userId: req.auth?.userId ?? '',
   permissions: req.auth?.permissions ?? [],
   areas: [],
+  scope: scopeOf(req),
 });
+
+const gestoraOf = (row: QueueItemRow): { cnpj: string; nome: string | null } | null => {
+  const version = row.fund?.versions[0];
+  return version?.managerCnpj ? { cnpj: version.managerCnpj, nome: version.managerName } : null;
+};
 
 const toItem = (row: QueueItemRow, now: Date) => ({
   id: row.id,
@@ -49,6 +61,8 @@ const toItem = (row: QueueItemRow, now: Date) => ({
   espera_dias: row.assigneeId ? null : daysSince(row.queuedAt, now),
   assunto: { tipo: row.subjectType, id: row.subjectId, rotulo: row.subjectLabel },
   fundo_id: row.fundId,
+  /** A gestora da tarefa é a do fundo; a tarefa sem fundo não tem gestora. */
+  gestora: gestoraOf(row),
   detalhes: row.details,
   onde_resolver:
     row.origin === 'esteira' && row.subjectId
@@ -101,8 +115,8 @@ const ACTION_FROM_PT = (body: ActionBody): QueueAction => {
   }
 };
 
-const toDetail = async (id: string, now: Date) => {
-  const item = await queueService.detail(id);
+const toDetail = async (id: string, now: Date, scope: ManagerScope) => {
+  const item = await queueService.detail(id, scope);
   return {
     ...toItem(item, now),
     referencia: item.sourceRef,
@@ -139,6 +153,7 @@ export const listItems: RequestHandler = async (req, res, next) => {
       kind: query.tipo,
       fundId: query.fundo,
       userId: req.auth?.userId ?? '',
+      scope: scopeOf(req),
     });
     res.json({
       itens: result.items.map((row) => toItem(row, now)),
@@ -150,12 +165,20 @@ export const listItems: RequestHandler = async (req, res, next) => {
   }
 };
 
-export const getSummary: RequestHandler = async (_req, res, next) => {
+export const getSummary: RequestHandler = async (req, res, next) => {
   try {
     const now = new Date();
-    const summary = await queueService.summary(now);
+    const query = req.query as unknown as SummaryQuery;
+    const summary = await queueService.summary(now, scopeOf(req), query.gestora);
     res.json({
-      filas: summary.map((area) => ({
+      /** As gestoras que a pessoa enxerga, com o que cada uma tem em aberto. */
+      gestoras: summary.managers.map((manager) => ({
+        cnpj: manager.cnpj,
+        nome: manager.name,
+        abertas: manager.open,
+        na_fila: manager.queued,
+      })),
+      filas: summary.areas.map((area) => ({
         area: area.area,
         nome: areaLabel(area.area),
         na_fila: area.inQueue.length,
@@ -174,7 +197,7 @@ export const getSummary: RequestHandler = async (_req, res, next) => {
 
 export const getItem: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    res.json({ item: await toDetail(req.params.id, new Date()) });
+    res.json({ item: await toDetail(req.params.id, new Date(), scopeOf(req)) });
   } catch (error) {
     next(error);
   }
@@ -202,7 +225,7 @@ export const createItem: RequestHandler = async (req, res, next) => {
       actorOf(req),
       now,
     );
-    res.status(201).json({ item: await toDetail(created.id, now) });
+    res.status(201).json({ item: await toDetail(created.id, now, scopeOf(req)) });
   } catch (error) {
     next(error);
   }
@@ -217,7 +240,7 @@ export const actOnItem: RequestHandler<{ id: string }> = async (req, res, next) 
       actorOf(req),
       now,
     );
-    res.json({ item: await toDetail(req.params.id, now) });
+    res.json({ item: await toDetail(req.params.id, now, scopeOf(req)) });
   } catch (error) {
     next(error);
   }
@@ -265,7 +288,7 @@ export const postDocument: RequestHandler<{ id: string }> = async (req, res, nex
       : null;
     const now = new Date();
     await queueService.addDocument(req.params.id, file, actorOf(req), now);
-    res.status(201).json({ item: await toDetail(req.params.id, now) });
+    res.status(201).json({ item: await toDetail(req.params.id, now, scopeOf(req)) });
   } catch (error) {
     next(error);
   }
@@ -274,7 +297,7 @@ export const postDocument: RequestHandler<{ id: string }> = async (req, res, nex
 /** Baixa o arquivo do documento vigente. */
 export const getDocumentFile: RequestHandler<{ docId: string }> = async (req, res, next) => {
   try {
-    const file = await queueService.documentFile(req.params.docId);
+    const file = await queueService.documentFile(req.params.docId, scopeOf(req));
     res.setHeader('Content-Type', file.type);
     res.setHeader(
       'Content-Disposition',
@@ -296,7 +319,7 @@ export const withdrawDocument: RequestHandler<{ docId: string }> = async (req, r
       actorOf(req),
       now,
     );
-    res.json({ item: await toDetail(item.id, now) });
+    res.json({ item: await toDetail(item.id, now, scopeOf(req)) });
   } catch (error) {
     next(error);
   }

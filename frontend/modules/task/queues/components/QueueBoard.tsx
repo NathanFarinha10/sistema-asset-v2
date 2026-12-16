@@ -12,20 +12,22 @@ import { cn } from '@/shared/utils/cn';
 import { formatNumber } from '@/shared/utils/format';
 
 import { useTaskFilters } from '../hooks/useTaskFilters';
-import type { QueueSummary } from '../schemas/queue.schemas';
-import { getSummary, listItems } from '../services/queue.service';
+import type { QueueManager, QueueSummary } from '../schemas/queue.schemas';
+import { getSummaryByManager, listItems } from '../services/queue.service';
 import {
   parseQueueState,
   toItemsApiQuery,
   withQueueState,
   type QueueState,
 } from '../utils/queueQuery';
+import { parseTaskFilters } from '../utils/taskFilters';
 
 import { QueueItemPanel } from './QueueItemPanel';
 import { QueueItemTable } from './QueueItemTable';
 import { TaskFilterBar } from './TaskFilterBar';
 
-const loadSummary = () => getSummary();
+/** A chave do resumo leva a gestora escolhida (vazia = todas): `versão#gestora`. */
+const loadSummary = (key: string) => getSummaryByManager(key.split('#')[1] || undefined);
 const loadItems = (key: string) => listItems(new URLSearchParams(key.split('#')[0]));
 
 const VIEWS: { id: QueueState['view']; label: string }[] = [
@@ -97,8 +99,15 @@ export function QueueBoard() {
   const params = useSearchParams();
   const state = parseQueueState(params, 'na_fila');
   const [version, setVersion] = useState(0);
-  const summary = useRemote(`resumo#${version}`, loadSummary);
-  const areas = summary?.status === 'ready' ? summary.data : null;
+  // A gestora escolhida (`?gestora=`) vale para os cartões das áreas, que o servidor soma.
+  const manager = parseTaskFilters(params).gestora;
+  const summary = useRemote(`resumo#${manager}#${version}`, loadSummary);
+  const areas = summary?.status === 'ready' ? summary.data.areas : null;
+  // As gestoras não mudam com a escolha; guarda as últimas para o seletor não piscar ao recarregar.
+  const [managers, setManagers] = useState<QueueManager[]>([]);
+  if (summary?.status === 'ready' && summary.data.managers !== managers) {
+    setManagers(summary.data.managers);
+  }
   const area = state.area ?? 'backoffice';
   const items = useRemote(
     `${toItemsApiQuery({ ...state, area }, false).toString()}#${version}`,
@@ -127,6 +136,17 @@ export function QueueBoard() {
       {summary?.status === 'loading' ? <LoadingSkeleton variant="figures" /> : null}
       {summary?.status === 'error' ? (
         <ErrorState code={summary.code}>{summary.message}</ErrorState>
+      ) : null}
+      {managers.length > 1 || manager !== '' ? (
+        <FilterChips<string>
+          label="Gestora"
+          value={manager}
+          onChange={(cnpj) => setChoice('gestora', cnpj)}
+          options={[
+            { id: '', label: 'Todas', count: null },
+            ...managers.map((m) => ({ id: m.cnpj, label: m.nome ?? m.cnpj, count: m.abertas })),
+          ]}
+        />
       ) : null}
       {areas ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -162,7 +182,7 @@ export function QueueBoard() {
             onClear={clearFilters}
             shown={visible.length}
             total={all.length}
-            omit={['fila']}
+            omit={['fila', 'gestora']}
           />
         ) : null}
         {data ? (

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+  attachManagerScope,
   authenticate,
   requireCapability,
   uploadSingleFile,
@@ -28,6 +29,7 @@ import {
   itemIdParamsSchema,
   listItemsQuerySchema,
   recurrenceIdParamsSchema,
+  summaryQuerySchema,
   withdrawDocumentBodySchema,
 } from './schemas/queueSchemas';
 import { QUEUE_DOCUMENT_EXTENSIONS, QUEUE_DOCUMENT_MAX_BYTES } from './types/queue.types';
@@ -43,25 +45,35 @@ export const queueRouter = Router();
 queueRouter.get(
   '/items',
   authenticate,
+  attachManagerScope,
   validateRequest({ query: listItemsQuerySchema }),
   listItems,
 );
-queueRouter.get('/summary', authenticate, getSummary);
+queueRouter.get(
+  '/summary',
+  authenticate,
+  attachManagerScope,
+  validateRequest({ query: summaryQuerySchema }),
+  getSummary,
+);
 queueRouter.get(
   '/items/:id',
   authenticate,
+  attachManagerScope,
   validateRequest({ params: itemIdParamsSchema }),
   getItem,
 );
 queueRouter.post(
   '/items',
   authenticate,
+  attachManagerScope,
   validateRequest({ body: createItemBodySchema }),
   createItem,
 );
 queueRouter.post(
   '/items/:id/actions',
   authenticate,
+  attachManagerScope,
   validateRequest({ params: itemIdParamsSchema, body: actionBodySchema }),
   actOnItem,
 );
@@ -72,6 +84,7 @@ queueRouter.post(
 queueRouter.post(
   '/items/:id/documents',
   authenticate,
+  attachManagerScope,
   uploadSingleFile('arquivo', {
     maxBytes: QUEUE_DOCUMENT_MAX_BYTES,
     extensions: QUEUE_DOCUMENT_EXTENSIONS,
@@ -82,12 +95,14 @@ queueRouter.post(
 queueRouter.get(
   '/documents/:docId/file',
   authenticate,
+  attachManagerScope,
   validateRequest({ params: documentIdParamsSchema }),
   getDocumentFile,
 );
 queueRouter.post(
   '/documents/:docId/withdraw',
   authenticate,
+  attachManagerScope,
   validateRequest({ params: documentIdParamsSchema, body: withdrawDocumentBodySchema }),
   withdrawDocument,
 );
@@ -95,6 +110,7 @@ queueRouter.get('/people', authenticate, listPeople);
 queueRouter.post(
   '/recurrences/:id/stop',
   authenticate,
+  attachManagerScope,
   validateRequest({ params: recurrenceIdParamsSchema }),
   stopRecurrence,
 );

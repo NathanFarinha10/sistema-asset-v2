@@ -118,6 +118,22 @@
               "type": "string"
             },
             "example": ["backoffice", "monitoramento"]
+          },
+          "todas_as_gestoras": {
+            "type": "boolean",
+            "description": "Vê todas as gestoras (acesso explícito), além das de que é membro.",
+            "example": false
+          },
+          "gestoras": {
+            "type": "array",
+            "description": "As gestoras de que é membro hoje (participação em Admin › Organização).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "nome": { "type": "string", "example": "Highpar Gestora" }
+              }
+            }
           }
         }
       },
@@ -1817,7 +1833,7 @@
     "/users/{id}": {
       "put": {
         "summary": "Atualiza os dados de um usuário existente",
-        "description": "Atualiza um ou mais campos do usuário identificado por id. Permite alterar nome, e-mail, telefone e status. Ao definir um status diferente de ACTIVE o usuário deixa de conseguir autenticar em POST /auth/login (retorna USER_NOT_ACTIVE). Acesso restrito a usuários com permissão Administrador.",
+        "description": "Atualiza um ou mais campos do usuário identificado por id. Permite alterar nome, e-mail, telefone, status e o acesso a todas as gestoras (`todas_as_gestoras`). Ao definir um status diferente de ACTIVE o usuário deixa de conseguir autenticar em POST /auth/login (retorna USER_NOT_ACTIVE). Acesso restrito a usuários com permissão Administrador.",
         "tags": ["Usuários"],
         "security": [
           {
@@ -1862,6 +1878,11 @@
                     "type": "string",
                     "enum": ["ACTIVE", "INACTIVE", "BLOCKED"],
                     "example": "INACTIVE"
+                  },
+                  "todas_as_gestoras": {
+                    "type": "boolean",
+                    "description": "Acesso a todas as gestoras, além das de que a pessoa é membro (participação em Admin › Organização).",
+                    "example": false
                   }
                 }
               }
@@ -8786,7 +8807,7 @@
     "/task/queues/items": {
       "get": {
         "summary": "Lista itens de fila",
-        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra só o número), `area` (uma das quatro áreas de equipe) e `qtd_documentos` (quantos documentos vigentes a tarefa tem; a lista completa vem no detalhe, em `documentos`). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
+        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra só o número), `area` (uma das quatro áreas de equipe) e `qtd_documentos` (quantos documentos vigentes a tarefa tem; a lista completa vem no detalhe, em `documentos`). O mesmo vale para o resumo, o detalhe e a resposta das ações. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -8989,7 +9010,7 @@
       },
       "post": {
         "summary": "Cria uma atividade",
-        "description": "Cria uma atividade de pessoa, com uma de três atribuições: fica com quem cria (`para_mim`), vai para a fila de uma área (`area`) ou vai direto para um usuário (`responsavel_id`, sem fila). O usuário não vale junto de `area` nem de `para_mim` (`ATRIBUICAO_AMBIGUA`), e tem de estar no cadastro (`PESSOA_INVALIDA`). Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area` (uma das quatro áreas de equipe), `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área nem usuário, é sempre verdadeiro), `responsavel_id` (o usuário que recebe a tarefa), `recorrencia` (`regra`, `fim`).",
+        "description": "Cria uma atividade de pessoa, com uma de três atribuições: fica com quem cria (`para_mim`), vai para a fila de uma área (`area`) ou vai direto para um usuário (`responsavel_id`, sem fila). O usuário não vale junto de `area` nem de `para_mim` (`ATRIBUICAO_AMBIGUA`), e tem de estar no cadastro (`PESSOA_INVALIDA`). Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area` (uma das quatro áreas de equipe), `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área nem usuário, é sempre verdadeiro), `responsavel_id` (o usuário que recebe a tarefa), `recorrencia` (`regra`, `fim`). Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -9227,11 +9248,23 @@
     "/task/queues/summary": {
       "get": {
         "summary": "Resumo das filas por área",
-        "description": "Uma linha por área, mesmo vazia: na fila, com alguém, atrasados, espera máxima e média em dias, e os próximos cinco a puxar.",
+        "description": "Uma linha por área, mesmo vazia: na fila, com alguém, atrasados, espera máxima e média em dias, e os próximos cinco a puxar. `gestoras` lista as gestoras que a pessoa enxerga, com o que cada uma tem em aberto; com `gestora`, as áreas contam só as tarefas dos fundos dessa gestora. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
             "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gestora",
+            "in": "query",
+            "required": false,
+            "description": "CNPJ da gestora (14 dígitos): as áreas contam só as tarefas dos fundos dela.",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{14}$"
+            }
           }
         ],
         "responses": {
@@ -9242,6 +9275,19 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "gestoras": {
+                      "type": "array",
+                      "description": "As gestoras que a pessoa enxerga, com o que cada uma tem em aberto.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "cnpj": { "type": "string", "example": "12345678000190" },
+                          "nome": { "type": "string", "nullable": true },
+                          "abertas": { "type": "integer" },
+                          "na_fila": { "type": "integer" }
+                        }
+                      }
+                    },
                     "filas": {
                       "type": "array",
                       "items": {
@@ -9269,6 +9315,7 @@
     "/task/queues/items/{id}": {
       "get": {
         "summary": "Detalha um item, com os eventos",
+        "description": "Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -9440,7 +9487,7 @@
     "/task/queues/items/{id}/actions": {
       "post": {
         "summary": "Age sobre um item",
-        "description": "Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mover de área, delegar a uma pessoa e comentar. Item da esteira e da agenda não se resolve nem se cancela aqui (`ITEM_DA_ESTEIRA`, `ITEM_DA_AGENDA`). Delegar fora da área do item é só da gestão ou do administrador.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório para aguardar, cancelar, reabrir e comentar), `area` (obrigatória para mover), `pessoa_id` (obrigatório para delegar).",
+        "description": "Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mover de área, delegar a uma pessoa e comentar. Item da esteira e da agenda não se resolve nem se cancela aqui (`ITEM_DA_ESTEIRA`, `ITEM_DA_AGENDA`). Delegar fora da área do item é só da gestão ou do administrador.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório para aguardar, cancelar, reabrir e comentar), `area` (obrigatória para mover), `pessoa_id` (obrigatório para delegar). Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -22843,7 +22890,7 @@
     "/task/agenda/options": {
       "get": {
         "summary": "Opções da Agenda",
-        "description": "Fundos, áreas, categorias de obrigação (com a área padrão e o tipo de evidência) e tipos de documento.",
+        "description": "Fundos, áreas, categorias de obrigação (com a área padrão e o tipo de evidência) e tipos de documento. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -22866,7 +22913,7 @@
     "/task/agenda/overview": {
       "get": {
         "summary": "O que vence ou acontece no intervalo",
-        "description": "Vencimentos do intervalo (com os atrasados de antes na frente), contratos vencidos ou a vencer em 60 dias e liquidações de boletas.",
+        "description": "Vencimentos do intervalo (com os atrasados de antes na frente), contratos vencidos ou a vencer em 60 dias e liquidações de boletas. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -22918,7 +22965,7 @@
     "/task/agenda/series": {
       "get": {
         "summary": "Lista as obrigações cadastradas",
-        "description": "As séries, com a regra descrita e quantos vencimentos pendentes cada uma tem.",
+        "description": "As séries, com a regra descrita e quantos vencimentos pendentes cada uma tem. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -22950,7 +22997,7 @@
       },
       "post": {
         "summary": "Cria uma obrigação",
-        "description": "Cria a série e os vencimentos até o horizonte de 400 dias; o que já entrou na janela de antecedência abre na fila da área. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `titulo`, `categoria`, `area`, `regra`, `inicio`.\n\n**Campos opcionais:** `classe_id`, `fim`, `antecedencia_dias_uteis` (padrão 10), `observacoes`, `modelo`.",
+        "description": "Cria a série e os vencimentos até o horizonte de 400 dias; o que já entrou na janela de antecedência abre na fila da área. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `titulo`, `categoria`, `area`, `regra`, `inicio`.\n\n**Campos opcionais:** `classe_id`, `fim`, `antecedencia_dias_uteis` (padrão 10), `observacoes`, `modelo`. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23066,7 +23113,7 @@
     "/task/agenda/series/{id}/stop": {
       "post": {
         "summary": "Encerra a série",
-        "description": "A série deixa de gerar vencimentos; os pendentes futuros são cancelados com as atividades da fila. Os vencidos continuam devidos. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "A série deixa de gerar vencimentos; os pendentes futuros são cancelados com as atividades da fila. Os vencidos continuam devidos. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23116,7 +23163,7 @@
     "/task/agenda/occurrences/{id}/close": {
       "post": {
         "summary": "Cumpre ou cancela um vencimento",
-        "description": "Fecha a ocorrência e a atividade da fila na mesma transação. Cumprir não exige evidência; cancelar exige o motivo. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `situacao` (`cumprida` ou `cancelada`).\n\n**Campos opcionais:** `observacao` (obrigatória ao cancelar).",
+        "description": "Fecha a ocorrência e a atividade da fila na mesma transação. Cumprir não exige evidência; cancelar exige o motivo. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `situacao` (`cumprida` ou `cancelada`).\n\n**Campos opcionais:** `observacao` (obrigatória ao cancelar). Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23171,7 +23218,7 @@
     "/task/agenda/templates": {
       "get": {
         "summary": "Modelos de obrigação do fundo",
-        "description": "Os modelos do perfil do fundo que ainda não estão na agenda. São sugestão do sistema anterior, a confirmar pelo compliance.",
+        "description": "Os modelos do perfil do fundo que ainda não estão na agenda. São sugestão do sistema anterior, a confirmar pelo compliance. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23229,7 +23276,7 @@
     "/task/agenda/documents": {
       "get": {
         "summary": "Lista os documentos do fundo",
-        "description": "Contratos, atas, pareceres, informes e comunicados que não foram retirados.",
+        "description": "Contratos, atas, pareceres, informes e comunicados que não foram retirados. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23261,7 +23308,7 @@
       },
       "post": {
         "summary": "Guarda um documento",
-        "description": "Envio em `multipart/form-data`. O arquivo (PDF, imagem ou Office, até 10 MB) é guardado pelo SHA-256 do conteúdo (ADR 0007). Com `ocorrencia_id`, o documento é a evidência do vencimento e tem de ser do mesmo fundo. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `tipo`, `titulo`, `data_ref`, e ao menos um entre `arquivo`, `protocolo` e `resumo`.\n\n**Campos opcionais:** `classe_id`, `contraparte`, `vigencia_inicio` e `vigencia_fim` (só contrato), `ocorrencia_id`.",
+        "description": "Envio em `multipart/form-data`. O arquivo (PDF, imagem ou Office, até 10 MB) é guardado pelo SHA-256 do conteúdo (ADR 0007). Com `ocorrencia_id`, o documento é a evidência do vencimento e tem de ser do mesmo fundo. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `tipo`, `titulo`, `data_ref`, e ao menos um entre `arquivo`, `protocolo` e `resumo`.\n\n**Campos opcionais:** `classe_id`, `contraparte`, `vigencia_inicio` e `vigencia_fim` (só contrato), `ocorrencia_id`. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23340,7 +23387,7 @@
     "/task/agenda/documents/{id}/file": {
       "get": {
         "summary": "Baixa o arquivo do documento",
-        "description": "Devolve os bytes guardados, com o nome original.",
+        "description": "Devolve os bytes guardados, com o nome original. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23371,7 +23418,7 @@
     "/task/agenda/documents/{id}/withdraw": {
       "post": {
         "summary": "Retira um documento",
-        "description": "O documento sai das listas, com o motivo; nada é apagado. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "O documento sai das listas, com o motivo; nada é apagado. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23418,7 +23465,7 @@
     "/task/approvals": {
       "get": {
         "summary": "Lista os pedidos de aprovação",
-        "description": "Cada pedido traz o antes e o depois e o que quem está olhando pode fazer (`pode`).",
+        "description": "Cada pedido traz o antes e o depois e o que quem está olhando pode fazer (`pode`). Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Aprovações"],
         "security": [
           {
@@ -23472,7 +23519,7 @@
     "/task/approvals/{id}/decision": {
       "post": {
         "summary": "Aprova, devolve ou cancela um pedido",
-        "description": "Aprovar executa o pedido pelo executor do tipo, que confere as regras de novo; se a execução falhar, o pedido volta a pendente. Quem pediu não aprova nem devolve (`AUTOAPROVACAO`); aprovar e devolver pedem a capacidade do tipo; cancelar é de quem pediu.\n\n**Campos obrigatórios:** `decisao` (`aprovar`, `devolver` ou `cancelar`).\n\n**Campos opcionais:** `observacao` (obrigatória ao devolver).",
+        "description": "Aprovar executa o pedido pelo executor do tipo, que confere as regras de novo; se a execução falhar, o pedido volta a pendente. Quem pediu não aprova nem devolve (`AUTOAPROVACAO`); aprovar e devolver pedem a capacidade do tipo; cancelar é de quem pediu.\n\n**Campos obrigatórios:** `decisao` (`aprovar`, `devolver` ou `cancelar`).\n\n**Campos opcionais:** `observacao` (obrigatória ao devolver). Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Aprovações"],
         "security": [
           {
@@ -23824,7 +23871,7 @@
     "/task/queues/items/{id}/documents": {
       "post": {
         "summary": "Anexa um documento à tarefa",
-        "description": "Anexa um arquivo (multipart, campo `arquivo`) a uma tarefa de qualquer origem e em qualquer situação. Aceita PDF, imagem (PNG, JPG, WEBP), Word, Excel, PowerPoint, CSV e texto, até 20 MB (`ARQUIVO_GRANDE_DEMAIS`, `FORMATO_NAO_ACEITO`, `DOCUMENTO_VAZIO`). O arquivo é guardado por hash (ADR 0007) e o histórico do item ganha o evento `documento_anexado`. Anexa quem está com a tarefa, quem a criou (tarefa de pessoa), quem é da área, a gestão e o administrador (`SEM_PERMISSAO`). Devolve a tarefa, com `documentos`.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "description": "Anexa um arquivo (multipart, campo `arquivo`) a uma tarefa de qualquer origem e em qualquer situação. Aceita PDF, imagem (PNG, JPG, WEBP), Word, Excel, PowerPoint, CSV e texto, até 20 MB (`ARQUIVO_GRANDE_DEMAIS`, `FORMATO_NAO_ACEITO`, `DOCUMENTO_VAZIO`). O arquivo é guardado por hash (ADR 0007) e o histórico do item ganha o evento `documento_anexado`. Anexa quem está com a tarefa, quem a criou (tarefa de pessoa), quem é da área, a gestão e o administrador (`SEM_PERMISSAO`). Devolve a tarefa, com `documentos`.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -23884,7 +23931,7 @@
     "/task/queues/documents/{docId}/file": {
       "get": {
         "summary": "Baixa o arquivo de um documento da tarefa",
-        "description": "O arquivo do documento vigente, como anexo. O documento retirado não se baixa mais (`DOCUMENTO_NAO_ENCONTRADO`), embora o registro e o arquivo continuem guardados.",
+        "description": "O arquivo do documento vigente, como anexo. O documento retirado não se baixa mais (`DOCUMENTO_NAO_ENCONTRADO`), embora o registro e o arquivo continuem guardados. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -23918,7 +23965,7 @@
     "/task/queues/documents/{docId}/withdraw": {
       "post": {
         "summary": "Retira um documento da tarefa",
-        "description": "Marca o documento como retirado, com o motivo; não apaga nada. O histórico do item ganha o evento `documento_retirado`. Retira quem anexou o documento e quem pode anexar à tarefa (`SEM_PERMISSAO`); retirar de novo dá `DOCUMENTO_RETIRADO`. Devolve a tarefa, com `documentos`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "description": "Marca o documento como retirado, com o motivo; não apaga nada. O histórico do item ganha o evento `documento_retirado`. Retira quem anexou o documento e quem pode anexar à tarefa (`SEM_PERMISSAO`); retirar de novo dá `DOCUMENTO_RETIRADO`. Devolve a tarefa, com `documentos`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 caracteres).\n\n**Campos opcionais:** nenhum. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -23979,7 +24026,7 @@
     "/task/queues/recurrences/{id}/stop": {
       "post": {
         "summary": "Encerra a recorrência de uma tarefa",
-        "description": "A ocorrência aberta continua; concluir não abre outra. Encerra quem criou, a gestão ou o administrador.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "description": "A ocorrência aberta continua; concluir não abre outra. Encerra quem criou, a gestão ou o administrador.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {

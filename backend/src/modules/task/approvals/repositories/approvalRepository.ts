@@ -13,16 +13,24 @@ const toJson = (value: unknown): Prisma.InputJsonValue =>
  */
 const visibleTo = (userId: string) => ({ OR: [{ assignedTo: null }, { assignedTo: userId }] });
 
+/**
+ * O pedido de um fundo só aparece para quem é da gestora do fundo; o que não é de fundo nenhum
+ * aparece para todos. `null` = a pessoa vê todas as gestoras (nada a filtrar).
+ */
+const inFunds = (fundIds: string[] | null): Prisma.ApprovalRequestWhereInput =>
+  fundIds === null ? {} : { OR: [{ fundId: null }, { fundId: { in: fundIds } }] };
+
 export async function list(filter: {
   statuses: string[];
   requestedBy?: string;
   visibleTo?: string;
+  fundIds: string[] | null;
 }) {
   return prisma.approvalRequest.findMany({
     where: {
       status: { in: filter.statuses },
       ...(filter.requestedBy ? { requestedBy: filter.requestedBy } : {}),
-      ...(filter.visibleTo ? visibleTo(filter.visibleTo) : {}),
+      AND: [filter.visibleTo ? visibleTo(filter.visibleTo) : {}, inFunds(filter.fundIds)],
     },
     orderBy: [{ requestedAt: 'desc' }],
     take: 300,
@@ -33,8 +41,10 @@ export async function find(id: string) {
   return prisma.approvalRequest.findUnique({ where: { id } });
 }
 
-export async function countPending(userId: string) {
-  return prisma.approvalRequest.count({ where: { status: 'pendente', ...visibleTo(userId) } });
+export async function countPending(userId: string, fundIds: string[] | null) {
+  return prisma.approvalRequest.count({
+    where: { status: 'pendente', AND: [visibleTo(userId), inFunds(fundIds)] },
+  });
 }
 
 /**

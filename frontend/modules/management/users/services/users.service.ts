@@ -39,7 +39,7 @@ export async function inviteUser(form: InviteForm): Promise<UserView> {
 
 export async function updateUser(
   id: string,
-  change: { nome?: string; status?: UserStatus }
+  change: { nome?: string; status?: UserStatus; todas_as_gestoras?: boolean }
 ): Promise<UserView> {
   const body = await apiFetch<unknown>(`/users/${id}`, {
     method: 'PUT',

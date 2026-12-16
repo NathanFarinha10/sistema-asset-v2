@@ -1,3 +1,4 @@
+export { attachManagerScope } from './attachManagerScope';
 export { authenticate } from './authenticate';
 export { authorize } from './authorize';
 export { corsMiddleware } from './cors';

@@ -62,13 +62,16 @@ export const updateUserBodySchema = z
       .nullable()
       .optional(),
     status: userStatusSchema.optional(),
+    /** Acesso a todas as gestoras, além das de que a pessoa é membro. */
+    todas_as_gestoras: z.boolean().optional(),
   })
   .refine(
     (data) =>
       data.nome !== undefined ||
       data.email !== undefined ||
       data.telefone !== undefined ||
-      data.status !== undefined,
+      data.status !== undefined ||
+      data.todas_as_gestoras !== undefined,
     {
       message: 'Informe pelo menos um campo para atualizar',
     },

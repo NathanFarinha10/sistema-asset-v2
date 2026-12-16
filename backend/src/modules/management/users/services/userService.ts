@@ -29,6 +29,11 @@ const toCreatedUser = (user: UserWithRelations): CreatedUser => ({
   createdAt: user.createdAt,
   permissions: user.permissions.map((entry) => entry.permission.name),
   areas: user.areas.map((entry) => entry.areaSlug),
+  scopeAll: user.scopeAll,
+  managers: user.orgMemberships.map((membership) => ({
+    id: membership.unit.id,
+    name: membership.unit.versions[0]?.name ?? '',
+  })),
 });
 
 export const createUserService = (
@@ -220,6 +225,7 @@ export const createUserService = (
       email?: string;
       phone?: string | null;
       statusId?: string;
+      scopeAll?: boolean;
     } = {};
 
     if (input.name !== undefined) {
@@ -244,6 +250,10 @@ export const createUserService = (
 
     if (input.phone !== undefined) {
       data.phone = input.phone;
+    }
+
+    if (input.scopeAll !== undefined) {
+      data.scopeAll = input.scopeAll;
     }
 
     if (input.statusName !== undefined) {

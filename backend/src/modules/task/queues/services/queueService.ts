@@ -1,6 +1,13 @@
+import { managerCnpjOfFund, resolveManagerScopeOfUser } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
-import { nextOccurrence, type RecurrenceRule } from '@shared/domain/recurrence';
 import { isValidArea, WORK_AREAS } from '@shared/domain/areas';
+import {
+  itemInScope,
+  managerInScope,
+  OUT_OF_SCOPE_MESSAGE,
+  type ManagerScope,
+} from '@shared/domain/managerScope';
+import { nextOccurrence, type RecurrenceRule } from '@shared/domain/recurrence';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
@@ -45,6 +52,25 @@ const STATUSES_OF: Record<ItemView, QueueStatus[] | undefined> = {
   fechados_comigo: ['RESOLVED', 'CANCELED'],
   todos: undefined,
 };
+
+/** O ator com as gestoras que ele enxerga (o middleware `attachManagerScope` as resolve). */
+export type ScopedActor = QueueActor & { scope: ManagerScope };
+
+const outOfScope = () => new AppError(OUT_OF_SCOPE_MESSAGE, 403, { code: 'FORA_DA_GESTORA' });
+
+interface ScopedItem {
+  fundId: string | null;
+  createdBy: string | null;
+  assigneeId: string | null;
+  fund?: { versions: { managerCnpj: string | null }[] } | null;
+}
+
+/** A gestora da tarefa é a do fundo; a que não tem fundo é só de quem a criou ou está com ela. */
+const managerOf = (item: ScopedItem): string | null => item.fund?.versions[0]?.managerCnpj ?? null;
+
+function assertItemInScope(scope: ManagerScope, item: ScopedItem): void {
+  if (!itemInScope(scope, { ...item, managerCnpj: managerOf(item) })) throw outOfScope();
+}
 
 const toState = (row: repository.QueueItemRow) => ({
   ...row,
@@ -105,6 +131,7 @@ export const queueService = {
     kind?: string;
     fundId?: string;
     userId: string;
+    scope: ManagerScope;
   }) {
     const rows = await repository.listItems({
       areaSlug: params.area,
@@ -120,6 +147,7 @@ export const queueService = {
         : {}),
       kind: params.kind,
       fundId: params.fundId,
+      scope: params.scope,
     });
     const states = rows.map(toState);
     const ordered =
@@ -134,18 +162,45 @@ export const queueService = {
   },
 
   /** Uma linha por área, mesmo vazia (regra 9). */
-  async summary(now: Date) {
-    const rows = (await repository.openItemsForSummary()).map(toState);
-    return queueSummary(
-      rows,
-      WORK_AREAS.map((area) => area.slug),
-      now,
-    );
+  /**
+   * Uma linha por área e, ao lado, as gestoras que a pessoa enxerga com o que cada uma tem em
+   * aberto. Com `gestora`, as áreas contam só as tarefas dos fundos dessa gestora.
+   */
+  async summary(now: Date, scope: ManagerScope, gestora?: string) {
+    const rows = (await repository.openItemsForSummary(scope)).map(toState);
+    const managers = new Map<
+      string,
+      { cnpj: string; name: string | null; open: number; queued: number }
+    >();
+    for (const row of rows) {
+      const cnpj = managerOf(row);
+      if (!cnpj) continue;
+      const entry = managers.get(cnpj) ?? {
+        cnpj,
+        name: row.fund?.versions[0]?.managerName ?? null,
+        open: 0,
+        queued: 0,
+      };
+      entry.open += 1;
+      if (row.status === 'OPEN' && row.assigneeId === null) entry.queued += 1;
+      managers.set(cnpj, entry);
+    }
+    return {
+      areas: queueSummary(
+        gestora ? rows.filter((row) => managerOf(row) === gestora) : rows,
+        WORK_AREAS.map((area) => area.slug),
+        now,
+      ),
+      managers: [...managers.values()].sort((a, b) =>
+        (a.name ?? a.cnpj).localeCompare(b.name ?? b.cnpj, 'pt-BR'),
+      ),
+    };
   },
 
-  async detail(id: string) {
+  async detail(id: string, scope: ManagerScope) {
     const item = await repository.findItem(id);
     if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
+    assertItemInScope(scope, item);
     // Quem enviou e quem retirou cada documento, pelo nome.
     const userIds = [
       ...new Set(item.documents.flatMap((d) => [d.createdBy, d.withdrawnBy])),
@@ -164,11 +219,12 @@ export const queueService = {
   async addDocument(
     itemId: string,
     file: { bytes: Buffer; name: string; type: string } | null,
-    actor: QueueActor,
+    actor: ScopedActor,
     now = new Date(),
   ) {
     const item = await repository.findItem(itemId);
     if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
+    assertItemInScope(actor.scope, item);
     const withAreas = { ...actor, areas: await repository.currentAreasOf(actor.userId) };
     if (!canManageDocuments(toState(item), withAreas)) {
       throw new AppError(
@@ -205,25 +261,27 @@ export const queueService = {
       createdBy,
       now,
     });
-    return this.detail(itemId);
+    return this.detail(itemId, actor.scope);
   },
 
   /** Os bytes do documento vigente; o retirado não se baixa mais (o registro continua). */
-  async documentFile(documentId: string) {
+  async documentFile(documentId: string, scope: ManagerScope) {
     const doc = await repository.findDocument(documentId);
     if (!doc || doc.withdrawnAt) {
       throw new AppError('Documento não encontrado.', 404, { code: 'DOCUMENTO_NAO_ENCONTRADO' });
     }
+    assertItemInScope(scope, doc.item);
     const bytes = await rawFileStore.get(rawFileKey('tarefas', doc.fileSha256));
     return { bytes, name: doc.fileName, type: doc.fileType };
   },
 
   /** Retira o documento, com motivo: ele não se apaga, e o histórico do item registra a retirada. */
-  async withdrawDocument(documentId: string, reason: string, actor: QueueActor, now = new Date()) {
+  async withdrawDocument(documentId: string, reason: string, actor: ScopedActor, now = new Date()) {
     const doc = await repository.findDocument(documentId);
     if (!doc) {
       throw new AppError('Documento não encontrado.', 404, { code: 'DOCUMENTO_NAO_ENCONTRADO' });
     }
+    assertItemInScope(actor.scope, doc.item);
     if (doc.withdrawnAt) {
       throw new AppError('O documento já foi retirado.', 409, { code: 'DOCUMENTO_RETIRADO' });
     }
@@ -245,7 +303,7 @@ export const queueService = {
       reason: reason.trim(),
       now,
     });
-    return this.detail(doc.itemId);
+    return this.detail(doc.itemId, actor.scope);
   },
 
   /**
@@ -265,7 +323,7 @@ export const queueService = {
       assigneeId: string | null;
       recurrence: { rule: RecurrenceRule; endsOn: string | null } | null;
     },
-    actor: QueueActor,
+    actor: ScopedActor,
     now: Date,
   ) {
     if (input.areaSlug && !isValidArea(input.areaSlug)) {
@@ -277,6 +335,20 @@ export const queueService = {
       throw new AppError('O usuário escolhido não está no cadastro de usuários.', 400, {
         code: 'PESSOA_INVALIDA',
       });
+    }
+    // A tarefa de um fundo é da gestora do fundo: só quem é membro dela a abre, e só para quem
+    // também é (a tarefa não pode cair com alguém que não a enxerga).
+    if (input.fundId) {
+      const managerCnpj = await managerCnpjOfFund(input.fundId);
+      if (!managerInScope(actor.scope, managerCnpj)) throw outOfScope();
+      if (input.assigneeId) {
+        const assigneeScope = await resolveManagerScopeOfUser(input.assigneeId);
+        if (!managerInScope(assigneeScope, managerCnpj)) {
+          throw new AppError('A pessoa escolhida não é membro da gestora deste fundo.', 400, {
+            code: 'PESSOA_FORA_DA_GESTORA',
+          });
+        }
+      }
     }
     const createdBy = (await repository.userExists(actor.userId)) ? actor.userId : null;
     if (input.mine && !createdBy) {
@@ -332,10 +404,20 @@ export const queueService = {
   people: () => repository.people(),
 
   /** Encerra a recorrência: a ocorrência aberta continua, e concluir não abre outra. */
-  async stopRecurrence(id: string, actor: QueueActor, now: Date) {
+  async stopRecurrence(id: string, actor: ScopedActor, now: Date) {
     const recurrence = await repository.findRecurrence(id);
     if (!recurrence) {
       throw new AppError('Recorrência não encontrada.', 404, { code: 'NAO_ENCONTRADO' });
+    }
+    if (
+      !itemInScope(actor.scope, {
+        fundId: recurrence.fundId,
+        managerCnpj: await managerCnpjOfFund(recurrence.fundId),
+        createdBy: recurrence.createdBy,
+        assigneeId: recurrence.assigneeId,
+      })
+    ) {
+      throw outOfScope();
     }
     if (recurrence.stoppedAt) {
       throw new AppError('A recorrência já foi encerrada.', 409, { code: 'RECORRENCIA_ENCERRADA' });
@@ -349,9 +431,10 @@ export const queueService = {
   },
 
   /** Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mudar de área, comentar. */
-  async act(id: string, action: QueueAction, actor: QueueActor, now: Date) {
+  async act(id: string, action: QueueAction, actor: ScopedActor, now: Date) {
     const item = await repository.findItem(id);
     if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
+    assertItemInScope(actor.scope, item);
     if (action.type === 'move' && !isValidArea(action.areaSlug)) {
       throw new AppError('Área inválida.', 400, { code: 'AREA_INVALIDA' });
     }
@@ -360,6 +443,14 @@ export const queueService = {
         throw new AppError('A pessoa escolhida não está no cadastro de usuários.', 400, {
           code: 'PESSOA_INVALIDA',
         });
+      }
+      if (item.fundId) {
+        const assigneeScope = await resolveManagerScopeOfUser(action.assigneeId);
+        if (!managerInScope(assigneeScope, managerOf(item))) {
+          throw new AppError('A pessoa escolhida não é membro da gestora desta tarefa.', 400, {
+            code: 'PESSOA_FORA_DA_GESTORA',
+          });
+        }
       }
       action = { ...action, targetAreas: await repository.currentAreasOf(action.assigneeId) };
     }
@@ -394,7 +485,7 @@ export const queueService = {
         code: 'CONFLITO',
       });
     }
-    return this.detail(id);
+    return this.detail(id, actor.scope);
   },
 
   /**

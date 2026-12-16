@@ -8,6 +8,8 @@ import { approvalService, type Actor } from '../services/approvalService';
 const actorOf = (req: Parameters<RequestHandler>[0]): Actor => ({
   userId: req.auth?.userId ?? null,
   permissions: req.auth?.permissions ?? [],
+  // Sem o middleware `attachManagerScope`, o escopo é vazio: não enxerga gestora nenhuma.
+  scope: req.managerScope ?? { userId: req.auth?.userId ?? '', all: false, managerCnpjs: [] },
 });
 
 /** Atividades › Aprovações: os pedidos, com o que quem olha pode fazer em cada um. */

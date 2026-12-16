@@ -1,4 +1,10 @@
+import { fundIdsInScope, managerCnpjOfFund } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import {
+  managerInScope,
+  OUT_OF_SCOPE_MESSAGE,
+  type ManagerScope,
+} from '@shared/domain/managerScope';
 import { occurrencesBetween, type RecurrenceRule } from '@shared/domain/recurrence';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
@@ -35,6 +41,14 @@ const iso = (date: Date) => date.toISOString().slice(0, 10);
 
 const notFound = (what: string) =>
   new AppError(`${what} não encontrada.`, 404, { code: 'NAO_ENCONTRADO' });
+
+/** O fundo é de uma gestora da pessoa? Sem fundo, não há gestora a conferir. */
+async function assertFundInScope(scope: ManagerScope, fundId: string | null) {
+  if (scope.all || fundId === null) return;
+  if (!managerInScope(scope, await managerCnpjOfFund(fundId))) {
+    throw new AppError(OUT_OF_SCOPE_MESSAGE, 403, { code: 'FORA_DA_GESTORA' });
+  }
+}
 
 async function fundNames() {
   const rows = await repository.funds();
@@ -104,8 +118,17 @@ export const agendaService = {
   },
 
   /** O que vence ou acontece entre duas datas: obrigações, contratos e liquidações. */
-  async overview(params: { from: string; to: string; fundId?: string; now: Date }) {
+  async overview(params: {
+    from: string;
+    to: string;
+    fundId?: string;
+    now: Date;
+    scope: ManagerScope;
+  }) {
     const today = dayInSaoPaulo(params.now);
+    const allowed = await fundIdsInScope(params.scope);
+    const visible = (fundId: string | null) =>
+      allowed === null || fundId === null || allowed.has(fundId);
     const [inRange, overdue, contracts, settlements, names] = await Promise.all([
       repository.occurrencesBetween(params.from, params.to, params.fundId),
       repository.overdueBefore(params.from, params.fundId),
@@ -115,22 +138,32 @@ export const agendaService = {
     ]);
     return {
       today,
-      occurrences: [...overdue, ...inRange],
+      occurrences: [...overdue, ...inRange].filter((o) => visible(o.series.fundId)),
       contracts: contracts
+        .filter((c) => visible(c.fundId))
         .filter((c) => !params.fundId || c.fundId === params.fundId)
         .map((c) => ({ ...c, validity: validityStatus(c.validTo ? iso(c.validTo) : null, today) })),
-      settlements: settlements.filter((s) => !params.fundId || s.fundId === params.fundId),
+      settlements: settlements
+        .filter((s) => visible(s.fundId))
+        .filter((s) => !params.fundId || s.fundId === params.fundId),
       names,
     };
   },
 
-  async series(fundId?: string) {
-    const [rows, names] = await Promise.all([repository.listSeries(fundId), fundNames()]);
-    return { rows, names };
+  async series(fundId: string | undefined, scope: ManagerScope) {
+    const [rows, names, allowed] = await Promise.all([
+      repository.listSeries(fundId),
+      fundNames(),
+      fundIdsInScope(scope),
+    ]);
+    return { rows: rows.filter((r) => allowed === null || allowed.has(r.fundId)), names };
   },
 
   userNames: repository.userNames,
-  funds: () => repository.funds(),
+  async funds(scope: ManagerScope) {
+    const [rows, allowed] = await Promise.all([repository.funds(), fundIdsInScope(scope)]);
+    return rows.filter((r) => allowed === null || allowed.has(r.fundId));
+  },
 
   async createSeries(
     input: {
@@ -147,9 +180,11 @@ export const agendaService = {
       templateKey: string | null;
     },
     by: string | null,
+    scope: ManagerScope,
     now = new Date(),
   ) {
     if (!(await repository.fundExists(input.fundId))) throw notFound('Fundo');
+    await assertFundInScope(scope, input.fundId);
     if (input.classId && !(await repository.classBelongsTo(input.classId, input.fundId))) {
       throw new AppError('A subclasse não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
     }
@@ -174,9 +209,16 @@ export const agendaService = {
     return series;
   },
 
-  async stopSeries(id: string, reason: string, by: string | null, now = new Date()) {
+  async stopSeries(
+    id: string,
+    reason: string,
+    by: string | null,
+    scope: ManagerScope,
+    now = new Date(),
+  ) {
     const s = await repository.findSeries(id);
     if (!s) throw new AppError('Evento não encontrado.', 404, { code: 'NAO_ENCONTRADO' });
+    await assertFundInScope(scope, s.fundId);
     if (s.stoppedAt) {
       throw new AppError('A série já foi encerrada.', 409, { code: 'SERIE_ENCERRADA' });
     }
@@ -188,10 +230,12 @@ export const agendaService = {
     status: 'cumprida' | 'cancelada',
     note: string | null,
     by: string | null,
+    scope: ManagerScope,
     now = new Date(),
   ) {
     const o = await repository.findOccurrence(id);
     if (!o) throw notFound('Ocorrência');
+    await assertFundInScope(scope, o.series.fundId);
     if (status === 'cancelada' && !note) {
       throw new AppError('Diga o motivo do cancelamento.', 400, { code: 'MOTIVO_OBRIGATORIO' });
     }
@@ -205,7 +249,8 @@ export const agendaService = {
   },
 
   /** Os modelos do perfil do fundo que ainda não estão na agenda (sugestão a confirmar). */
-  async templates(fundId: string) {
+  async templates(fundId: string, scope: ManagerScope) {
+    await assertFundInScope(scope, fundId);
     const names = await fundNames();
     const fund = names.get(fundId);
     if (!fund) throw notFound('Fundo');
@@ -222,9 +267,13 @@ export const agendaService = {
 
   /* ------------------------------------ documentos ------------------------------------ */
 
-  async documents(fundId?: string) {
-    const [rows, names] = await Promise.all([repository.documents({ fundId }), fundNames()]);
-    return { rows, names };
+  async documents(fundId: string | undefined, scope: ManagerScope) {
+    const [rows, names, allowed] = await Promise.all([
+      repository.documents({ fundId }),
+      fundNames(),
+      fundIdsInScope(scope),
+    ]);
+    return { rows: rows.filter((r) => allowed === null || allowed.has(r.fundId)), names };
   },
 
   async createDocument(
@@ -243,8 +292,10 @@ export const agendaService = {
     },
     file: { bytes: Buffer; name: string; type: string } | null,
     by: string | null,
+    scope: ManagerScope,
   ) {
     if (!(await repository.fundExists(input.fundId))) throw notFound('Fundo');
+    await assertFundInScope(scope, input.fundId);
     if (!isContract(input.type) && (input.validFrom || input.validTo)) {
       throw new AppError('Só contrato tem vigência.', 400, { code: 'VIGENCIA_SO_CONTRATO' });
     }
@@ -298,9 +349,10 @@ export const agendaService = {
     });
   },
 
-  async documentFile(id: string) {
+  async documentFile(id: string, scope: ManagerScope) {
     const d = await repository.findDocument(id);
     if (!d?.fileSha256) throw notFound('Arquivo');
+    await assertFundInScope(scope, d.fundId);
     const bytes = await rawFileStore.get(rawFileKey('documentos', d.fileSha256));
     return {
       bytes,
@@ -309,9 +361,16 @@ export const agendaService = {
     };
   },
 
-  async withdrawDocument(id: string, reason: string, by: string | null, now = new Date()) {
+  async withdrawDocument(
+    id: string,
+    reason: string,
+    by: string | null,
+    scope: ManagerScope,
+    now = new Date(),
+  ) {
     const d = await repository.findDocument(id);
     if (!d) throw notFound('Documento');
+    await assertFundInScope(scope, d.fundId);
     if (d.withdrawnAt)
       throw new AppError('O documento já foi retirado.', 409, { code: 'DOCUMENTO_RETIRADO' });
     await repository.withdrawDocument(id, by, reason, now);

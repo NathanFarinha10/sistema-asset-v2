@@ -15,6 +15,8 @@ const toUserResponse = (user: CreatedUser) => ({
   criado_em: user.createdAt.toISOString(),
   permissoes: user.permissions,
   areas: user.areas,
+  todas_as_gestoras: user.scopeAll,
+  gestoras: user.managers.map((manager) => ({ id: manager.id, nome: manager.name })),
 });
 
 export const createUser: RequestHandler = async (req, res, next) => {
@@ -136,6 +138,7 @@ export const updateUser: RequestHandler<{ id: string }> = async (req, res, next)
       email?: string;
       telefone?: string | null;
       status?: string;
+      todas_as_gestoras?: boolean;
     };
 
     const user = await userService.updateUser(req.params.id, {
@@ -143,6 +146,7 @@ export const updateUser: RequestHandler<{ id: string }> = async (req, res, next)
       email: body.email,
       phone: body.telefone,
       statusName: body.status,
+      scopeAll: body.todas_as_gestoras,
     });
 
     res.status(200).json({ usuario: toUserResponse(user) });

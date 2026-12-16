@@ -193,6 +193,8 @@ Seis páginas, todas sobre o mesmo objeto: a **atividade**, que tem dono ou fila
 | Aprovações     | `/atividades/aprovacoes` | O que espera o meu segundo olho?           | Evento manual, preço manual, estorno, metodologia, operação dentro da alçada; com o antes, o depois e quem pediu                                                                                                                                                                                               | Aprovar, devolver com motivo                             |
 | Agenda         | `/atividades/agenda`     | O que vence ou acontece nos próximos dias? | Eventos regulatórios, assembleias, contratos a vencer, eventos de ativos, liquidações; calendário e lista (a visão "Eventos" lista os cadastrados)                                                                                                                                                             | Novo evento; anexar evidência                            |
 
+**Escopo por gestora (16/12/2026).** A tarefa de um fundo pertence à gestora do fundo, e a pessoa só enxerga e age nas tarefas das gestoras de que é membro (participação em Admin › Organização), ou de todas, quando tem o acesso a todas as gestoras (Admin › Usuários e Acessos). Em Filas por Área, um seletor de gestora, com a contagem de abertas de cada uma, recorta os cartões das áreas; em Minhas Tarefas, o filtro Gestora faz o mesmo na lista. Os dois só aparecem para quem tem mais de uma gestora. Aprovações e Agenda seguem o mesmo escopo. Quem não é membro de nenhuma gestora não vê tarefa de gestora alguma (ADR 0006, adendo de 16/12/2026).
+
 ## Cadastro
 
 A bancada do dado mestre. Quatro páginas, na ordem **Gestoras · Fundos · Ativos · Prestadores** (reorganização de 27/11/2026: a seção abre em Gestoras; Fundos e Classes virou Fundos, Instrumentos virou Ativos; **Pessoas saiu** do Cadastro. Em 4/12/2026 **Entidades e Emissores saiu** — a rota `/cadastro/emissores` deixou de existir; o emissor seguiu em Gestão › Emissores até 11/12/2026, quando essa visão também saiu e nenhuma tela passou a listar ou editar emissores — e **Prestadores** foi construída). As rotas das páginas antigas ficaram (`/cadastro/fundos`, `/cadastro/instrumentos`): só o nome mudou. Classificações, Índices e Fontes foram para o Painel de Desenvolvimento em 16/11/2026. Cada registro tem a mesma ficha:
@@ -574,7 +576,7 @@ Presentes em toda tela, sempre no mesmo lugar.
 
 ### Acesso
 
-A página aparece para quem pode **ver**. A ação aparece para quem pode **fazer**. O escopo (fundos) filtra o conteúdo das duas.
+A página aparece para quem pode **ver**. A ação aparece para quem pode **fazer**. O escopo por gestora filtra o conteúdo das duas (hoje, nas tarefas de Atividades; os dados das demais seções entram na segunda fase do ADR 0006, adendo de 16/12/2026).
 
 | Seção         | Quem vê                                                                                                                                                           | Quem altera                                                |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |

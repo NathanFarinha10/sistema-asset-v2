@@ -19,7 +19,16 @@ const CHOICES: { key: ChoiceFilter; label: string; all: string }[] = [
   { key: 'prazo', label: 'Prazo', all: 'Todos' },
   { key: 'origem', label: 'Origem', all: 'Todas' },
   { key: 'fila', label: 'Área', all: 'Todas' },
+  { key: 'gestora', label: 'Gestora', all: 'Todas' },
 ];
+
+/** As colunas do `xl` por quantidade de escolhas; as classes são literais para o Tailwind achá-las. */
+const CHOICE_COLUMNS: Record<number, string> = {
+  3: 'xl:grid-cols-[minmax(14rem,2fr)_repeat(3,minmax(0,1fr))]',
+  4: 'xl:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]',
+  5: 'xl:grid-cols-[minmax(14rem,2fr)_repeat(5,minmax(0,1fr))]',
+  6: 'xl:grid-cols-[minmax(14rem,2fr)_repeat(6,minmax(0,1fr))]',
+};
 
 export interface TaskFilterBarProps {
   filters: TaskFilters;
@@ -50,16 +59,19 @@ export function TaskFilterBar({
   omit = [],
 }: TaskFilterBarProps) {
   const active = countActiveFilters(filters);
-  const choices = CHOICES.filter((choice) => !omit.includes(choice.key));
+  // A gestora só entra na barra quando há o que escolher: quem é de uma gestora só não precisa dela.
+  const choices = CHOICES.filter(
+    (choice) =>
+      !omit.includes(choice.key) &&
+      (choice.key !== 'gestora' || options.gestora.length > 1 || filters.gestora !== '')
+  );
   return (
     <div className="flex flex-col gap-3" role="search" aria-label="Filtrar tarefas">
       <div
         className={cn(
           'grid grid-cols-2 gap-3 md:grid-cols-4',
           // A busca ocupa o dobro de uma escolha; as classes são literais para o Tailwind achá-las.
-          choices.length === CHOICES.length
-            ? 'xl:grid-cols-[minmax(14rem,2fr)_repeat(5,minmax(0,1fr))]'
-            : 'xl:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]'
+          CHOICE_COLUMNS[choices.length] ?? CHOICE_COLUMNS[5]
         )}
       >
         <Field label="Buscar" className="col-span-2 md:col-span-4 xl:col-span-1">

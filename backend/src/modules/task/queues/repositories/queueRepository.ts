@@ -1,6 +1,8 @@
 import { Prisma, type QueueItemStatus, type QueuePriority } from '@prisma/client';
 
+import { fundScopeWhere } from '@shared/database/managerScope';
 import { prisma } from '@shared/database/prisma';
+import type { ManagerScope } from '@shared/domain/managerScope';
 
 import type { QueueEventDraft, QueuePatch } from '../utils/queueRules';
 import type { OpenQueueItemRef, PendencySyncPlan } from '../utils/syncPlan';
@@ -12,9 +14,16 @@ const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
 
 const OPEN: QueueItemStatus[] = ['OPEN', 'IN_PROGRESS', 'WAITING'];
 
+/** A gestora vigente do fundo é a gestora da tarefa (visão por gestora). */
+const managerOfFund = {
+  where: { knownTo: null, validTo: null },
+  select: { managerCnpj: true, managerName: true },
+  take: 1,
+} satisfies Prisma.Fund$versionsArgs;
+
 const itemInclude = {
   assignee: { select: { id: true, name: true } },
-  fund: { select: { id: true, cnpj: true } },
+  fund: { select: { id: true, cnpj: true, versions: managerOfFund } },
   recurrence: { select: { id: true, rule: true, startsOn: true, endsOn: true, stoppedAt: true } },
   /** Quantos documentos vigentes (não retirados) a tarefa tem, para a lista. */
   _count: { select: { documents: { where: { withdrawnAt: null } } } },
@@ -118,13 +127,31 @@ export interface ItemFilter {
   excludeOrigins?: string[];
   kind?: string;
   fundId?: string;
+  /** Só as tarefas das gestoras da pessoa; sem escopo (ou "todas"), nenhuma restrição. */
+  scope?: ManagerScope;
 }
 
 export const ITEM_LIST_LIMIT = 1000;
 
+/**
+ * As tarefas que o escopo alcança: as de fundos das suas gestoras e, entre as que não têm fundo,
+ * só as que a pessoa criou ou tem consigo.
+ */
+export function scopeWhere(scope: ManagerScope | undefined): Prisma.QueueItemWhereInput {
+  const fund = scope ? fundScopeWhere(scope) : undefined;
+  if (!scope || !fund) return {};
+  return {
+    OR: [
+      { fund },
+      { fundId: null, OR: [{ createdBy: scope.userId }, { assigneeId: scope.userId }] },
+    ],
+  };
+}
+
 export async function listItems(filter: ItemFilter) {
   return prisma.queueItem.findMany({
     where: {
+      ...scopeWhere(filter.scope),
       ...(filter.areaSlug ? { areaSlug: filter.areaSlug } : {}),
       ...(filter.statuses ? { status: { in: filter.statuses } } : {}),
       ...(filter.assigneeId !== undefined ? { assigneeId: filter.assigneeId } : {}),
@@ -146,8 +173,11 @@ export async function listItems(filter: ItemFilter) {
 }
 
 /** Os itens abertos de todas as áreas, para o resumo das filas. */
-export async function openItemsForSummary() {
-  return prisma.queueItem.findMany({ where: { status: { in: OPEN } }, include: itemInclude });
+export async function openItemsForSummary(scope?: ManagerScope) {
+  return prisma.queueItem.findMany({
+    where: { status: { in: OPEN }, ...scopeWhere(scope) },
+    include: itemInclude,
+  });
 }
 
 export async function findItem(id: string) {
@@ -356,7 +386,15 @@ export async function findDocument(id: string) {
     where: { id },
     include: {
       item: {
-        select: { id: true, origin: true, areaSlug: true, assigneeId: true, createdBy: true },
+        select: {
+          id: true,
+          origin: true,
+          areaSlug: true,
+          assigneeId: true,
+          createdBy: true,
+          fundId: true,
+          fund: { select: { versions: managerOfFund } },
+        },
       },
     },
   });

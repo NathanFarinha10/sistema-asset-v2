@@ -16,6 +16,10 @@ export type CreatedUser = {
   permissions: string[];
   /// Slugs das áreas do mapa do Wealth vinculadas ao usuário.
   areas: string[];
+  /// Enxerga todas as gestoras (acesso explícito), além das de que é membro.
+  scopeAll: boolean;
+  /// As gestoras de que é membro hoje (participação em aberto no organograma).
+  managers: { id: string; name: string }[];
 };
 
 export type ListUsersInput = {
@@ -40,4 +44,5 @@ export type UpdateUserInput = {
   email?: string;
   phone?: string | null;
   statusName?: string;
+  scopeAll?: boolean;
 };

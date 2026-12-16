@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 
 import { areaLabel, WORK_AREAS } from '@shared/domain/areas';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { ruleOut, type RecurrenceRule } from '@shared/domain/recurrence';
 
 import type { CreateDocumentBody, CreateSeriesBody, OverviewQuery } from '../schemas/agendaSchemas';
@@ -22,6 +23,10 @@ import {
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
+
+/** Sem o middleware `attachManagerScope`, o escopo é vazio: não enxerga gestora nenhuma. */
+const scopeOf = (req: Parameters<RequestHandler>[0]): ManagerScope =>
+  req.managerScope ?? { userId: req.auth?.userId ?? '', all: false, managerCnpjs: [] };
 
 type FundNames = Map<string, { name: string }>;
 
@@ -97,9 +102,9 @@ function documentOut(
 }
 
 /** As opções da tela (categorias, tipos de documento, modelos), para ela não repetir listas. */
-export const getOptions: RequestHandler = async (_req, res, next) => {
+export const getOptions: RequestHandler = async (req, res, next) => {
   try {
-    const funds = await agendaService.funds();
+    const funds = await agendaService.funds(scopeOf(req));
     res.json({
       fundos: funds.map((f) => ({ id: f.fundId, nome: f.name })),
       areas: WORK_AREAS.map((a) => ({ area: a.slug, nome: areaLabel(a.slug) })),
@@ -132,6 +137,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
       to: q.ate,
       fundId: q.fundo_id,
       now: new Date(),
+      scope: scopeOf(req),
     });
     const people = await agendaService.userNames(o.occurrences.map((x) => x.closedBy));
     res.json({
@@ -189,7 +195,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
 export const getSeries: RequestHandler = async (req, res, next) => {
   try {
     const fundId = (req.query as { fundo_id?: string }).fundo_id;
-    const { rows, names } = await agendaService.series(fundId);
+    const { rows, names } = await agendaService.series(fundId, scopeOf(req));
     res.json({
       obrigacoes: rows.map((s) => ({ ...seriesOut(s, names), pendentes: s._count.occurrences })),
     });
@@ -216,6 +222,7 @@ export const postSeries: RequestHandler = async (req, res, next) => {
         templateKey: b.modelo,
       },
       actor(req),
+      scopeOf(req),
     );
     res.status(201).json({ id: s.id });
   } catch (error) {
@@ -229,6 +236,7 @@ export const postStopSeries: RequestHandler = async (req, res, next) => {
       String(req.params.id),
       (req.body as { motivo: string }).motivo,
       actor(req),
+      scopeOf(req),
     );
     res.json({ ocorrencias_canceladas: canceled });
   } catch (error) {
@@ -244,6 +252,7 @@ export const postCloseOccurrence: RequestHandler = async (req, res, next) => {
       b.situacao,
       b.observacao,
       actor(req),
+      scopeOf(req),
     );
     res.status(204).end();
   } catch (error) {
@@ -254,7 +263,7 @@ export const postCloseOccurrence: RequestHandler = async (req, res, next) => {
 export const getTemplates: RequestHandler = async (req, res, next) => {
   try {
     const fundId = (req.query as { fundo_id: string }).fundo_id;
-    const t = await agendaService.templates(fundId);
+    const t = await agendaService.templates(fundId, scopeOf(req));
     res.json({
       perfil: t.profile,
       aviso: 'Sugestão do sistema anterior, a confirmar pelo compliance.',
@@ -285,7 +294,7 @@ export const postSync: RequestHandler = async (_req, res, next) => {
 export const getDocuments: RequestHandler = async (req, res, next) => {
   try {
     const fundId = (req.query as { fundo_id?: string }).fundo_id;
-    const { rows, names } = await agendaService.documents(fundId);
+    const { rows, names } = await agendaService.documents(fundId, scopeOf(req));
     const people = await agendaService.userNames(rows.map((d) => d.createdBy));
     res.json({ documentos: rows.map((d) => documentOut(d, names, people)) });
   } catch (error) {
@@ -315,6 +324,7 @@ export const postDocument: RequestHandler = async (req, res, next) => {
       },
       file,
       actor(req),
+      scopeOf(req),
     );
     res.status(201).json({ id: d.id });
   } catch (error) {
@@ -324,7 +334,7 @@ export const postDocument: RequestHandler = async (req, res, next) => {
 
 export const getDocumentFile: RequestHandler = async (req, res, next) => {
   try {
-    const f = await agendaService.documentFile(String(req.params.id));
+    const f = await agendaService.documentFile(String(req.params.id), scopeOf(req));
     res.setHeader('Content-Type', f.type);
     res.setHeader(
       'Content-Disposition',
@@ -342,6 +352,7 @@ export const postWithdrawDocument: RequestHandler = async (req, res, next) => {
       String(req.params.id),
       (req.body as { motivo: string }).motivo,
       actor(req),
+      scopeOf(req),
     );
     res.status(204).end();
   } catch (error) {

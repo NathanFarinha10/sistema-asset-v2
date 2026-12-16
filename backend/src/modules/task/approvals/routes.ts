@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { authenticate, validateRequest } from '../../../api/middlewares';
+import { attachManagerScope, authenticate, validateRequest } from '../../../api/middlewares';
 
 import { listApprovals, postDecision } from './controllers/approvalController';
 import { decisionSchema, idParamsSchema, listQuerySchema } from './schemas/approvalSchemas';
@@ -12,10 +12,17 @@ import { decisionSchema, idParamsSchema, listQuerySchema } from './schemas/appro
  */
 export const approvalRouter = Router();
 
-approvalRouter.get('/', authenticate, validateRequest({ query: listQuerySchema }), listApprovals);
+approvalRouter.get(
+  '/',
+  authenticate,
+  attachManagerScope,
+  validateRequest({ query: listQuerySchema }),
+  listApprovals,
+);
 approvalRouter.post(
   '/:id/decision',
   authenticate,
+  attachManagerScope,
   validateRequest({ params: idParamsSchema, body: decisionSchema }),
   postDecision,
 );

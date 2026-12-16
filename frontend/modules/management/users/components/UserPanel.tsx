@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
@@ -159,6 +160,33 @@ export function UserPanel({
             disabled={state.busy}
             onToggle={(slug, on) => void act(() => setArea(user.id, slug, on))}
           />
+        </PanelSection>
+        <PanelSection title="Gestoras">
+          <div className="flex flex-col gap-3">
+            <p className="text-body-md text-ink-secondary">
+              {user.gestoras.length > 0
+                ? `Membro de ${user.gestoras.map((g) => g.nome).join(', ')}.`
+                : 'Não é membro de nenhuma gestora.'}{' '}
+              A pessoa vê as tarefas e age só nos fundos dessas gestoras. A participação se edita em{' '}
+              <Link className="text-primary underline" href="/gestao/organizacao">
+                Organização
+              </Link>
+              .
+            </p>
+            <CheckList
+              legend={`Acesso de ${user.nome} às gestoras`}
+              options={[
+                {
+                  id: 'todas',
+                  label: 'Vê todas as gestoras',
+                  hint: 'Sem isso, só as gestoras de que é membro. Administrador e Desenvolvimento já veem todas.',
+                },
+              ]}
+              checked={new Set(user.todas_as_gestoras ? ['todas'] : [])}
+              disabled={state.busy}
+              onToggle={(_id, on) => void act(() => updateUser(user.id, { todas_as_gestoras: on }))}
+            />
+          </div>
         </PanelSection>
         <PanelSection title="Exceções de permissão">
           <PersonExceptions userId={user.id} />

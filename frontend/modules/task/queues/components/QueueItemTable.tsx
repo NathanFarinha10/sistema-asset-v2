@@ -75,6 +75,16 @@ export function QueueItemTable({
         },
         // A origem é coluna própria (pedido de 27/11/2026), e não mais a linha sob o título.
         { key: 'origem', header: 'Origem', render: (row) => label(ORIGIN_LABELS, row.origem) },
+        // A gestora só vira coluna quando a lista mistura mais de uma (quem é de uma só não precisa).
+        ...(new Set(items.map((item) => item.gestora?.cnpj ?? '')).size > 1
+          ? [
+              {
+                key: 'gestora',
+                header: 'Gestora',
+                render: (row: QueueItem) => row.gestora?.nome ?? row.gestora?.cnpj ?? '—',
+              },
+            ]
+          : []),
         ...(showArea
           ? [{ key: 'area', header: 'Área', render: (row: QueueItem) => row.area_nome ?? '—' }]
           : []),

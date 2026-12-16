@@ -7,6 +7,7 @@ import {
   filterTasks,
   matchesSearch,
   NO_AREA,
+  NO_MANAGER,
   parseTaskFilters,
   taskCodeLabel,
   taskFilterOptions,
@@ -34,6 +35,7 @@ function item(over: Partial<QueueItem> & { codigo: number }): QueueItem {
     espera_dias: null,
     assunto: { tipo: null, id: null, rotulo: null },
     fundo_id: null,
+    gestora: null,
     detalhes: {},
     onde_resolver: null,
     recorrencia: null,
@@ -156,6 +158,44 @@ describe('opções dos filtros', () => {
       origem: 'agenda',
     });
     expect(kept.origem.map((o) => o.id)).toContain('agenda');
+  });
+});
+
+describe('gestora da tarefa', () => {
+  const alfa = { cnpj: '11111111000111', nome: 'Alfa Gestora' };
+  const beta = { cnpj: '22222222000122', nome: 'Beta Gestora' };
+  const byManager = [
+    item({ codigo: 1, fundo_id: 'f1', gestora: alfa }),
+    item({ codigo: 2, fundo_id: 'f2', gestora: beta }),
+    item({ codigo: 3, fundo_id: 'f3', gestora: alfa }),
+    item({ codigo: 4 }),
+  ];
+
+  it('filtra pelo CNPJ da gestora', () => {
+    expect(ids(filterTasks(byManager, { ...EMPTY_TASK_FILTERS, gestora: alfa.cnpj }))).toEqual([
+      1, 3,
+    ]);
+  });
+
+  it('"sem gestora" pega a tarefa que não é de fundo nenhum', () => {
+    expect(ids(filterTasks(byManager, { ...EMPTY_TASK_FILTERS, gestora: NO_MANAGER }))).toEqual([
+      4,
+    ]);
+  });
+
+  it('oferece só as gestoras que existem nos itens, com o nome, e "sem gestora" quando há', () => {
+    const { gestora } = taskFilterOptions(byManager, EMPTY_TASK_FILTERS);
+    expect(gestora).toEqual([
+      { id: alfa.cnpj, label: 'Alfa Gestora' },
+      { id: beta.cnpj, label: 'Beta Gestora' },
+      { id: NO_MANAGER, label: 'Sem gestora' },
+    ]);
+  });
+
+  it('a gestora escolhida vai e volta pela URL', () => {
+    const url = withTaskFilters(new URLSearchParams(), { gestora: alfa.cnpj });
+    expect(url.toString()).toBe(`gestora=${alfa.cnpj}`);
+    expect(parseTaskFilters(url).gestora).toBe(alfa.cnpj);
   });
 });
 

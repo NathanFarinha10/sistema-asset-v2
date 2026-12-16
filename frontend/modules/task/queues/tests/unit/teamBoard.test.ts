@@ -29,6 +29,7 @@ function item(
     espera_dias: null,
     assunto: { tipo: null, id: null, rotulo: null },
     fundo_id: null,
+    gestora: null,
     detalhes: {},
     onde_resolver: null,
     recorrencia: null,

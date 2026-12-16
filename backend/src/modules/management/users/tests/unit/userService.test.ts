@@ -95,6 +95,7 @@ const createRepositoryMock = (
         },
         permissions: links,
         areas: [],
+        orgMemberships: [],
       };
 
       users.push(created);
@@ -186,6 +187,7 @@ const createRepositoryMock = (
       if (data.name !== undefined) user.name = data.name;
       if (data.email !== undefined) user.email = data.email;
       if (data.phone !== undefined) user.phone = data.phone;
+      if (data.scopeAll !== undefined) user.scopeAll = data.scopeAll;
       if (data.statusId !== undefined) {
         const status = statuses.find((entry) => entry.id === data.statusId);
         if (status) {
@@ -642,6 +644,32 @@ describe('userService', () => {
         statusId: 'status-active',
         permissionIds: ['perm-advisor'],
       });
+
+    it('liga e desliga o acesso a todas as gestoras, sem mexer no resto', async () => {
+      const m = createRepositoryMock();
+      const created = await seedActiveUser(m);
+      expect(created.scopeAll).toBe(false);
+
+      const service = createUserService(m.repository, emailMock);
+      const on = await service.updateUser(created.id, { scopeAll: true });
+      expect(on.scopeAll).toBe(true);
+      expect(on.name).toBe('Joana');
+
+      const off = await service.updateUser(created.id, { scopeAll: false });
+      expect(off.scopeAll).toBe(false);
+    });
+
+    it('devolve as gestoras de que a pessoa é membro, pelo nome vigente da unidade', async () => {
+      const m = createRepositoryMock();
+      const created = await seedActiveUser(m);
+      m.users[0].orgMemberships = [
+        { unit: { id: 'unit-1', versions: [{ name: 'Highpar Gestora' }] } },
+      ];
+
+      const result = await createUserService(m.repository, emailMock).getById(created.id);
+
+      expect(result.managers).toEqual([{ id: 'unit-1', name: 'Highpar Gestora' }]);
+    });
 
     it('atualiza somente os campos informados', async () => {
       const m = createRepositoryMock();

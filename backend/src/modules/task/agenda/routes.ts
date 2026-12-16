@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+  attachManagerScope,
   authenticate,
   requireCapability,
   uploadSingleFile,
@@ -47,22 +48,25 @@ const upload = uploadSingleFile('arquivo', {
   optional: true,
 });
 
-agendaRouter.get('/options', authenticate, getOptions);
+agendaRouter.get('/options', authenticate, attachManagerScope, getOptions);
 agendaRouter.get(
   '/overview',
   authenticate,
+  attachManagerScope,
   validateRequest({ query: overviewQuerySchema }),
   getOverview,
 );
 agendaRouter.get(
   '/series',
   authenticate,
+  attachManagerScope,
   validateRequest({ query: optionalFundQuerySchema }),
   getSeries,
 );
 agendaRouter.post(
   '/series',
   authenticate,
+  attachManagerScope,
   requireCapability('gerir_agenda'),
   validateRequest({ body: createSeriesSchema }),
   postSeries,
@@ -70,6 +74,7 @@ agendaRouter.post(
 agendaRouter.post(
   '/series/:id/stop',
   authenticate,
+  attachManagerScope,
   requireCapability('gerir_agenda'),
   validateRequest({ params: idParamsSchema, body: reasonSchema }),
   postStopSeries,
@@ -77,6 +82,7 @@ agendaRouter.post(
 agendaRouter.post(
   '/occurrences/:id/close',
   authenticate,
+  attachManagerScope,
   requireCapability('gerir_agenda'),
   validateRequest({ params: idParamsSchema, body: closeOccurrenceSchema }),
   postCloseOccurrence,
@@ -84,6 +90,7 @@ agendaRouter.post(
 agendaRouter.get(
   '/templates',
   authenticate,
+  attachManagerScope,
   validateRequest({ query: fundQuerySchema }),
   getTemplates,
 );
@@ -91,12 +98,14 @@ agendaRouter.post('/sync', authenticate, requireCapability('gerir_agenda'), post
 agendaRouter.get(
   '/documents',
   authenticate,
+  attachManagerScope,
   validateRequest({ query: optionalFundQuerySchema }),
   getDocuments,
 );
 agendaRouter.post(
   '/documents',
   authenticate,
+  attachManagerScope,
   requireCapability('gerir_agenda'),
   upload,
   validateRequest({ body: createDocumentSchema }),
@@ -105,12 +114,14 @@ agendaRouter.post(
 agendaRouter.get(
   '/documents/:id/file',
   authenticate,
+  attachManagerScope,
   validateRequest({ params: idParamsSchema }),
   getDocumentFile,
 );
 agendaRouter.post(
   '/documents/:id/withdraw',
   authenticate,
+  attachManagerScope,
   requireCapability('gerir_agenda'),
   validateRequest({ params: idParamsSchema, body: reasonSchema }),
   postWithdrawDocument,
