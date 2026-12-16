@@ -1,4 +1,6 @@
 import { asOfFromDates } from '@shared/database/bitemporal';
+import { fundIdsInScope } from '@shared/database/managerScope';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import { fundReadRepository, type AccountSnapshot } from '../repositories/fundReadRepository';
@@ -6,10 +8,18 @@ import type { FundDetailQuery, ListFundsQuery } from '../schemas/fundSchemas';
 import { fundCatalog, fundIssues, type FundCatalogItem } from '../utils/fundCatalog';
 
 export const fundService = {
-  /** A lista de fundos vigentes na data, como sabíamos na data de conhecimento. */
-  list: async (query: ListFundsQuery, now: Date) => {
+  /**
+   * A lista de fundos vigentes na data, como sabíamos na data de conhecimento. Só os fundos das
+   * gestoras da pessoa (escopo por gestora, pela gestora vigente do fundo); as contagens de
+   * pendência valem no recorte do escopo.
+   */
+  list: async (query: ListFundsQuery, now: Date, scope: ManagerScope) => {
     const asOf = asOfFromDates(query.data, query.conhecido, now);
-    const funds = await fundReadRepository.listAsOf(asOf);
+    const [all, allowed] = await Promise.all([
+      fundReadRepository.listAsOf(asOf),
+      fundIdsInScope(scope),
+    ]);
+    const funds = filterByFund(all, allowed, (fund) => fund.id);
     return {
       ...fundCatalog(funds, {
         search: query.busca,

@@ -16,6 +16,8 @@ export type OpinionRow = Prisma.ManagerOpinionGetPayload<{ include: typeof inclu
 
 export function listOpinions(filter: {
   fundId?: string;
+  /** Os fundos que o escopo alcança (nulo ou ausente: todos). */
+  fundIds?: string[];
   status?: string;
   boletaId?: string;
   operationId?: string;
@@ -23,6 +25,7 @@ export function listOpinions(filter: {
   return prisma.managerOpinion.findMany({
     where: {
       ...(filter.fundId ? { fundId: filter.fundId } : {}),
+      ...(!filter.fundId && filter.fundIds ? { fundId: { in: filter.fundIds } } : {}),
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.boletaId ? { boletaId: filter.boletaId } : {}),
       ...(filter.operationId ? { operationId: filter.operationId } : {}),

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import { metric } from '@shared/domain/metrics';
 
 import type { AsOfQuery, BenchmarkBody, EndBenchmarkBody } from '../schemas/performanceSchemas';
@@ -80,7 +81,7 @@ const className = (label: { className: string; ended: boolean }) =>
 export const getRanking: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as AsOfQuery;
-    const r = await performanceService.ranking(query.data ?? null);
+    const r = await performanceService.ranking(await getManagerScope(req), query.data ?? null);
     res.json({
       performance: {
         versao: PERFORMANCE_METHOD_VERSION,
@@ -113,7 +114,11 @@ export const getRanking: RequestHandler = async (req, res, next) => {
 export const getClass: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const query = req.query as unknown as AsOfQuery;
-    const d = await performanceService.classDetail(req.params.id, query.data ?? null);
+    const d = await performanceService.classDetail(
+      await getManagerScope(req),
+      req.params.id,
+      query.data ?? null,
+    );
     const s = d.stats;
     res.json({
       classe: {
@@ -188,9 +193,9 @@ export const getClass: RequestHandler<{ id: string }> = async (req, res, next) =
 };
 
 /** Os benchmarks cadastrados, as subclasses e os índices disponíveis. */
-export const getBenchmarks: RequestHandler = async (_req, res, next) => {
+export const getBenchmarks: RequestHandler = async (req, res, next) => {
   try {
-    const b = await performanceService.benchmarkList();
+    const b = await performanceService.benchmarkList(await getManagerScope(req));
     const classOf = new Map(b.classes.map((c) => [c.classId, c]));
     res.json({
       tipos: BENCHMARK_KINDS.map((id) => ({
@@ -243,6 +248,7 @@ export const postBenchmark: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as BenchmarkBody;
     const id = await performanceService.createBenchmark(
+      await getManagerScope(req),
       {
         classId: b.classe_id,
         kind: b.tipo,
@@ -263,7 +269,12 @@ export const postBenchmark: RequestHandler = async (req, res, next) => {
 export const postEndBenchmark: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const b = req.body as EndBenchmarkBody;
-    await performanceService.endBenchmark(req.params.id, b.ate, actor(req));
+    await performanceService.endBenchmark(
+      await getManagerScope(req),
+      req.params.id,
+      b.ate,
+      actor(req),
+    );
     res.status(204).end();
   } catch (error) {
     next(error);

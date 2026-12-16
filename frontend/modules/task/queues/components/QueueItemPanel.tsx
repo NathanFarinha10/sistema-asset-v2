@@ -16,6 +16,7 @@ import { formatDate } from '@/shared/utils/format';
 import { taskCodeLabel } from '../utils/taskFilters';
 
 import { QueueItemDocuments } from './QueueItemDocuments';
+import { QueueItemReminders } from './QueueItemReminders';
 
 import type { QueueItemDetail } from '../schemas/queue.schemas';
 import { actOnItem, getItem, listPeople, stopRecurrence } from '../services/queue.service';
@@ -60,10 +61,13 @@ const instant = (iso: string) =>
     minute: '2-digit',
   });
 
-/** O evento de documento guarda o nome do arquivo: ao anexar em `para`, ao retirar em `de`. */
+/**
+ * O evento de documento guarda o nome do arquivo (ao anexar em `para`, ao retirar em `de`), e o de
+ * lembrete guarda a regra em uma frase (ao criar em `para`, ao cancelar em `de`).
+ */
 const documentName = (event: QueueItemDetail['eventos'][number]): string | null => {
-  if (event.tipo === 'documento_anexado') return event.para;
-  if (event.tipo === 'documento_retirado') return event.de;
+  if (event.tipo === 'documento_anexado' || event.tipo === 'lembrete_criado') return event.para;
+  if (event.tipo === 'documento_retirado' || event.tipo === 'lembrete_cancelado') return event.de;
   return null;
 };
 
@@ -194,6 +198,14 @@ function Body({
       <QueueItemDocuments
         itemId={item.id}
         documents={item.documentos}
+        onChanged={onDocumentsChanged}
+      />
+
+      <QueueItemReminders
+        itemId={item.id}
+        reminders={item.lembretes}
+        open={OPEN_STATUSES.includes(item.situacao)}
+        hasDueDate={item.prazo !== null}
         onChanged={onDocumentsChanged}
       />
 

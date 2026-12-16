@@ -1,4 +1,6 @@
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { profileOfType } from '@shared/domain/compliance/policy';
 import {
   effectiveRules,
@@ -239,17 +241,18 @@ const toTrade = (t: TradeBody): SimTrade => ({
   liquidityDays: t.prazo_liquidez_dias,
 });
 
-async function classAndBase(classId: string, date: string | null, now: Date) {
+async function classAndBase(classId: string, date: string | null, now: Date, scope?: ManagerScope) {
   const info = await trading.classInfo(classId);
   if (!info) throw classNotFound();
+  if (scope) await assertFundsInScope(scope, [info.fundId]);
   const base = await trading.latestBasePosition(classId, date ?? dayInSaoPaulo(now));
   return { info, base };
 }
 
 export const simulatorService = {
   /** A subclasse, a carteira-base e o que se pode operar. */
-  async context(classId: string, date: string | null, now = new Date()) {
-    const { info, base } = await classAndBase(classId, date, now);
+  async context(classId: string, date: string | null, now = new Date(), scope?: ManagerScope) {
+    const { info, base } = await classAndBase(classId, date, now, scope);
     const [setting, fund, options] = await Promise.all([
       sim.complianceSetting(info.fundId),
       sim.fundOf(info.fundId, now),
@@ -295,13 +298,14 @@ export const simulatorService = {
     trades: TradeBody[],
     flows: FlowBody[],
     now = new Date(),
+    scope?: ManagerScope,
   ) {
     if (trades.some((t) => t.lado === 'venda' && !t.instrumento_id)) {
       throw new AppError('Venda só de ativo da carteira: escolha o ativo.', 400, {
         code: 'VENDA_SEM_ATIVO',
       });
     }
-    const { info, base } = await classAndBase(classId, date, now);
+    const { info, base } = await classAndBase(classId, date, now, scope);
     if (!base) throw noBase();
     return runOn({
       fundId: info.fundId,
@@ -314,8 +318,14 @@ export const simulatorService = {
     });
   },
 
-  async scenarios(classId: string | null) {
-    const rows = await sim.listScenarios(classId);
+  /** Os cenários salvos: com escopo, só os dos fundos que ele alcança (e a subclasse pedida). */
+  async scenarios(classId: string | null, scope?: ManagerScope) {
+    if (scope && classId) {
+      const info = await trading.classInfo(classId);
+      if (info) await assertFundsInScope(scope, [info.fundId]);
+    }
+    const allowed = scope && !classId ? await fundIdsInScope(scope) : null;
+    const rows = await sim.listScenarios(classId, allowed ? [...allowed] : undefined);
     const [people, labels] = await Promise.all([
       trading.userNames(rows.flatMap((r) => [r.createdBy ?? '', r.updatedBy ?? ''])),
       Promise.all([...new Set(rows.map((r) => r.classId))].map((id) => trading.classInfo(id))),
@@ -333,9 +343,11 @@ export const simulatorService = {
       flows: FlowBody[];
     },
     by: string | null,
+    scope?: ManagerScope,
   ) {
     const info = await trading.classInfo(input.classId);
     if (!info) throw classNotFound();
+    if (scope) await assertFundsInScope(scope, [info.fundId]);
     return sim.createScenario({ ...input, fundId: info.fundId, by });
   },
 
@@ -344,9 +356,11 @@ export const simulatorService = {
     patch: { name?: string; note?: string | null; trades?: TradeBody[]; flows?: FlowBody[] },
     by: string | null,
     now = new Date(),
+    scope?: ManagerScope,
   ) {
     const row = await sim.findScenario(id);
     if (!row) throw scenarioNotFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     if (row.archivedAt) {
       throw new AppError('O cenário está arquivado.', 409, { code: 'CENARIO_ARQUIVADO' });
     }
@@ -354,9 +368,10 @@ export const simulatorService = {
     return id;
   },
 
-  async archiveScenario(id: string, by: string | null, now = new Date()) {
+  async archiveScenario(id: string, by: string | null, now = new Date(), scope?: ManagerScope) {
     const row = await sim.findScenario(id);
     if (!row) throw scenarioNotFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     if (row.archivedAt) {
       throw new AppError('O cenário já está arquivado.', 409, { code: 'CENARIO_ARQUIVADO' });
     }

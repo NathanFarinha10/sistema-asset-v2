@@ -2,7 +2,13 @@ import { Router } from 'express';
 
 import { evaluateOnPublishedPortfolios } from '@shared/events/controlTriggers';
 
-import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
+import {
+  attachManagerScope,
+  authenticate,
+  guardFundScope,
+  requireCapability,
+  validateRequest,
+} from '../../../api/middlewares';
 
 import {
   getFund,
@@ -29,16 +35,28 @@ evaluateOnPublishedPortfolios('risco', (fundIds, trigger) =>
 /**
  * Gestão › Controle › Risco (pacote controle). Todos leem; avaliar e cadastrar ou encerrar
  * cenário de stress pedem `gerir_risco`.
+ *
+ * Escopo por gestora (ADR 0006, adendo de 16/12/2026): o risco é medido por fundo, então a pessoa
+ * só vê e avalia os fundos da gestora dela (o total por cenário soma só eles). O `:id` e o
+ * `fundo_id` passam pela guarda. O cenário de stress é catálogo da casa e fica aberto.
  */
 export const riskRouter = Router();
 
-const canWrite = [authenticate, requireCapability('gerir_risco')] as const;
+const canRead = [authenticate, attachManagerScope] as const;
+const canWrite = [authenticate, requireCapability('gerir_risco'), attachManagerScope] as const;
 
-riskRouter.get('/overview', authenticate, getOverview);
-riskRouter.post('/runs', ...canWrite, validateRequest({ body: runBodySchema }), postRun);
+riskRouter.get('/overview', ...canRead, getOverview);
+riskRouter.post(
+  '/runs',
+  ...canWrite,
+  guardFundScope({ body: ['fundo_id'] }),
+  validateRequest({ body: runBodySchema }),
+  postRun,
+);
 riskRouter.get(
   '/funds/:id',
-  authenticate,
+  ...canRead,
+  guardFundScope({ params: ['id'] }),
   validateRequest({ params: idParamsSchema, query: fundQuerySchema }),
   getFund,
 );

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import { capitalFlowService } from '../services/capitalFlowService';
 import type { AnnulBody, CorrectBody, FlowBody } from '../schemas/capitalFlowSchemas';
 import { FLOW_KIND_LABELS, isCondominium, type FlowKind } from '@shared/domain/capitalFlows';
@@ -79,7 +80,12 @@ export const postFlow: RequestHandler = async (req, res, next) => {
 export const postAnnul: RequestHandler = async (req, res, next) => {
   try {
     const body = req.body as AnnulBody;
-    const { id } = await capitalFlowService.annul(req.params.id as string, body.motivo, actor(req));
+    const { id } = await capitalFlowService.annul(
+      await getManagerScope(req),
+      req.params.id as string,
+      body.motivo,
+      actor(req),
+    );
     res.json({ id });
   } catch (error) {
     next(error);
@@ -90,6 +96,7 @@ export const patchFlow: RequestHandler = async (req, res, next) => {
   try {
     const body = req.body as CorrectBody;
     const { id, replacedId, changed } = await capitalFlowService.correct(
+      await getManagerScope(req),
       req.params.id as string,
       {
         classId: body.classe_id,

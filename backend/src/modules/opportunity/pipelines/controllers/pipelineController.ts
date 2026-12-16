@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { areaLabel, WORK_AREAS } from '@shared/domain/areas';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import {
   toDay,
   toNumber,
@@ -98,8 +99,8 @@ const participantOut = (p: ParticipantRow, people: People) => ({
   incluido_em: p.addedAt.toISOString(),
 });
 
-export const getOptions = handle(async (_req, res) => {
-  const o = await pipelineService.options();
+export const getOptions = handle(async (req, res) => {
+  const o = await pipelineService.options(await getManagerScope(req));
   res.json({
     tipos_documento: DOCUMENT_TYPES.map((id) => ({ id, nome: DOCUMENT_TYPE_LABELS[id] })),
     papeis: PARTICIPANT_ROLES.map((id) => ({ id, nome: PARTICIPANT_ROLE_LABELS[id] })),
@@ -150,7 +151,10 @@ export const searchPeople = handle(async (req, res) => {
 
 export const listOpportunities = handle(async (req, res) => {
   const area = areaOf(req);
-  const { rows, summary, names, owners } = await pipelineService.opportunities(area);
+  const { rows, summary, names, owners } = await pipelineService.opportunities(
+    area,
+    await getManagerScope(req),
+  );
   res.json({
     funil: {
       etapas: summary.byStage.map((s) => ({
@@ -189,7 +193,7 @@ export const listOpportunities = handle(async (req, res) => {
 
 export const getReading = handle(async (req, res) => {
   const area = areaOf(req);
-  const r = await pipelineService.reading(area);
+  const r = await pipelineService.reading(area, await getManagerScope(req));
   res.json({
     etapas: r.stages.map((s) => ({
       id: s.stage,
@@ -502,7 +506,10 @@ const structuringOutcome = (r: {
 };
 
 export const listStructuring = handle(async (req, res) => {
-  const { rows, names } = await pipelineService.structuringList(areaOf(req));
+  const { rows, names } = await pipelineService.structuringList(
+    areaOf(req),
+    await getManagerScope(req),
+  );
   res.json({
     fundos: rows.map((r) => ({
       id: r.id,
@@ -595,7 +602,10 @@ export const updateActivity = handle(async (req, res) => {
 /* ----------------------------------- operacionalizados ----------------------------------- */
 
 export const listOperational = handle(async (req, res) => {
-  const { items, names, totals } = await pipelineService.operational(areaOf(req));
+  const { items, names, totals } = await pipelineService.operational(
+    areaOf(req),
+    await getManagerScope(req),
+  );
   res.json({
     pl_total: totals.total,
     sem_carteira: totals.withoutPortfolio,
@@ -633,8 +643,8 @@ export const unmarkOperational = handle(async (req, res) => {
 
 /* ----------------------------------------- metas ----------------------------------------- */
 
-export const listTargets = handle(async (_req, res) => {
-  const { items, names } = await pipelineService.targets();
+export const listTargets = handle(async (req, res) => {
+  const { items, names } = await pipelineService.targets(await getManagerScope(req));
   res.json({
     metas: items.map((t) => ({
       id: t.id,

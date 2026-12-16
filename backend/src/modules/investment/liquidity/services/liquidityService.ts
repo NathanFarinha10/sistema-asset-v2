@@ -1,4 +1,6 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
+import { filterByFund, restrictFundIds, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/liquidityRepository';
@@ -343,13 +345,15 @@ async function evaluate(input: {
 }
 
 export const liquidityService = {
-  /** Os fundos com a última execução e a fila de cada um. */
-  async overview(now = new Date()) {
-    const [funds, runs, queue] = await Promise.all([
+  /** Os fundos do escopo da pessoa, com a última execução e a fila de cada um. */
+  async overview(scope: ManagerScope, now = new Date()) {
+    const [all, runs, queue, allowed] = await Promise.all([
       repository.funds(now),
       repository.lastRuns(),
       repository.pendingCapitalFlows(dayInSaoPaulo(now)),
+      fundIdsInScope(scope),
     ]);
+    const funds = filterByFund(all, allowed, (f) => f.fundId);
     return funds.map((fund) => ({
       fund,
       run: runs.get(fund.fundId) ?? null,
@@ -358,15 +362,27 @@ export const liquidityService = {
     }));
   },
 
-  /** Avalia todos os fundos na data (a carteira mais recente de cada subclasse até ela) e grava. */
+  /**
+   * Avalia todos os fundos na data (a carteira mais recente de cada subclasse até ela) e grava.
+   * Com `scope` (a avaliação pedida por uma pessoa), só os fundos da gestora dela.
+   */
   async runAll(
     date: string | null,
     by: string | null,
-    options: { fundIds?: string[]; trigger?: string; participationPct?: number } = {},
+    options: {
+      fundIds?: string[];
+      trigger?: string;
+      participationPct?: number;
+      scope?: ManagerScope;
+    } = {},
     now = new Date(),
   ) {
     const today = dayInSaoPaulo(now);
     const reference = date ?? today;
+    const fundIds = restrictFundIds(
+      options.fundIds,
+      options.scope ? await fundIdsInScope(options.scope) : null,
+    );
     const [all, profiles, policies, flows] = await Promise.all([
       repository.funds(now),
       repository.profilesAt(reference),
@@ -374,7 +390,7 @@ export const liquidityService = {
       repository.pendingCapitalFlows(today),
     ]);
     // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
-    const funds = options.fundIds ? all.filter((f) => options.fundIds?.includes(f.fundId)) : all;
+    const funds = fundIds ? all.filter((f) => fundIds.includes(f.fundId)) : all;
     const runs: repository.RunToSave[] = [];
     let withoutPortfolio = 0;
     for (const fund of funds) {
@@ -477,16 +493,19 @@ export const liquidityService = {
   },
 
   /**
-   * Os perfis de liquidez informados à mão e as posições de cota e ação das carteiras mais
-   * recentes de cada fundo, com o perfil que vale (do cadastro ou do ajuste) ou nenhum.
+   * Os perfis de liquidez informados à mão (dado do instrumento, aberto a todos) e as posições de
+   * cota e ação das carteiras mais recentes dos fundos do escopo da pessoa, com o perfil que vale
+   * (do cadastro ou do ajuste) ou nenhum.
    */
-  async profiles(now = new Date()) {
+  async profiles(scope: ManagerScope, now = new Date()) {
     const today = dayInSaoPaulo(now);
-    const [rows, funds, current] = await Promise.all([
+    const [rows, all, current, allowed] = await Promise.all([
       repository.listProfiles(),
       repository.funds(now),
       repository.profilesAt(today),
+      fundIdsInScope(scope),
     ]);
+    const funds = filterByFund(all, allowed, (f) => f.fundId);
     const held = new Map<string, { value: number; funds: Set<string>; nature: 'cota' | 'acao' }>();
     for (const fund of funds) {
       for (const c of fund.classes) {

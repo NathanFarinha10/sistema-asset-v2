@@ -176,9 +176,13 @@ export async function stressScenariosAt(date: string) {
 
 /* ------------------------------ cenários do Simulador ------------------------------ */
 
-export async function listScenarios(classId: string | null) {
+export async function listScenarios(classId: string | null, fundIds?: string[]) {
   return prisma.pretradeScenario.findMany({
-    where: { archivedAt: null, ...(classId ? { classId } : {}) },
+    where: {
+      archivedAt: null,
+      ...(classId ? { classId } : {}),
+      ...(!classId && fundIds ? { fundId: { in: fundIds } } : {}),
+    },
     orderBy: [{ updatedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
   });
 }

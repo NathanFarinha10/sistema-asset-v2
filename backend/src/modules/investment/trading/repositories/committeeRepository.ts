@@ -22,10 +22,16 @@ const minuteInclude = {
 
 export type MinuteRow = Prisma.CommitteeMinuteGetPayload<{ include: typeof minuteInclude }>;
 
-export async function listMinutes(filter: { fundId?: string; status?: string }) {
+export async function listMinutes(filter: {
+  fundId?: string;
+  /** Os fundos que o escopo alcança (nulo ou ausente: todos). */
+  fundIds?: string[];
+  status?: string;
+}) {
   return prisma.committeeMinute.findMany({
     where: {
       ...(filter.fundId ? { fundId: filter.fundId } : {}),
+      ...(!filter.fundId && filter.fundIds ? { fundId: { in: filter.fundIds } } : {}),
       ...(filter.status ? { status: filter.status } : {}),
     },
     include: minuteInclude,

@@ -2,6 +2,8 @@ import type { RequestHandler } from 'express';
 
 import { areaLabel } from '@shared/domain/areas';
 import { dayInSaoPaulo, isOverdue } from '@shared/domain/calendar';
+
+import { getManagerScope } from '../../../../api/middlewares';
 import type { OperationRow } from '../repositories/tradingRepository';
 import type {
   AnalysisBody,
@@ -100,9 +102,9 @@ const summaryOut = (row: OperationRow, fundName: string, className: string | nul
   encerrada_em: row.closedAt?.toISOString() ?? null,
 });
 
-export const listClasses: RequestHandler = async (_req, res, next) => {
+export const listClasses: RequestHandler = async (req, res, next) => {
   try {
-    const rows = await tradingService.classes();
+    const rows = await tradingService.classes(await getManagerScope(req));
     res.json({
       classes: rows.map((r) => ({
         classe_id: r.classId,
@@ -123,7 +125,8 @@ export const getPreview: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as PreviewQuery;
     const now = new Date();
-    const p = await tradingService.preview(query.classe_id, query.valor ?? null, now);
+    const scope = await getManagerScope(req);
+    const p = await tradingService.preview(query.classe_id, query.valor ?? null, now, scope);
     res.json({
       previa: {
         fundo_nome: p.info.fundName,
@@ -144,7 +147,10 @@ export const listOperations: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as ListOperationsQuery;
     const now = new Date();
-    const rows = await tradingService.list({ status: query.situacao, fundId: query.fundo_id });
+    const rows = await tradingService.list(
+      { status: query.situacao, fundId: query.fundo_id },
+      await getManagerScope(req),
+    );
     res.json({
       operacoes: rows.map((r) => ({
         ...summaryOut(r.row, r.fundName, null),
@@ -162,7 +168,7 @@ export const listOperations: RequestHandler = async (req, res, next) => {
 export const getOperation: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const now = new Date();
-    const d = await tradingService.detail(req.params.id);
+    const d = await tradingService.detail(req.params.id, await getManagerScope(req));
     const { row } = d;
     const name = (id: string | null) => (id ? (d.users.get(id) ?? null) : null);
     res.json({
@@ -269,6 +275,7 @@ export const createOperation: RequestHandler = async (req, res, next) => {
       },
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json({ operacao: { id } });
   } catch (error) {
@@ -289,6 +296,7 @@ export const postAnalysis: RequestHandler<{ id: string }> = async (req, res, nex
       { result: body.resultado, note: body.parecer },
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json(recorded(r));
   } catch (error) {
@@ -305,6 +313,7 @@ export const postPretrade: RequestHandler<{ id: string }> = async (req, res, nex
       { result: 'positivo', note: body.parecer },
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json(recorded(r));
   } catch (error) {
@@ -321,6 +330,7 @@ export const postApproval: RequestHandler<{ id: string }> = async (req, res, nex
       { result: body.resultado, note: body.parecer, committeeItemId: body.item_ata_id },
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json(recorded(r));
   } catch (error) {
@@ -344,6 +354,7 @@ export const postOrder: RequestHandler<{ id: string }> = async (req, res, next) 
       },
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json(recorded(r));
   } catch (error) {
@@ -360,6 +371,7 @@ export const postCheck: RequestHandler<{ id: string }> = async (req, res, next) 
       { result: body.resultado, note: body.parecer, boletaIds: body.boletas },
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json(recorded(r));
   } catch (error) {
@@ -375,6 +387,7 @@ export const postCancel: RequestHandler<{ id: string }> = async (req, res, next)
       body.motivo,
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json({ registro: { id: r.eventId, situacao: 'cancelada' } });
   } catch (error) {

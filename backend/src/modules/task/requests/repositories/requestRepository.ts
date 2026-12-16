@@ -1,7 +1,9 @@
 import type { Prisma } from '@prisma/client';
 
+import { fundScopeWhere } from '@shared/database/managerScope';
 import { prisma } from '@shared/database/prisma';
 import { closeWorkItems, openWorkItem, type WorkItemDraft } from '@shared/database/workQueue';
+import type { ManagerScope } from '@shared/domain/managerScope';
 
 /**
  * As solicitações. A tarefa que a solicitação gera é um item da fila (origem `solicitacao`),
@@ -12,9 +14,20 @@ export const QUEUE_ORIGIN = 'solicitacao';
 
 const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 
-export async function list(statuses: string[]) {
+/**
+ * As solicitações que o escopo alcança: as dos fundos das gestoras da pessoa e as que não citam
+ * fundo (a triagem precisa vê-las antes de qualquer tarefa existir; as rotas já exigem a capacidade
+ * de gerir solicitações). Vazio quando a pessoa vê todas (nada a filtrar).
+ */
+function scopeWhere(scope: ManagerScope): Prisma.ServiceRequestWhereInput {
+  const fund = fundScopeWhere(scope);
+  if (!fund) return {};
+  return { OR: [{ fund }, { fundId: null }] };
+}
+
+export async function list(statuses: string[], scope: ManagerScope) {
   return prisma.serviceRequest.findMany({
-    where: { status: { in: statuses } },
+    where: { status: { in: statuses }, ...scopeWhere(scope) },
     orderBy: [{ receivedOn: 'desc' }, { createdAt: 'desc' }],
     take: 500,
   });
@@ -141,9 +154,11 @@ export async function userNames(ids: (string | null)[]) {
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
-export async function funds() {
+/** Os fundos que se pode citar na solicitação: só os das gestoras da pessoa. */
+export async function funds(scope: ManagerScope) {
+  const fund = fundScopeWhere(scope);
   return prisma.fundVersion.findMany({
-    where: { knownTo: null, validTo: null },
+    where: { knownTo: null, validTo: null, ...(fund ? { fund } : {}) },
     select: { fundId: true, name: true },
     orderBy: { name: 'asc' },
   });

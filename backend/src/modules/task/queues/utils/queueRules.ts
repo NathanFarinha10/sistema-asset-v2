@@ -102,6 +102,12 @@ export function canWithdrawDocument(
   return canManageDocuments(item, actor) || (uploadedBy !== null && uploadedBy === actor.userId);
 }
 
+/**
+ * Quem cria e cancela lembrete da tarefa (16/12/2026): as mesmas pessoas que anexam documento
+ * (quem está com ela, quem a criou, quem é da área, a gestão e o administrador).
+ */
+export const canManageReminders = canManageDocuments;
+
 /** Na fila: aberto, com área, sem responsável (regra 1). */
 export const isInQueue = (item: Pick<QueueItemState, 'status' | 'areaSlug' | 'assigneeId'>) =>
   !!item.areaSlug && !item.assigneeId && isOpen(item);

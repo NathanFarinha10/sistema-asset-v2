@@ -1,7 +1,9 @@
 import { openApprovalRequest } from '@shared/database/approvalRequests';
+import { fundIdsInScope } from '@shared/database/managerScope';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
 import { isValidCnpj } from '@shared/domain/cnpj';
 import type { DataSource, IdentifierKind } from '@shared/domain/identity';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 import { domainEvents } from '@shared/events/domainEvents';
 
@@ -261,14 +263,19 @@ export const instrumentWriteService = {
     await repository.endInstrument({ instrumentId: id, known, by, now });
   },
 
-  /** O que a ficha de edição mostra: identificadores com id, histórico, uso e uniões. */
-  async record(id: string) {
+  /**
+   * O que a ficha de edição mostra: identificadores com id, histórico, uso e uniões. O cadastro do
+   * instrumento é aberto, mas "onde é usado" é contagem por fundo: só conta os fundos que o escopo
+   * por gestora alcança.
+   */
+  async record(id: string, scope: ManagerScope) {
     if (!(await repository.instrumentExists(id))) throw notFound();
+    const allowed = await fundIdsInScope(scope);
     const [manual, identifiers, history, usage, merges] = await Promise.all([
       repository.createdBy(id).then(Boolean),
       repository.openIdentifiers(id),
       repository.history(id),
-      repository.usage(id),
+      repository.usageInFunds(id, allowed === null ? null : [...allowed]),
       repository.mergesOf(id),
     ]);
     const names = new Map<string, string>();

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { metric } from '@shared/domain/metrics';
 
 import type { EndScenarioBody, FundQuery, RunBody, ScenarioBody } from '../schemas/riskSchemas';
@@ -16,6 +17,10 @@ import {
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 const round = (value: number) => Math.round(value * 100) / 100;
+
+/** Sem o middleware `attachManagerScope`, o escopo é vazio: não enxerga gestora nenhuma. */
+const scopeOf = (req: Parameters<RequestHandler>[0]): ManagerScope =>
+  req.managerScope ?? { userId: req.auth?.userId ?? '', all: false, managerCnpjs: [] };
 
 type LiquidityRun = NonNullable<Awaited<ReturnType<typeof riskService.fund>>['liquidity']>;
 
@@ -55,9 +60,9 @@ const runOut = (
   resultado: run.result,
 });
 
-export const getOverview: RequestHandler = async (_req, res, next) => {
+export const getOverview: RequestHandler = async (req, res, next) => {
   try {
-    const { rows, house } = await riskService.overview();
+    const { rows, house } = await riskService.overview(scopeOf(req));
     res.json({
       risco: {
         versao: RISK_METHOD_VERSION,
@@ -102,11 +107,10 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
 export const postRun: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as RunBody;
-    const r = await riskService.runAll(
-      b.data ?? null,
-      actor(req),
-      b.fundo_id ? { fundIds: [b.fundo_id] } : {},
-    );
+    const r = await riskService.runAll(b.data ?? null, actor(req), {
+      ...(b.fundo_id ? { fundIds: [b.fundo_id] } : {}),
+      scope: scopeOf(req),
+    });
     res.status(201).json({
       data: r.date,
       avaliados: r.evaluated,

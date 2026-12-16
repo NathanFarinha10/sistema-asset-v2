@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { AppError } from '@shared/errors';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { FundSnapshot } from '../repositories/fundReadRepository';
 import { structuringDraftSource } from '../repositories/structuringDraftRepository';
 import type { FundDetailQuery, ListFundsQuery } from '../schemas/fundSchemas';
@@ -89,7 +90,7 @@ const toListItem = (fund: FundSnapshot & { issues: FundIssue[] }, validAt: Date)
 export const listFunds: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as ListFundsQuery;
-    const result = await fundService.list(query, new Date());
+    const result = await fundService.list(query, new Date(), await getManagerScope(req));
     res.json({
       fundos: result.items.map((fund) => toListItem(fund, result.validAt)),
       pendencias: result.issueCounts,

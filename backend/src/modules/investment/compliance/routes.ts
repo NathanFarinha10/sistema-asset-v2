@@ -2,7 +2,13 @@ import { Router } from 'express';
 
 import { evaluateOnPublishedPortfolios } from '@shared/events/controlTriggers';
 
-import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
+import {
+  attachManagerScope,
+  authenticate,
+  guardFundScope,
+  requireCapability,
+  validateRequest,
+} from '../../../api/middlewares';
 
 import {
   getBreach,
@@ -39,22 +45,39 @@ evaluateOnPublishedPortfolios('enquadramento', (fundIds, trigger) =>
  * Gestão › Controle › Enquadramento (pacote controle). Todos leem; avaliar, cadastrar e
  * encerrar regra, configurar o fundo e pedir exceção pedem `gerir_enquadramento`. A exceção abre
  * um pedido de aprovação (202): quem pede não aprova.
+ *
+ * Escopo por gestora (ADR 0006, adendo de 16/12/2026): o enquadramento é de um fundo, então a
+ * pessoa só vê e age nos fundos da gestora dela. O id de fundo no corpo ou na query passa pela
+ * guarda; o id de rompimento ou de regra tem o fundo resolvido no service; as listas só devolvem
+ * os fundos do escopo. Quem vê todas as gestoras não tem filtro.
  */
 export const complianceRouter = Router();
 
-const canWrite = [authenticate, requireCapability('gerir_enquadramento')] as const;
+const canRead = [authenticate, attachManagerScope] as const;
+const canWrite = [
+  authenticate,
+  requireCapability('gerir_enquadramento'),
+  attachManagerScope,
+] as const;
 
-complianceRouter.get('/overview', authenticate, getOverview);
-complianceRouter.post('/runs', ...canWrite, validateRequest({ body: runBodySchema }), postRun);
+complianceRouter.get('/overview', ...canRead, getOverview);
+complianceRouter.post(
+  '/runs',
+  ...canWrite,
+  guardFundScope({ body: ['fundo_id'] }),
+  validateRequest({ body: runBodySchema }),
+  postRun,
+);
 complianceRouter.get(
   '/breaches',
-  authenticate,
+  ...canRead,
+  guardFundScope({ query: ['fundo_id'] }),
   validateRequest({ query: listBreachesQuerySchema }),
   listBreaches,
 );
 complianceRouter.get(
   '/breaches/:id',
-  authenticate,
+  ...canRead,
   validateRequest({ params: idParamsSchema }),
   getBreach,
 );
@@ -66,21 +89,29 @@ complianceRouter.post(
 );
 complianceRouter.get(
   '/rules',
-  authenticate,
+  ...canRead,
+  guardFundScope({ query: ['fundo_id'] }),
   validateRequest({ query: listRulesQuerySchema }),
   listRules,
 );
-complianceRouter.post('/rules', ...canWrite, validateRequest({ body: ruleBodySchema }), postRule);
+complianceRouter.post(
+  '/rules',
+  ...canWrite,
+  guardFundScope({ body: ['fundo_id'] }),
+  validateRequest({ body: ruleBodySchema }),
+  postRule,
+);
 complianceRouter.post(
   '/rules/:id/end',
   ...canWrite,
   validateRequest({ params: idParamsSchema, body: endRuleBodySchema }),
   postEndRule,
 );
-complianceRouter.get('/settings', authenticate, listSettings);
+complianceRouter.get('/settings', ...canRead, listSettings);
 complianceRouter.post(
   '/settings',
   ...canWrite,
+  guardFundScope({ body: ['fundo_id'] }),
   validateRequest({ body: settingBodySchema }),
   postSetting,
 );

@@ -174,6 +174,7 @@ export function HubShell({
         if (open) alerts.refresh();
       }}
       onOpenItem={(item) => alerts.markRead(item.id)}
+      onItemAction={(item, actionId) => void alerts.actOnItem(item.id, actionId)}
       onMarkAllRead={alerts.markAllRead}
       onClearRead={alerts.clearRead}
     />

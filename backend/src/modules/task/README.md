@@ -52,6 +52,11 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 - `alerts`: o sino do cabeçalho (`/task/alerts`). Não grava nada: lê o que está em aberto e é da
   pessoa (com ela ou criado por ela): tarefas e vencimentos da Agenda com prazo vencido, hoje ou
   chegando, pedidos que esperam a decisão dela e pedidos dela já decididos. O alerta some quando a
-  pendência se resolve; o "lido" é do navegador.
+  pendência se resolve; o "lido" das tarefas é do navegador. **Lembretes (16/12/2026):** a tarefa
+  tem regras de lembrete (`queue_item_reminders`, criadas em `/task/queues/items/:id/reminders`):
+  N dias úteis antes do prazo (calendário ANBIMA) ou um dia fixo. Sem agendador: o sino avalia as
+  regras na leitura (`shared/domain/reminders.ts`) e avisa quem está com a tarefa. Ler, adiar e
+  dispensar ficam guardados por pessoa (`queue_item_reminder_states`). O sino também respeita o
+  escopo por gestora.
 - `requests`: as solicitações (`/task/requests`): registro, triagem, a tarefa gerada (item de
   fila de origem `solicitacao`) e a resposta.

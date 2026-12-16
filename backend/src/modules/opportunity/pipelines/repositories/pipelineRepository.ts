@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 
+import { fundScopeWhere } from '@shared/database/managerScope';
 import { prisma } from '@shared/database/prisma';
 import {
   closeWorkItemByKey,
@@ -7,6 +8,14 @@ import {
   openWorkItem,
   type WorkItemDraft,
 } from '@shared/database/workQueue';
+import type { ManagerScope } from '@shared/domain/managerScope';
+
+import {
+  opportunityScopeWhere,
+  operationalScopeWhere,
+  structuringScopeWhere,
+  targetScopeWhere,
+} from './scopeRepository';
 
 /**
  * Os funis de Oportunidades. Lê o cadastro (pessoas, fundos e subclasses), os usuários e o PL da
@@ -103,16 +112,24 @@ export async function latestNetAssets(fundIds: string[]) {
   return { byFund, byClass };
 }
 
-/** As opções dos formulários: fundos com subclasses vigentes e os usuários ativos. */
-export async function options() {
+/**
+ * As opções dos formulários: fundos com subclasses vigentes e os usuários ativos. Os fundos são só
+ * os das gestoras da pessoa (escopo por gestora): não se liga oportunidade a fundo que ela não vê.
+ */
+export async function options(scope: ManagerScope) {
+  const fund = fundScopeWhere(scope);
   const [funds, classes, users] = await Promise.all([
     prisma.fundVersion.findMany({
-      where: { knownTo: null, validTo: null },
+      where: { knownTo: null, validTo: null, ...(fund ? { fund } : {}) },
       orderBy: { name: 'asc' },
       select: { fundId: true, name: true },
     }),
     prisma.fundClassVersion.findMany({
-      where: { knownTo: null, validTo: null },
+      where: {
+        knownTo: null,
+        validTo: null,
+        ...(fund ? { fundClass: { fund } } : {}),
+      },
       orderBy: { name: 'asc' },
       select: { classId: true, name: true, fundClass: { select: { fundId: true } } },
     }),
@@ -145,9 +162,9 @@ export async function searchPeople(term: string) {
 
 /* -------------------------------------- oportunidades -------------------------------------- */
 
-export async function listOpportunities(area: string) {
+export async function listOpportunities(area: string, scope: ManagerScope) {
   return prisma.opportunity.findMany({
-    where: { area, deletedAt: null },
+    where: { area, deletedAt: null, ...opportunityScopeWhere(scope) },
     orderBy: { updatedAt: 'desc' },
   });
 }
@@ -207,14 +224,15 @@ export async function findOpportunity(id: string) {
 }
 
 /** O histórico de etapas e as encerradas da área, para a leitura do funil. */
-export async function funnelHistory(area: string) {
+export async function funnelHistory(area: string, scope: ManagerScope) {
+  const scoped = opportunityScopeWhere(scope);
   const [events, closed] = await Promise.all([
     prisma.opportunityStageEvent.findMany({
-      where: { opportunity: { area, deletedAt: null } },
+      where: { opportunity: { area, deletedAt: null, ...scoped } },
       select: { opportunityId: true, toStage: true, at: true },
     }),
     prisma.opportunity.findMany({
-      where: { area, deletedAt: null, closedAt: { not: null } },
+      where: { area, deletedAt: null, closedAt: { not: null }, ...scoped },
       select: { stage: true, lostReason: true },
     }),
   ]);
@@ -633,9 +651,9 @@ const notDeletedOpportunity = {
   OR: [{ opportunityId: null }, { opportunity: { is: { deletedAt: null } } }],
 } satisfies Prisma.StructuringFundWhereInput;
 
-export async function listStructuring(area: string) {
+export async function listStructuring(area: string, scope: ManagerScope) {
   return prisma.structuringFund.findMany({
-    where: { area, ...notDeletedOpportunity },
+    where: { area, AND: [notDeletedOpportunity, structuringScopeWhere(scope)] },
     orderBy: { createdAt: 'desc' },
     include: {
       activities: { select: { phaseOrder: true, phase: true, status: true, dueDate: true } },
@@ -730,9 +748,9 @@ export async function findActivity(id: string) {
 
 /* ------------------------------------ operacionalizados ------------------------------------ */
 
-export async function listOperational(area: string) {
+export async function listOperational(area: string, scope: ManagerScope) {
   return prisma.operationalFund.findMany({
-    where: { area, unmarkedAt: null },
+    where: { area, unmarkedAt: null, ...operationalScopeWhere(scope) },
     orderBy: { markedAt: 'desc' },
   });
 }
@@ -756,9 +774,9 @@ export async function unmarkOperational(id: string, by: string | null, now: Date
 
 /* ------------------------------------------ metas ------------------------------------------ */
 
-export async function listTargets() {
+export async function listTargets(scope: ManagerScope) {
   return prisma.captureTarget.findMany({
-    where: { endedAt: null },
+    where: { endedAt: null, ...targetScopeWhere(scope) },
     orderBy: { createdAt: 'desc' },
   });
 }

@@ -9,6 +9,7 @@ import {
   isOverdue,
   monthEndDates,
   nationalHolidays,
+  subtractBusinessDays,
 } from './calendar';
 
 describe('calendário de dias úteis (ANBIMA, fuso de Brasília)', () => {
@@ -43,6 +44,15 @@ describe('calendário de dias úteis (ANBIMA, fuso de Brasília)', () => {
     expect(addBusinessDays('2026-11-18', 2)).toBe('2026-11-23');
     expect(addBusinessDays('2026-11-04', 0)).toBe('2026-11-04');
     expect(addBusinessDays('2026-11-07', 0)).toBe('2026-11-09');
+  });
+
+  it('recua dias úteis pulando fim de semana e feriado', () => {
+    // 23/11 (segunda): a sexta 20/11 é feriado, então um útil antes é 19/11 e dois é 18/11.
+    expect(subtractBusinessDays('2026-11-23', 1)).toBe('2026-11-19');
+    expect(subtractBusinessDays('2026-11-23', 2)).toBe('2026-11-18');
+    expect(subtractBusinessDays('2026-11-04', 0)).toBe('2026-11-04');
+    // Sábado: zero dias recua para a sexta.
+    expect(subtractBusinessDays('2026-11-07', 0)).toBe('2026-11-06');
   });
 
   it('atrasada vira à meia-noite de Brasília, não às 21h', () => {

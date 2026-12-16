@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   DocumentBody,
   EndOfficerBody,
@@ -64,11 +65,10 @@ const fieldsOut = (f: ManagerFields) => ({
 export const listManagers: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as ListManagersQuery;
-    const r = await managerService.list({
-      search: q.busca,
-      status: q.situacao,
-      issue: q.pendencia,
-    });
+    const r = await managerService.list(
+      { search: q.busca, status: q.situacao, issue: q.pendencia },
+      await getManagerScope(req),
+    );
     res.json({
       total: r.total,
       total_na_busca: r.totalInSearch,

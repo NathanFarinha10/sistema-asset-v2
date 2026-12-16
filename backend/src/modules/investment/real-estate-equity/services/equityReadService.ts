@@ -1,4 +1,6 @@
 import { asOfFromDates } from '@shared/database/bitemporal';
+import { fundIdsInScope } from '@shared/database/managerScope';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as context from '../repositories/equityContextRepository';
@@ -58,7 +60,16 @@ async function loadProjects(knownAt: Date): Promise<EquityProject[]> {
 }
 
 export const equityReadService = {
-  async dashboard(asOf: string, knownAt = new Date()): Promise<EquityDashboardView> {
+  /**
+   * O dashboard. Os números dos empreendimentos são do projeto inteiro (planilha), dado do
+   * cadastro e aberto; o que a carteira conta por fundo (`participation`) só traz os fundos das
+   * gestoras da pessoa quando há `scope`.
+   */
+  async dashboard(
+    asOf: string,
+    knownAt = new Date(),
+    scope?: ManagerScope,
+  ): Promise<EquityDashboardView> {
     const projects = await loadProjects(knownAt);
     const dashboard = buildEquityDashboard(projects, asOf);
 
@@ -74,8 +85,11 @@ export const equityReadService = {
     ]);
     const organogram = buildOrganogram(ownership, names, new Set());
     const rootIds = organogram.roots.map((r) => r.instrumentId);
-    const lines = (await context.participationLines(rootIds, asOf, knownAt)).filter(
-      (l) => l.latest,
+    const allowed = scope ? await fundIdsInScope(scope) : null;
+    const lines = filterByFund(
+      (await context.participationLines(rootIds, asOf, knownAt)).filter((l) => l.latest),
+      allowed,
+      (l) => l.fundId,
     );
     const funds = await context.fundNames([...new Set(lines.map((l) => l.fundId))]);
     const participation: ParticipationValue[] = rootIds

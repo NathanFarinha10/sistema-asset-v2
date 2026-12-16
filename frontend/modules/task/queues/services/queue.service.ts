@@ -6,6 +6,7 @@ import {
   peopleResponseSchema,
   summaryResponseSchema,
   type ItemListResponse,
+  type NewReminderPayload,
   type QueueItemDetail,
   type QueueManager,
   type QueuePerson,
@@ -139,6 +140,28 @@ export async function withdrawDocument(
     method: 'POST',
     body: JSON.stringify({ motivo }),
     fallbackError: 'Não foi possível retirar o documento.',
+  });
+  return itemDetailResponseSchema.parse(body).item;
+}
+
+/** Cria o lembrete da tarefa: quando avisar o responsável no sino; devolve a tarefa. */
+export async function addReminder(
+  itemId: string,
+  payload: NewReminderPayload
+): Promise<QueueItemDetail> {
+  const body = await apiFetch<unknown>(`${BASE}/items/${itemId}/reminders`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    fallbackError: 'Não foi possível criar o lembrete.',
+  });
+  return itemDetailResponseSchema.parse(body).item;
+}
+
+/** Cancela o lembrete (o histórico da tarefa guarda o cancelamento); devolve a tarefa. */
+export async function cancelReminder(reminderId: string): Promise<QueueItemDetail> {
+  const body = await apiFetch<unknown>(`${BASE}/reminders/${reminderId}/cancel`, {
+    method: 'POST',
+    fallbackError: 'Não foi possível cancelar o lembrete.',
   });
   return itemDetailResponseSchema.parse(body).item;
 }

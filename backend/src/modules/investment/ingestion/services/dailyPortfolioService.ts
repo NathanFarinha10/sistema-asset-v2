@@ -2,7 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { openApprovalRequest } from '@shared/database/approvalRequests';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 import { domainEvents } from '@shared/events/domainEvents';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
@@ -52,13 +54,32 @@ function assertDate(date: string, now: Date) {
   if (date > dayInSaoPaulo(now)) reject('Escolha uma data até hoje.', 'DATA_FUTURA');
 }
 
-export async function dailyQueue(now = new Date()) {
+/**
+ * Escopo por gestora: a subclasse escolhida é de um fundo de uma gestora da pessoa? Subclasse que
+ * não existe passa (quem responde "não encontrada" é a rota). Os jobs e executores internos não
+ * passam por aqui: só a requisição HTTP traz um escopo.
+ */
+export async function assertClassInScope(scope: ManagerScope, classId: string) {
+  const fundId = await daily.fundIdOfClass(classId);
+  if (fundId) await assertFundsInScope(scope, [fundId]);
+}
+
+/** O mesmo para a carteira em revisão, pelo fundo gravado nela. Revisão inexistente passa. */
+export async function assertReviewInScope(scope: ManagerScope, reviewId: string) {
+  const review = await daily.findReview(reviewId);
+  if (review) await assertFundsInScope(scope, [review.fundId]);
+}
+
+/** As subclasses do dia; com `scope`, só as dos fundos das gestoras da pessoa. */
+export async function dailyQueue(now = new Date(), scope?: ManagerScope) {
   const today = dayInSaoPaulo(now);
-  const [classes, reviews, history] = await Promise.all([
+  const [allClasses, reviews, history, allowed] = await Promise.all([
     daily.listDailyClasses(),
     daily.recentReviews(),
     daily.latestHistoryDates(),
+    scope ? fundIdsInScope(scope) : Promise.resolve(null),
   ]);
+  const classes = filterByFund(allClasses, allowed, (row) => row.fundClass.fundId);
   const baseline = new Map(
     history.flatMap((row) =>
       row._max.positionDate ? [[row.classId, iso(row._max.positionDate)] as const] : [],

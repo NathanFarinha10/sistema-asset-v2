@@ -1,7 +1,9 @@
 import type { Prisma } from '@prisma/client';
 
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import type { WorkItemDraft } from '@shared/database/workQueue';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as committees from '../repositories/committeeRepository';
@@ -129,13 +131,19 @@ export interface StageInput {
 }
 
 export const tradingService = {
-  classes: () => repository.classOptions(),
+  /** As subclasses para escolher: só as dos fundos que o escopo alcança (sem escopo: todas). */
+  async classes(scope?: ManagerScope) {
+    const rows = await repository.classOptions();
+    const allowed = scope ? await fundIdsInScope(scope) : null;
+    return filterByFund(rows, allowed, (row) => row.fundId);
+  },
 
   /** O que a solicitação vai congelar: data-base, PL e o peso da operação no PL. */
-  async preview(classId: string, amount: number | null, now: Date) {
+  async preview(classId: string, amount: number | null, now: Date, scope?: ManagerScope) {
     const info = await repository.classInfo(classId);
     if (!info)
       throw new AppError('Subclasse não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
+    if (scope) await assertFundsInScope(scope, [info.fundId]);
     const today = dayInSaoPaulo(now);
     const base = await repository.latestBasePosition(classId, today);
     const pct = amount === null ? null : shareOfNetAssets(amount, base?.netAssets ?? null);
@@ -146,10 +154,12 @@ export const tradingService = {
     { requestCommittee, ...input }: NewOperationInput,
     actorId: string | null,
     now: Date,
+    scope?: ManagerScope,
   ) {
     const info = await repository.classInfo(input.classId);
     if (!info)
       throw new AppError('Subclasse não encontrada.', 404, { code: 'CLASSE_NAO_ENCONTRADA' });
+    if (scope) await assertFundsInScope(scope, [info.fundId]);
     if (input.instrumentId && !(await repository.instrumentInfo(input.instrumentId))) {
       throw new AppError('O ativo não está no cadastro.', 400, { code: 'ATIVO_INEXISTENTE' });
     }
@@ -190,8 +200,13 @@ export const tradingService = {
     return id;
   },
 
-  async list(filter: { status?: string; fundId?: string }) {
-    const rows = await repository.listOperations(filter);
+  async list(filter: { status?: string; fundId?: string }, scope?: ManagerScope) {
+    if (scope && filter.fundId) await assertFundsInScope(scope, [filter.fundId]);
+    const allowed = scope && !filter.fundId ? await fundIdsInScope(scope) : null;
+    const rows = await repository.listOperations({
+      ...filter,
+      fundIds: allowed ? [...allowed] : undefined,
+    });
     const [funds, tasks] = await Promise.all([
       repository.fundNames([...new Set(rows.map((r) => r.fundId))]),
       repository.openTasksOf(rows.map((r) => r.id)),
@@ -206,9 +221,10 @@ export const tradingService = {
     }));
   },
 
-  async detail(id: string) {
+  async detail(id: string, scope?: ManagerScope) {
     const row = await repository.findOperation(id);
     if (!row) throw notFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     const info = await repository.classInfo(row.classId);
     const situation = operationSituation(toStageRecords(row.events));
     const userIds = row.events.flatMap((e) => [
@@ -274,9 +290,11 @@ export const tradingService = {
     input: StageInput,
     actorId: string | null,
     now: Date,
+    scope?: ManagerScope,
   ) {
     const row = await repository.findOperation(id);
     if (!row) throw notFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     const side = row.side as Side;
     const status = row.status as OperationStatus;
     const situation = operationSituation(toStageRecords(row.events));
@@ -479,9 +497,16 @@ export const tradingService = {
     };
   },
 
-  async cancel(id: string, reason: string, actorId: string | null, now: Date) {
+  async cancel(
+    id: string,
+    reason: string,
+    actorId: string | null,
+    now: Date,
+    scope?: ManagerScope,
+  ) {
     const row = await repository.findOperation(id);
     if (!row) throw notFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     if (row.status !== 'em_andamento') {
       throw new AppError('A operação não está mais em andamento.', 409, {
         code: 'OPERACAO_ENCERRADA',

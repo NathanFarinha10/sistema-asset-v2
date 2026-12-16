@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { metric } from '@shared/domain/metrics';
 
 import type { EndProfileBody, PolicyBody, ProfileBody, RunBody } from '../schemas/liquiditySchemas';
@@ -17,6 +18,10 @@ import {
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 
+/** Sem o middleware `attachManagerScope`, o escopo é vazio: não enxerga gestora nenhuma. */
+const scopeOf = (req: Parameters<RequestHandler>[0]): ManagerScope =>
+  req.managerScope ?? { userId: req.auth?.userId ?? '', all: false, managerCnpjs: [] };
+
 const terms = (fund: {
   condominium: string | null;
   redemptionQuotaDays: number | null;
@@ -30,9 +35,9 @@ const terms = (fund: {
 });
 
 /** Os fundos com a última execução, e os catálogos da tela. */
-export const getOverview: RequestHandler = async (_req, res, next) => {
+export const getOverview: RequestHandler = async (req, res, next) => {
   try {
-    const rows = await liquidityService.overview();
+    const rows = await liquidityService.overview(scopeOf(req));
     res.json({
       liquidez: {
         versao: LIQUIDITY_METHOD_VERSION,
@@ -75,6 +80,7 @@ export const postRun: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as RunBody;
     const r = await liquidityService.runAll(b.data ?? null, actor(req), {
+      scope: scopeOf(req),
       ...(b.fundo_id ? { fundIds: [b.fundo_id] } : {}),
       ...(b.participacao_pct === undefined ? {} : { participationPct: b.participacao_pct }),
     });
@@ -140,9 +146,9 @@ export const postPolicy: RequestHandler = async (req, res, next) => {
   }
 };
 
-export const listProfiles: RequestHandler = async (_req, res, next) => {
+export const listProfiles: RequestHandler = async (req, res, next) => {
   try {
-    const r = await liquidityService.profiles();
+    const r = await liquidityService.profiles(scopeOf(req));
     res.json({ perfis: r.profiles, cotas_nas_carteiras: r.candidates });
   } catch (error) {
     next(error);

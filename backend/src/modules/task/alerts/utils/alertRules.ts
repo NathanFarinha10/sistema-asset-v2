@@ -3,14 +3,16 @@
  *
  * O alerta não é um registro: é uma leitura do que está em aberto e é da pessoa (dela ou criado
  * por ela). Resolveu a tarefa, decidiu o pedido, cumpriu o evento: o alerta some sozinho. O
- * "lido" é conveniência de cada navegador e fica na tela, não aqui.
+ * "lido" é conveniência de cada navegador e fica na tela, não aqui. A exceção é o lembrete de
+ * tarefa (16/12/2026): a regra e o que a pessoa fez com ela (ler, adiar, dispensar) ficam no
+ * servidor, mas o alerta continua sendo calculado na leitura, sem agendador.
  */
 
-export type AlertKind = 'tarefa' | 'evento' | 'aprovacao';
+export type AlertKind = 'tarefa' | 'evento' | 'aprovacao' | 'lembrete';
 
 /** Por que o alerta existe. A tela mostra o texto; o código serve para filtrar e testar. */
 export type AlertReason =
-  'atrasada' | 'vence_hoje' | 'vence_em_breve' | 'aguarda_voce' | 'pedido_decidido';
+  'atrasada' | 'vence_hoje' | 'vence_em_breve' | 'aguarda_voce' | 'pedido_decidido' | 'lembrete';
 
 export type AlertSeverity = 'alta' | 'media' | 'baixa';
 
@@ -28,6 +30,10 @@ export interface Alert {
   prazo: string | null;
   /** O instante que ordena e idade o alerta (ISO). */
   em: string;
+  /** Só no lembrete: o id da regra, para adiar, dispensar e marcar como lido. */
+  lembrete?: string;
+  /** Só no lembrete: a pessoa já leu o aviso. */
+  lido?: boolean;
 }
 
 const SEVERITY_ORDER: Record<AlertSeverity, number> = { alta: 0, media: 1, baixa: 2 };
@@ -110,6 +116,48 @@ export function taskAlert(
     link: `/atividades?item=${row.id}`,
     prazo: row.dueDate,
     em: row.createdAt.toISOString(),
+  };
+}
+
+export interface ReminderRow {
+  id: string;
+  itemId: string;
+  itemTitle: string;
+  /** Prazo da tarefa, `AAAA-MM-DD`. */
+  dueDate: string | null;
+  /** A regra em uma frase ("2 dias úteis antes do prazo"). */
+  summary: string;
+  note: string | null;
+  /** O dia em que o aviso passou a valer, `AAAA-MM-DD`. */
+  triggerDay: string;
+  read: boolean;
+}
+
+/**
+ * O lembrete que o responsável pediu para a tarefa e que já vale (a regra de visibilidade
+ * está em `shared/domain/reminders`). Quem chamou já separou o que a pessoa dispensou ou adiou.
+ */
+export function reminderAlert(row: ReminderRow, today: string): Alert {
+  const when = row.dueDate
+    ? row.dueDate < today
+      ? `Venceu em ${shortDate(row.dueDate)}`
+      : row.dueDate === today
+        ? 'Vence hoje'
+        : `Vence em ${shortDate(row.dueDate)}`
+    : 'Sem prazo';
+  return {
+    id: `lembrete:${row.id}`,
+    tipo: 'lembrete',
+    motivo: 'lembrete',
+    gravidade: row.dueDate && row.dueDate <= today ? 'alta' : 'media',
+    titulo: row.itemTitle,
+    detalhe: `Lembrete: ${row.note ?? row.summary} · ${when}`,
+    link: `/atividades?item=${row.itemId}`,
+    prazo: row.dueDate,
+    // Ordena pelo dia em que o aviso passou a valer, não pela criação da regra.
+    em: `${row.triggerDay}T00:00:00.000Z`,
+    lembrete: row.id,
+    lido: row.read,
   };
 }
 

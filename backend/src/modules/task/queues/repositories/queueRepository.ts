@@ -1,8 +1,9 @@
 import { Prisma, type QueueItemStatus, type QueuePriority } from '@prisma/client';
 
-import { fundScopeWhere } from '@shared/database/managerScope';
+import { itemScopeWhere } from '@shared/database/managerScope';
 import { prisma } from '@shared/database/prisma';
 import type { ManagerScope } from '@shared/domain/managerScope';
+import type { ReminderKind } from '@shared/domain/reminders';
 
 import type { QueueEventDraft, QueuePatch } from '../utils/queueRules';
 import type { OpenQueueItemRef, PendencySyncPlan } from '../utils/syncPlan';
@@ -137,16 +138,7 @@ export const ITEM_LIST_LIMIT = 1000;
  * As tarefas que o escopo alcança: as de fundos das suas gestoras e, entre as que não têm fundo,
  * só as que a pessoa criou ou tem consigo.
  */
-export function scopeWhere(scope: ManagerScope | undefined): Prisma.QueueItemWhereInput {
-  const fund = scope ? fundScopeWhere(scope) : undefined;
-  if (!scope || !fund) return {};
-  return {
-    OR: [
-      { fund },
-      { fundId: null, OR: [{ createdBy: scope.userId }, { assigneeId: scope.userId }] },
-    ],
-  };
-}
+export const scopeWhere = itemScopeWhere;
 
 export async function listItems(filter: ItemFilter) {
   return prisma.queueItem.findMany({
@@ -188,10 +180,102 @@ export async function findItem(id: string) {
       events: { orderBy: { at: 'asc' }, include: { actor: { select: { id: true, name: true } } } },
       // Os documentos, do mais antigo ao mais novo; o retirado continua na lista, marcado.
       documents: { orderBy: { createdAt: 'asc' } },
+      // As regras de lembrete vigentes; a cancelada fica no histórico (evento), não na lista.
+      reminders: { where: { canceledAt: null }, orderBy: { createdAt: 'asc' } },
     },
   });
 }
 export type QueueItemDetailRow = NonNullable<Awaited<ReturnType<typeof findItem>>>;
+
+/** A regra de lembrete que a pessoa pediu (o dia de disparo se calcula na leitura). */
+export interface ReminderDraft {
+  kind: ReminderKind;
+  businessDaysBefore: number | null;
+  fixedOn: string | null;
+  note: string | null;
+}
+
+/** Guarda a regra de lembrete e o evento "lembrete criado" na mesma transação. */
+export async function createReminder(params: {
+  itemId: string;
+  kind: string;
+  businessDaysBefore: number | null;
+  fixedOn: string | null;
+  note: string | null;
+  summary: string;
+  createdBy: string | null;
+  now: Date;
+}): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.queueItemReminder.create({
+      data: {
+        itemId: params.itemId,
+        kind: params.kind,
+        businessDaysBefore: params.businessDaysBefore,
+        fixedOn: params.fixedOn ? new Date(`${params.fixedOn}T00:00:00Z`) : null,
+        note: params.note,
+        createdBy: params.createdBy,
+        createdAt: params.now,
+      },
+    });
+    await tx.queueItemEvent.create({
+      data: {
+        itemId: params.itemId,
+        kind: 'lembrete_criado',
+        toValue: params.summary,
+        actorId: params.createdBy,
+        at: params.now,
+      },
+    });
+  });
+}
+
+/** A regra de lembrete com a tarefa a que pertence (a regra de quem pode olha a tarefa). */
+export async function findReminder(id: string) {
+  return prisma.queueItemReminder.findUnique({
+    where: { id },
+    include: {
+      item: {
+        select: {
+          id: true,
+          origin: true,
+          areaSlug: true,
+          assigneeId: true,
+          createdBy: true,
+          fundId: true,
+          dueDate: true,
+          status: true,
+          fund: { select: { versions: managerOfFund } },
+        },
+      },
+    },
+  });
+}
+
+/** Cancela a regra (marca, não apaga) e registra o evento, na mesma transação. */
+export async function cancelReminder(params: {
+  id: string;
+  itemId: string;
+  summary: string;
+  by: string | null;
+  now: Date;
+}): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.queueItemReminder.update({
+      where: { id: params.id },
+      data: { canceledAt: params.now, canceledBy: params.by },
+    });
+    await tx.queueItemEvent.create({
+      data: {
+        itemId: params.itemId,
+        kind: 'lembrete_cancelado',
+        fromValue: params.summary,
+        actorId: params.by,
+        at: params.now,
+      },
+    });
+  });
+}
 
 export interface ItemDraft {
   origin: string;

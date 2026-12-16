@@ -1,6 +1,8 @@
 import { openApprovalRequest, pendingApprovalKeys } from '@shared/database/approvalRequests';
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/quotaEventRepository';
@@ -53,9 +55,18 @@ const asQuotaEvent = (e: {
   factor: e.factor,
 });
 
-async function labelOf(classId: string) {
+/**
+ * Escopo por gestora: o fundo é de uma gestora da pessoa? Sem `scope` (executor de aprovação, job)
+ * não confere: só a requisição HTTP traz um escopo.
+ */
+async function assertInScope(scope: ManagerScope | undefined, fundId: string) {
+  if (scope) await assertFundsInScope(scope, [fundId]);
+}
+
+async function labelOf(classId: string, scope?: ManagerScope) {
   const label = (await repository.classes()).find((c) => c.classId === classId);
   if (!label) throw classNotFound();
+  await assertInScope(scope, label.fundId);
   return label;
 }
 
@@ -67,12 +78,14 @@ const describe = (e: EventDraft) =>
 
 export const quotaEventService = {
   /** As subclasses com os eventos, o retorno bruto e o ajustado, e os candidatos da série. */
-  async overview() {
-    const [classes, counts, all] = await Promise.all([
+  async overview(scope?: ManagerScope) {
+    const [allClasses, counts, all, allowed] = await Promise.all([
       repository.classes(),
       repository.portfolioCounts(),
       repository.events({ activeOnly: true }),
+      scope ? fundIdsInScope(scope) : Promise.resolve(null),
     ]);
+    const classes = filterByFund(allClasses, allowed, (c) => c.fundId);
     const rows = [];
     for (const c of classes) {
       const events = all.filter((e) => e.classId === c.classId);
@@ -97,8 +110,8 @@ export const quotaEventService = {
   },
 
   /** A série da subclasse: a cota do arquivo, a ajustada, os eventos e os candidatos. */
-  async classDetail(classId: string) {
-    const label = await labelOf(classId);
+  async classDetail(classId: string, scope?: ManagerScope) {
+    const label = await labelOf(classId, scope);
     const [series, stored, pendingNew, pendingAnnul, pendingEdit] = await Promise.all([
       repository.quotaSeries(classId),
       repository.events({ classId }),
@@ -134,8 +147,13 @@ export const quotaEventService = {
   },
 
   /** Lê a lista colada e confere cada linha contra a série e os eventos da subclasse. */
-  async preview(classId: string, kind: 'amortizacao' | 'rendimento', text: string) {
-    await labelOf(classId);
+  async preview(
+    classId: string,
+    kind: 'amortizacao' | 'rendimento',
+    text: string,
+    scope?: ManagerScope,
+  ) {
+    await labelOf(classId, scope);
     const list = readEventList(text);
     const [series, stored] = await Promise.all([
       repository.quotaSeries(classId),
@@ -168,9 +186,10 @@ export const quotaEventService = {
     note: string | null,
     reason: string,
     by: string | null,
+    scope?: ManagerScope,
   ) {
     if (!by) throw new AppError('Não autenticado', 401, { code: 'UNAUTHENTICATED' });
-    const label = await labelOf(classId);
+    const label = await labelOf(classId, scope);
     if (drafts.length === 0 || drafts.length > MAX_EVENTS_PER_REQUEST) {
       throw new AppError(`Envie de 1 a ${MAX_EVENTS_PER_REQUEST} eventos por pedido.`, 400, {
         code: 'LISTA_INVALIDA',
@@ -243,11 +262,12 @@ export const quotaEventService = {
   },
 
   /** Pede a anulação de um evento: outra pessoa aprova, e o evento fica no histórico. */
-  async requestAnnulment(id: string, reason: string, by: string | null) {
+  async requestAnnulment(id: string, reason: string, by: string | null, scope?: ManagerScope) {
     if (!by) throw new AppError('Não autenticado', 401, { code: 'UNAUTHENTICATED' });
     const event = await repository.findEvent(id);
     if (!event)
       throw new AppError('Evento não encontrado.', 404, { code: 'EVENTO_NAO_ENCONTRADO' });
+    await assertInScope(scope, event.fundId);
     if (event.annulledAt) {
       throw new AppError('O evento já foi anulado.', 409, { code: 'EVENTO_ANULADO' });
     }
@@ -292,11 +312,13 @@ export const quotaEventService = {
     note: string | null | undefined,
     reason: string,
     by: string | null,
+    scope?: ManagerScope,
   ) {
     if (!by) throw new AppError('Não autenticado', 401, { code: 'UNAUTHENTICATED' });
     const event = await repository.findEvent(id);
     if (!event)
       throw new AppError('Evento não encontrado.', 404, { code: 'EVENTO_NAO_ENCONTRADO' });
+    await assertInScope(scope, event.fundId);
     if (event.annulledAt) {
       throw new AppError('O evento já foi anulado.', 409, { code: 'EVENTO_ANULADO' });
     }

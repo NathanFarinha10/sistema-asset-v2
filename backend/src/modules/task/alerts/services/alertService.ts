@@ -1,12 +1,22 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { approvalExecutor } from '@shared/domain/approvals';
 import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
 import { hasCapability } from '@shared/domain/capabilities';
+import type { ManagerScope } from '@shared/domain/managerScope';
+import {
+  reminderIsVisible,
+  reminderSummary,
+  reminderTriggerDay,
+  type ReminderKind,
+} from '@shared/domain/reminders';
+import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/alertRepository';
 import {
   decidedApprovalAlert,
   occurrenceAlert,
   pendingApprovalAlert,
+  reminderAlert,
   sortAlerts,
   taskAlert,
   type Alert,
@@ -26,7 +36,11 @@ const DECISION_DAYS = 7;
 export interface AlertActor {
   userId: string;
   permissions: readonly string[];
+  /** As gestoras que a pessoa enxerga (o middleware `attachManagerScope` as resolve). */
+  scope: ManagerScope;
 }
+
+const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
 
 export const alertService = {
   async list(actor: AlertActor, now = new Date()): Promise<Alert[]> {
@@ -34,14 +48,59 @@ export const alertService = {
     const soonLimit = addBusinessDays(today, SOON_BUSINESS_DAYS);
     const since = new Date(now.getTime() - DECISION_DAYS * 86_400_000);
 
-    const [items, occurrences, pending, decided] = await Promise.all([
-      repository.openItemsOf(actor.userId, soonLimit),
-      repository.pendingOccurrencesOf(actor.userId, soonLimit),
-      repository.pendingApprovals(),
+    // Os fundos que o escopo alcança: o pedido de aprovação de um fundo de fora não vira alerta.
+    const allowed = await fundIdsInScope(actor.scope);
+    const fundIds = allowed === null ? null : [...allowed];
+
+    const [items, occurrences, pending, decided, reminders] = await Promise.all([
+      repository.openItemsOf(actor.userId, soonLimit, actor.scope),
+      repository.pendingOccurrencesOf(actor.userId, soonLimit, fundIds),
+      repository.pendingApprovals(fundIds),
       repository.decidedApprovalsOf(actor.userId, since),
+      repository.remindersOf(actor.userId, actor.scope),
     ]);
 
     const alerts: Alert[] = [];
+
+    // Lembretes que o responsável pediu para a tarefa: valem a partir do dia de disparo, até a
+    // pessoa dispensar ou adiar.
+    for (const reminder of reminders) {
+      const dueDate = day(reminder.item.dueDate);
+      const triggerDay = reminderTriggerDay(
+        {
+          kind: reminder.kind as ReminderKind,
+          businessDaysBefore: reminder.businessDaysBefore,
+          fixedOn: day(reminder.fixedOn),
+        },
+        dueDate,
+      );
+      const state = reminder.states[0] ?? null;
+      const visible = reminderIsVisible(
+        triggerDay,
+        state && { dismissedAt: state.dismissedAt, snoozedUntil: day(state.snoozedUntil) },
+        today,
+      );
+      if (!visible || !triggerDay) continue;
+      alerts.push(
+        reminderAlert(
+          {
+            id: reminder.id,
+            itemId: reminder.item.id,
+            itemTitle: reminder.item.title,
+            dueDate,
+            summary: reminderSummary({
+              kind: reminder.kind as ReminderKind,
+              businessDaysBefore: reminder.businessDaysBefore,
+              fixedOn: day(reminder.fixedOn),
+            }),
+            note: reminder.note,
+            triggerDay,
+            read: state?.readAt != null,
+          },
+          today,
+        ),
+      );
+    }
 
     // Tarefas e vencimentos da Agenda que já viraram tarefa na fila.
     const covered = new Set<string>();
@@ -116,4 +175,47 @@ export const alertService = {
 
     return sortAlerts(alerts);
   },
+
+  /**
+   * O que a pessoa faz com o lembrete que chegou ao sino: ler, dispensar (não volta) ou adiar (volta
+   * no dia escolhido; sem dia, no próximo dia útil). Só o responsável atual age, dentro do escopo.
+   */
+  async actOnReminder(
+    reminderId: string,
+    action: ReminderAction,
+    actor: AlertActor,
+    now = new Date(),
+  ): Promise<void> {
+    const reminder = await repository.findReminderForUser(reminderId, actor.scope);
+    if (!reminder || reminder.item.assigneeId !== actor.userId) {
+      throw new AppError('Lembrete não encontrado.', 404, { code: 'LEMBRETE_NAO_ENCONTRADO' });
+    }
+    const today = dayInSaoPaulo(now);
+    if (action.acao === 'ler') {
+      await repository.saveReminderState({ reminderId, userId: actor.userId, readAt: now });
+    } else if (action.acao === 'dispensar') {
+      await repository.saveReminderState({
+        reminderId,
+        userId: actor.userId,
+        readAt: now,
+        dismissedAt: now,
+      });
+    } else {
+      const until = action.ate ?? addBusinessDays(today, 1);
+      if (until <= today) {
+        throw new AppError('Escolha um dia depois de hoje para adiar.', 400, {
+          code: 'ADIAMENTO_INVALIDO',
+        });
+      }
+      await repository.saveReminderState({
+        reminderId,
+        userId: actor.userId,
+        readAt: now,
+        snoozedUntil: until,
+      });
+    }
+  },
 };
+
+export type ReminderAction =
+  { acao: 'ler' } | { acao: 'dispensar' } | { acao: 'adiar'; ate?: string | null };

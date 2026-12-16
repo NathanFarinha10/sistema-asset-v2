@@ -110,6 +110,7 @@ export async function positionsOfDay(date: string) {
     orderBy: { knownFrom: 'asc' },
     select: {
       id: true,
+      fundId: true,
       classId: true,
       source: true,
       reconstruction: true,
@@ -125,6 +126,7 @@ export async function positionsOfDay(date: string) {
   for (const r of rows) if (r.classId) byClass.set(r.classId, r);
   return [...byClass.values()].map((r) => ({
     id: r.id,
+    fundId: r.fundId,
     classId: r.classId as string,
     source: r.source,
     reconstruction: r.reconstruction,
@@ -137,9 +139,12 @@ export async function positionsOfDay(date: string) {
   }));
 }
 
-export async function lastSystemDate(): Promise<string | null> {
+/** A última data com carteira; com `fundIds`, só nos fundos do escopo (nulo = todos). */
+export async function lastSystemDate(
+  fundIds: ReadonlySet<string> | null = null,
+): Promise<string | null> {
   const row = await prisma.adminPosition.findFirst({
-    where: { knownTo: null },
+    where: { knownTo: null, ...(fundIds ? { fundId: { in: [...fundIds] } } : {}) },
     orderBy: { positionDate: 'desc' },
     select: { positionDate: true },
   });
@@ -182,6 +187,7 @@ export async function settlements(date: string) {
     orderBy: { recordedAt: 'asc' },
     select: {
       id: true,
+      fundId: true,
       classId: true,
       kind: true,
       tradeDate: true,
@@ -196,6 +202,7 @@ export async function settlements(date: string) {
     const costs = Number(r.costs.toString());
     return {
       id: r.id,
+      fundId: r.fundId,
       classId: r.classId,
       kind: r.kind,
       tradeDate: iso(r.tradeDate),

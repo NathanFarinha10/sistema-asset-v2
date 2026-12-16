@@ -63,3 +63,38 @@ export function itemInScope(
 
 export const OUT_OF_SCOPE_MESSAGE =
   'Este item é de uma gestora de que você não faz parte. Peça à Gestão para incluí-lo na gestora.';
+
+export const FUND_OUT_OF_SCOPE_MESSAGE =
+  'Este fundo é de uma gestora de que você não faz parte. Peça à Gestão para incluí-lo na gestora.';
+
+/**
+ * O fundo está entre os que o escopo alcança? `allowed` vem de `fundIdsInScope`: nulo quer dizer
+ * "todas" (nada a filtrar). Serve para filtrar listas e linhas que carregam o id do fundo.
+ */
+export function fundAllowed(allowed: ReadonlySet<string> | null, fundId: string | null): boolean {
+  if (allowed === null) return true;
+  return fundId !== null && allowed.has(fundId);
+}
+
+/** Mantém só as linhas dos fundos que o escopo alcança (`allowed` nulo = todas). */
+export function filterByFund<T>(
+  rows: readonly T[],
+  allowed: ReadonlySet<string> | null,
+  fundIdOf: (row: T) => string | null,
+): T[] {
+  return allowed === null ? [...rows] : rows.filter((row) => fundAllowed(allowed, fundIdOf(row)));
+}
+
+/**
+ * Cruza os fundos pedidos com os que o escopo alcança. `allowed` vem de `fundIdsInScope`: nulo quer
+ * dizer "todas as gestoras" (nada a restringir). Sem pedido, vale tudo o que o escopo alcança;
+ * devolve `undefined` quando não há pedido nem restrição (a consulta cobre todos os fundos).
+ */
+export function restrictFundIds(
+  requested: readonly string[] | undefined,
+  allowed: ReadonlySet<string> | null,
+): string[] | undefined {
+  if (allowed === null) return requested ? [...requested] : undefined;
+  if (requested === undefined) return [...allowed];
+  return requested.filter((fundId) => allowed.has(fundId));
+}

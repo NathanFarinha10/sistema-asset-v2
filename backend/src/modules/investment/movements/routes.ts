@@ -1,6 +1,11 @@
 import { Router } from 'express';
 
-import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
+import {
+  authenticate,
+  guardFundScope,
+  requireCapability,
+  validateRequest,
+} from '../../../api/middlewares';
 
 import {
   getBoletaRevisions,
@@ -54,9 +59,12 @@ movementsRouter.post(
   postCancelBoleta,
 );
 
+// Escopo por gestora: com `fundo_id`, o fundo de fora é recusado (403); sem ele, a lista traz só os
+// fundos da pessoa. As rotas de boleta e de movimentação por id resolvem o fundo do recurso no service.
 movementsRouter.get(
   '/',
   authenticate,
+  guardFundScope({ query: ['fundo_id'] }),
   validateRequest({ query: listMovementsQuerySchema }),
   getMovements,
 );

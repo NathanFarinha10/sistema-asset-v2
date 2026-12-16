@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { MinuteRow } from '../repositories/committeeRepository';
 import type {
   CloseMinuteBody,
@@ -93,10 +94,10 @@ const minuteOut = (row: MinuteRow, fundName: string, instruments: Map<string, st
 export const listMinutes: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as ListMinutesQuery;
-    const { rows, names } = await committeeService.list({
-      fundId: query.fundo_id,
-      status: query.situacao,
-    });
+    const { rows, names } = await committeeService.list(
+      { fundId: query.fundo_id, status: query.situacao },
+      await getManagerScope(req),
+    );
     res.json({
       atas: rows.map((row) => {
         const out = minuteOut(row, names.get(row.fundId) ?? row.fundId, new Map());
@@ -126,7 +127,7 @@ export const listMinutes: RequestHandler = async (req, res, next) => {
 
 export const getMinute: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const d = await committeeService.detail(req.params.id);
+    const d = await committeeService.detail(req.params.id, await getManagerScope(req));
     res.json({
       ata: {
         ...minuteOut(d.row, d.fundName, d.instruments),
@@ -161,6 +162,7 @@ export const createMinute: RequestHandler = async (req, res, next) => {
         agenda: body.pauta,
       },
       req.auth?.userId ?? null,
+      await getManagerScope(req),
     );
     res.status(201).json({ ata: { id: row.id } });
   } catch (error) {
@@ -171,27 +173,31 @@ export const createMinute: RequestHandler = async (req, res, next) => {
 export const patchMinute: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const body = req.body as MinutePatchBody;
-    await committeeService.update(req.params.id, {
-      title: body.titulo,
-      meetingDate: body.data_reuniao,
-      agenda: body.pauta,
-      conditions: body.condicoes,
-      notes: body.notas,
-      esg: body.esg,
-      items: body.itens?.map((i) => ({
-        side: i.lado,
-        instrumentId: i.instrumento_id,
-        assetLabel: i.ativo,
-        maxAmount: i.valor_maximo,
-        notes: i.observacao,
-      })),
-      votes: body.votos?.map((v) => ({
-        userId: v.usuario_id,
-        role: v.papel,
-        vote: v.voto,
-        note: v.observacao,
-      })),
-    });
+    await committeeService.update(
+      req.params.id,
+      {
+        title: body.titulo,
+        meetingDate: body.data_reuniao,
+        agenda: body.pauta,
+        conditions: body.condicoes,
+        notes: body.notas,
+        esg: body.esg,
+        items: body.itens?.map((i) => ({
+          side: i.lado,
+          instrumentId: i.instrumento_id,
+          assetLabel: i.ativo,
+          maxAmount: i.valor_maximo,
+          notes: i.observacao,
+        })),
+        votes: body.votos?.map((v) => ({
+          userId: v.usuario_id,
+          role: v.papel,
+          vote: v.voto,
+          note: v.observacao,
+        })),
+      },
+      await getManagerScope(req),
+    );
     res.json({ ata: { id: req.params.id } });
   } catch (error) {
     next(error);
@@ -201,7 +207,13 @@ export const patchMinute: RequestHandler<{ id: string }> = async (req, res, next
 export const closeMinute: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const body = req.body as CloseMinuteBody;
-    await committeeService.close(req.params.id, body.decisao, req.auth?.userId ?? null, new Date());
+    await committeeService.close(
+      req.params.id,
+      body.decisao,
+      req.auth?.userId ?? null,
+      new Date(),
+      await getManagerScope(req),
+    );
     res.json({ ata: { id: req.params.id, situacao: 'fechada' } });
   } catch (error) {
     next(error);
@@ -210,7 +222,11 @@ export const closeMinute: RequestHandler<{ id: string }> = async (req, res, next
 
 export const correctMinute: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const row = await committeeService.correct(req.params.id, req.auth?.userId ?? null);
+    const row = await committeeService.correct(
+      req.params.id,
+      req.auth?.userId ?? null,
+      await getManagerScope(req),
+    );
     res.status(201).json({ ata: { id: row.id, versao: row.version } });
   } catch (error) {
     next(error);

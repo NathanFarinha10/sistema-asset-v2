@@ -1,5 +1,7 @@
+import { assertFundsInScope } from '@shared/database/managerScope';
 import { isValidArea } from '@shared/domain/areas';
 import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/requestRepository';
@@ -26,11 +28,17 @@ const STATUSES_OF: Record<RequestView, string[]> = {
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
-async function loadOrFail(id: string) {
+/**
+ * Carrega a solicitação e confere o escopo por gestora: a que cita fundo segue a gestora do fundo; a
+ * que não cita é de todos os que gerem solicitações (a triagem precisa vê-la antes de existir
+ * tarefa). Inexistente é 404; fora do escopo é 403 (`FORA_DA_GESTORA`).
+ */
+async function loadOrFail(id: string, scope: ManagerScope) {
   const request = await repository.find(id);
   if (!request) {
     throw new AppError('Solicitação não encontrada.', 404, { code: 'NAO_ENCONTRADO' });
   }
+  await assertFundsInScope(scope, request.fundId ? [request.fundId] : []);
   return request;
 }
 
@@ -43,10 +51,10 @@ function transitionOrFail(request: Awaited<ReturnType<typeof loadOrFail>>, actio
 }
 
 export const requestService = {
-  funds: () => repository.funds(),
+  funds: (scope: ManagerScope) => repository.funds(scope),
 
-  async list(view: RequestView) {
-    const rows = await repository.list(STATUSES_OF[view]);
+  async list(view: RequestView, scope: ManagerScope) {
+    const rows = await repository.list(STATUSES_OF[view], scope);
     const [funds, items, people] = await Promise.all([
       repository.fundNames(rows.map((r) => r.fundId)),
       repository.itemsOf(rows.map((r) => r.queueItemId)),
@@ -67,8 +75,11 @@ export const requestService = {
       dueDate: string | null;
     },
     by: string | null,
+    scope: ManagerScope,
     now = new Date(),
   ) {
+    // Citar um fundo de fora da gestora da pessoa é recusado; sem fundo, a solicitação é de quem a registra.
+    await assertFundsInScope(scope, input.fundId ? [input.fundId] : []);
     if (input.fundId && !(await repository.fundExists(input.fundId))) {
       throw new AppError('Fundo não encontrado.', 404, { code: 'NAO_ENCONTRADO' });
     }
@@ -103,18 +114,29 @@ export const requestService = {
     });
   },
 
-  async triage(id: string, areaSlug: string, dueDate: string | null | undefined) {
+  async triage(
+    id: string,
+    areaSlug: string,
+    dueDate: string | null | undefined,
+    scope: ManagerScope,
+  ) {
     if (!isValidArea(areaSlug)) {
       throw new AppError('Área inválida.', 400, { code: 'AREA_INVALIDA' });
     }
-    const request = await loadOrFail(id);
+    const request = await loadOrFail(id, scope);
     transitionOrFail(request, { type: 'triar', areaSlug });
     await repository.triage(id, areaSlug, dueDate);
   },
 
   /** Abre a tarefa na fila da área da triagem; com `assigneeId`, já entregue a uma pessoa. */
-  async convert(id: string, assigneeId: string | null, by: string | null, now = new Date()) {
-    const request = await loadOrFail(id);
+  async convert(
+    id: string,
+    assigneeId: string | null,
+    by: string | null,
+    scope: ManagerScope,
+    now = new Date(),
+  ) {
+    const request = await loadOrFail(id, scope);
     transitionOrFail(request, { type: 'converter' });
     const areaSlug = request.areaSlug as string;
     if (assigneeId && !(await repository.userName(assigneeId))) {
@@ -159,9 +181,10 @@ export const requestService = {
     outcome: 'atendida' | 'recusada',
     note: string | null,
     by: string | null,
+    scope: ManagerScope,
     now = new Date(),
   ) {
-    const request = await loadOrFail(id);
+    const request = await loadOrFail(id, scope);
     transitionOrFail(request, { type: 'encerrar', outcome, note });
     await repository.close({ id, status: outcome, note: note as string, by, now });
   },

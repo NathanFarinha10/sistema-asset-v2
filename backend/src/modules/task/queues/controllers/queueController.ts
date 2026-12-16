@@ -4,12 +4,14 @@ import { areaLabel } from '@shared/domain/areas';
 import { dayInSaoPaulo, isOverdue } from '@shared/domain/calendar';
 import type { ManagerScope } from '@shared/domain/managerScope';
 import { ruleOut, type RecurrenceRule } from '@shared/domain/recurrence';
+import { reminderSummary, reminderTriggerDay, type ReminderKind } from '@shared/domain/reminders';
 
 import type { QueueItemRow } from '../repositories/queueRepository';
 import {
   PRIORITY_FROM_PT,
   type ActionBody,
   type CreateItemBody,
+  type CreateReminderBody,
   type ListItemsQuery,
   type SummaryQuery,
   type WithdrawDocumentBody,
@@ -131,6 +133,28 @@ const toDetail = async (id: string, now: Date, scope: ManagerScope) => {
       retirado_por: doc.withdrawnBy ? (item.documentUsers.get(doc.withdrawnBy) ?? null) : null,
       motivo_retirada: doc.withdrawReason,
     })),
+    lembretes: item.reminders.map((reminder) => {
+      const fixedOn = day(reminder.fixedOn);
+      const rule = {
+        kind: reminder.kind as ReminderKind,
+        businessDaysBefore: reminder.businessDaysBefore,
+        fixedOn,
+      };
+      return {
+        id: reminder.id,
+        tipo: reminder.kind,
+        dias_uteis_antes: reminder.businessDaysBefore,
+        data: fixedOn,
+        /** O dia em que o aviso passa a valer; nulo enquanto a tarefa não tem prazo. */
+        avisa_em: reminderTriggerDay(rule, item.dueDateIso),
+        descricao: reminderSummary(rule),
+        nota: reminder.note,
+        criado_por: reminder.createdBy
+          ? (item.documentUsers.get(reminder.createdBy) ?? null)
+          : null,
+        criado_em: reminder.createdAt.toISOString(),
+      };
+    }),
     eventos: item.events.map((event) => ({
       tipo: event.kind,
       de: event.fromValue,
@@ -319,6 +343,46 @@ export const withdrawDocument: RequestHandler<{ docId: string }> = async (req, r
       actorOf(req),
       now,
     );
+    res.json({ item: await toDetail(item.id, now, scopeOf(req)) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Cria a regra de lembrete da tarefa; devolve a tarefa com os lembretes. */
+export const postReminder: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const body = req.body as CreateReminderBody;
+    const now = new Date();
+    await queueService.addReminder(
+      req.params.id,
+      body.tipo === 'antes_do_prazo'
+        ? {
+            kind: 'antes_do_prazo',
+            businessDaysBefore: body.dias_uteis_antes,
+            fixedOn: null,
+            note: body.nota ?? null,
+          }
+        : {
+            kind: 'data_fixa',
+            businessDaysBefore: null,
+            fixedOn: body.data,
+            note: body.nota ?? null,
+          },
+      actorOf(req),
+      now,
+    );
+    res.status(201).json({ item: await toDetail(req.params.id, now, scopeOf(req)) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Cancela a regra de lembrete (com o histórico); devolve a tarefa com os lembretes. */
+export const cancelReminder: RequestHandler<{ reminderId: string }> = async (req, res, next) => {
+  try {
+    const now = new Date();
+    const item = await queueService.cancelReminder(req.params.reminderId, actorOf(req), now);
     res.json({ item: await toDetail(item.id, now, scopeOf(req)) });
   } catch (error) {
     next(error);

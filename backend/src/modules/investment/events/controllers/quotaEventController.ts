@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { metric } from '@shared/domain/metrics';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { StoredEvent } from '../repositories/quotaEventRepository';
 import type { AnnulBody, EditBody, PreviewBody, RequestBody } from '../schemas/quotaEventSchemas';
 import { quotaEventService } from '../services/quotaEventService';
@@ -45,9 +46,9 @@ const eventOut = (
 });
 
 /** As subclasses, com os eventos de cada uma e o que eles fazem com o retorno. */
-export const getOverview: RequestHandler = async (_req, res, next) => {
+export const getOverview: RequestHandler = async (req, res, next) => {
   try {
-    const rows = await quotaEventService.overview();
+    const rows = await quotaEventService.overview(await getManagerScope(req));
     res.json({
       eventos: {
         versao: QUOTA_EVENT_METHOD_VERSION,
@@ -82,7 +83,7 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
 /** A subclasse por inteiro: a série (cota do arquivo e ajustada), os eventos e os candidatos. */
 export const getClass: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const d = await quotaEventService.classDetail(req.params.id);
+    const d = await quotaEventService.classDetail(req.params.id, await getManagerScope(req));
     const adjusted = new Map(d.adjusted.series.map((p) => [p.date, p.quotaValue]));
     res.json({
       classe: {
@@ -133,7 +134,12 @@ export const getClass: RequestHandler<{ id: string }> = async (req, res, next) =
 export const postPreview: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as PreviewBody;
-    const p = await quotaEventService.preview(b.classe_id, b.tipo, b.texto);
+    const p = await quotaEventService.preview(
+      b.classe_id,
+      b.tipo,
+      b.texto,
+      await getManagerScope(req),
+    );
     res.json({
       linhas: p.lines.map((l) => ({
         data: l.date,
@@ -164,6 +170,7 @@ export const postRequest: RequestHandler = async (req, res, next) => {
       b.nota,
       b.motivo,
       actor(req),
+      await getManagerScope(req),
     );
     res.status(202).json({ pedido_id: r.requestId, eventos: r.events });
   } catch (error) {
@@ -180,6 +187,7 @@ export const putEdit: RequestHandler<{ id: string }> = async (req, res, next) =>
       b.nota,
       b.motivo,
       actor(req),
+      await getManagerScope(req),
     );
     res.status(202).json({ pedido_id: r.requestId });
   } catch (error) {
@@ -190,7 +198,12 @@ export const putEdit: RequestHandler<{ id: string }> = async (req, res, next) =>
 export const postAnnul: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const b = req.body as AnnulBody;
-    const r = await quotaEventService.requestAnnulment(req.params.id, b.motivo, actor(req));
+    const r = await quotaEventService.requestAnnulment(
+      req.params.id,
+      b.motivo,
+      actor(req),
+      await getManagerScope(req),
+    );
     res.status(202).json({ pedido_id: r.requestId });
   } catch (error) {
     next(error);

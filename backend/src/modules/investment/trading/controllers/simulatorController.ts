@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express';
 import { RULE_SOURCE_LABELS, isTemplate } from '@shared/domain/complianceRules';
 import type { RedemptionCoverage } from '@shared/domain/liquidity/liquidity';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   ContextQuery,
   CreateScenarioBody,
@@ -33,7 +34,8 @@ const coverageOut = (c: RedemptionCoverage) => ({
 export const getContext: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as ContextQuery;
-    const c = await simulatorService.context(q.classe_id, q.data ?? null);
+    const scope = await getManagerScope(req);
+    const c = await simulatorService.context(q.classe_id, q.data ?? null, new Date(), scope);
     res.json({
       contexto: {
         fundo_id: c.info.fundId,
@@ -73,7 +75,15 @@ export const getContext: RequestHandler = async (req, res, next) => {
 export const postRun: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as RunBody;
-    const r = await simulatorService.run(b.classe_id, b.data, b.operacoes, b.fluxos);
+    const scope = await getManagerScope(req);
+    const r = await simulatorService.run(
+      b.classe_id,
+      b.data,
+      b.operacoes,
+      b.fluxos,
+      new Date(),
+      scope,
+    );
     const { before, after } = r.simulation;
     const beforeByRule = new Map(before.checks.map((c) => [`${c.id}|${c.target ?? ''}`, c]));
     const newKeys = new Set(r.simulation.newBreaches.map((c) => `${c.id}|${c.target ?? ''}`));
@@ -195,7 +205,10 @@ export const postRun: RequestHandler = async (req, res, next) => {
 export const getScenarios: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as ScenariosQuery;
-    const { rows, people, byClass } = await simulatorService.scenarios(q.classe_id ?? null);
+    const { rows, people, byClass } = await simulatorService.scenarios(
+      q.classe_id ?? null,
+      await getManagerScope(req),
+    );
     res.json({
       cenarios: rows.map((r) => ({
         id: r.id,
@@ -224,6 +237,7 @@ export const postScenario: RequestHandler = async (req, res, next) => {
     const id = await simulatorService.createScenario(
       { classId: b.classe_id, name: b.nome, note: b.nota, trades: b.operacoes, flows: b.fluxos },
       actor(req),
+      await getManagerScope(req),
     );
     res.status(201).json({ cenario_id: id });
   } catch (error) {
@@ -238,6 +252,8 @@ export const putScenario: RequestHandler<{ id: string }> = async (req, res, next
       req.params.id,
       { name: b.nome, note: b.nota, trades: b.operacoes, flows: b.fluxos },
       actor(req),
+      new Date(),
+      await getManagerScope(req),
     );
     res.json({ cenario_id: id });
   } catch (error) {
@@ -247,7 +263,12 @@ export const putScenario: RequestHandler<{ id: string }> = async (req, res, next
 
 export const postArchiveScenario: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const id = await simulatorService.archiveScenario(req.params.id, actor(req));
+    const id = await simulatorService.archiveScenario(
+      req.params.id,
+      actor(req),
+      new Date(),
+      await getManagerScope(req),
+    );
     res.json({ cenario_id: id });
   } catch (error) {
     next(error);

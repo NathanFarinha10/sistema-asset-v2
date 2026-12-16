@@ -39,7 +39,14 @@ const KIND_LABELS: Record<Alert['tipo'], string> = {
   tarefa: 'Tarefa',
   evento: 'Evento',
   aprovacao: 'Aprovação',
+  lembrete: 'Lembrete',
 };
+
+/** O que se pode fazer com o lembrete direto no sino (as ações de `NotificationItem`). */
+export const REMINDER_ACTIONS = [
+  { id: 'adiar', label: 'Lembrar amanhã' },
+  { id: 'dispensar', label: 'Dispensar' },
+] as const;
 
 /** Os ids dos alertas lidos que ainda estão na lista: o que "Limpar lidas" vai esconder. */
 export function readIdsToClear(
@@ -72,6 +79,7 @@ export function toNotifications(
       detail: alert.detalhe,
       href: alert.link,
       severity: alert.gravidade,
-      read: seen.has(alert.id),
+      read: seen.has(alert.id) || alert.lido === true,
+      ...(alert.lembrete ? { actions: [...REMINDER_ACTIONS] } : {}),
     }));
 }

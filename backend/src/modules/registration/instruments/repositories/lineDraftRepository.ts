@@ -44,6 +44,8 @@ export async function carteiraLine(positionId: string, lineOrder: number) {
     marketValue: Number(line.marketValue.toString()),
     instrumentId: line.instrumentId,
     positionDate: iso(line.position.positionDate) as string,
+    /** O fundo da carteira; nulo enquanto o casamento com o cadastro estiver pendente. */
+    fundId: line.position.fundId,
     source: line.position.source,
     fundName: fund?.name ?? line.position.fileFundName ?? null,
   };

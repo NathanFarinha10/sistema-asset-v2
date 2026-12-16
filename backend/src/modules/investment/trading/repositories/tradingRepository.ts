@@ -282,11 +282,17 @@ const operationInclude = {
 
 export type OperationRow = Prisma.TradeOperationGetPayload<{ include: typeof operationInclude }>;
 
-export async function listOperations(filter: { status?: string; fundId?: string }) {
+export async function listOperations(filter: {
+  status?: string;
+  fundId?: string;
+  /** Os fundos que o escopo alcança (nulo ou ausente: todos). */
+  fundIds?: string[];
+}) {
   return prisma.tradeOperation.findMany({
     where: {
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.fundId ? { fundId: filter.fundId } : {}),
+      ...(!filter.fundId && filter.fundIds ? { fundId: { in: filter.fundIds } } : {}),
     },
     include: operationInclude,
     orderBy: { requestedAt: 'desc' },
@@ -549,6 +555,8 @@ export async function listBoletas(filter: {
   from: string;
   to: string;
   fundId?: string;
+  /** Os fundos que o escopo alcança (nulo ou ausente: todos). */
+  fundIds?: string[];
   kinds: string[];
 }) {
   const rows = await prisma.boleta.findMany({
@@ -556,6 +564,7 @@ export async function listBoletas(filter: {
       kind: { in: filter.kinds },
       tradeDate: { gte: day(filter.from), lte: day(filter.to) },
       ...(filter.fundId ? { fundId: filter.fundId } : {}),
+      ...(!filter.fundId && filter.fundIds ? { fundId: { in: filter.fundIds } } : {}),
     },
     orderBy: [{ tradeDate: 'desc' }, { recordedAt: 'desc' }],
     take: BOARD_LIMIT + 1,

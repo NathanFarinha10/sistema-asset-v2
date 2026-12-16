@@ -1,3 +1,9 @@
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
+import {
+  fundAllowed,
+  FUND_OUT_OF_SCOPE_MESSAGE,
+  type ManagerScope,
+} from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as assessments from '../repositories/creditAssessmentRepository';
@@ -8,6 +14,7 @@ import type { CreditAssessmentItem } from '../utils/creditAssessment';
 import { delinquencyByVehicle } from '../utils/creditSeries';
 import {
   detailOfCredit,
+  fundIdOfCredit,
   summarizeCredit,
   totalsOf,
   type CreditDetail,
@@ -53,10 +60,35 @@ async function latestAssessments() {
   };
 }
 
+/**
+ * A CCI é do fundo do seu veículo. Quem não vê todas as gestoras só alcança a CCI de um fundo da
+ * sua gestora: a sem veículo, ou de veículo sem fundo, não tem gestora conhecida e é só de quem vê todas.
+ */
+async function assertCreditFund(scope: ManagerScope, fundId: string | null): Promise<void> {
+  if (scope.all) return;
+  if (fundId === null) {
+    throw new AppError(FUND_OUT_OF_SCOPE_MESSAGE, 403, { code: 'FORA_DA_GESTORA' });
+  }
+  await assertFundsInScope(scope, [fundId]);
+}
+
 export const creditReadService = {
+  /** Confere que a CCI está no escopo; a que não existe passa (a rota responde 404). */
+  async assertCreditInScope(id: string, scope: ManagerScope): Promise<void> {
+    if (scope.all) return;
+    const knownAt = new Date();
+    const [row, vehicles] = await Promise.all([
+      repository.creditById(id, knownAt),
+      repository.vehiclesAt(knownAt),
+    ]);
+    if (!row) return;
+    await assertCreditFund(scope, fundIdOfCredit(row, vehicles));
+  },
+
   async list(
     knownAt: Date,
     now = today(),
+    scope?: ManagerScope,
   ): Promise<{
     items: (CreditSummary & {
       assessment: CreditAssessmentItem | null;
@@ -65,12 +97,14 @@ export const creditReadService = {
     totals: CreditTotals;
     run: AssessmentMeta | null;
   }> {
-    const [rows, vehicles, latest, absent] = await Promise.all([
+    const [allRows, vehicles, latest, absent] = await Promise.all([
       repository.listCredits(knownAt),
       repository.vehiclesAt(knownAt),
       latestAssessments(),
       absentInstrumentIds(),
     ]);
+    const allowed = scope ? await fundIdsInScope(scope) : null;
+    const rows = allRows.filter((row) => fundAllowed(allowed, fundIdOfCredit(row, vehicles)));
     const items = rows
       .map((row) => ({
         ...summarizeCredit(row, vehicles, now),
@@ -85,6 +119,7 @@ export const creditReadService = {
     id: string,
     knownAt: Date,
     now = today(),
+    scope?: ManagerScope,
   ): Promise<{
     credit: CreditDetail;
     history: Awaited<ReturnType<typeof repository.factHistory>>;
@@ -107,6 +142,7 @@ export const creditReadService = {
         code: 'LASTRO_NAO_ENCONTRADO',
       });
     }
+    if (scope) await assertCreditFund(scope, fundIdOfCredit(row, vehicles));
     const item = latest.items.get(id);
     return {
       credit: detailOfCredit(row, vehicles, now),
@@ -125,7 +161,19 @@ export const creditReadService = {
   },
 
   /** A série mensal de inadimplência por faixa, por veículo e da carteira, a partir dos fatos. */
-  async series(knownAt: Date) {
-    return delinquencyByVehicle(await repository.seriesFacts(knownAt));
+  async series(knownAt: Date, scope?: ManagerScope) {
+    const facts = await repository.seriesFacts(knownAt);
+    if (!scope) return delinquencyByVehicle(facts);
+    // A série traz o veículo pelo nome: ficam os fatos dos veículos dos fundos que o escopo alcança.
+    const [allowed, vehicles] = await Promise.all([
+      fundIdsInScope(scope),
+      repository.vehiclesAt(knownAt),
+    ]);
+    const names = new Set(
+      [...vehicles.values()].filter((v) => fundAllowed(allowed, v.fundId)).map((v) => v.name),
+    );
+    return delinquencyByVehicle(
+      allowed === null ? facts : facts.filter((f) => f.vehicle !== null && names.has(f.vehicle)),
+    );
   },
 };

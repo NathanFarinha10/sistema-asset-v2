@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import type { PriceCheck } from '@shared/domain/pricing';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { AnnulBody, ManualBody, OverviewQuery } from '../schemas/priceSchemas';
 import { POLICY_INFO, priceService } from '../services/priceService';
 
@@ -37,7 +38,7 @@ const policyOut = () => ({
 export const getOverview: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as OverviewQuery;
-    const o = await priceService.overview(q.data ?? null);
+    const o = await priceService.overview(q.data ?? null, new Date(), await getManagerScope(req));
     res.json({
       precos: {
         data: o.day,
@@ -77,7 +78,12 @@ export const getOverview: RequestHandler = async (req, res, next) => {
 export const getInstrument: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const q = req.query as unknown as OverviewQuery;
-    const d = await priceService.instrument(req.params.id, q.data ?? null);
+    const d = await priceService.instrument(
+      req.params.id,
+      q.data ?? null,
+      new Date(),
+      await getManagerScope(req),
+    );
     const name = (id: string | null) => (id ? (d.people.get(id) ?? null) : null);
     res.json({
       ativo: {

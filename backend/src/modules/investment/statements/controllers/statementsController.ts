@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
+
 import type {
   AssignmentBody,
   ConsolidationQuery,
@@ -210,7 +212,10 @@ export const postEndTemplate: RequestHandler = async (req, res, next) => {
 
 export const getAssignment: RequestHandler = async (req, res, next) => {
   try {
-    const row = await statementsService.assignment(String(req.params.classId));
+    const row = await statementsService.assignment(
+      await getManagerScope(req),
+      String(req.params.classId),
+    );
     res.json({
       atribuicao: row
         ? {
@@ -228,7 +233,12 @@ export const getAssignment: RequestHandler = async (req, res, next) => {
 export const putAssignment: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as AssignmentBody;
-    const row = await statementsService.assign(String(req.params.classId), b.modelo_id, actor(req));
+    const row = await statementsService.assign(
+      await getManagerScope(req),
+      String(req.params.classId),
+      b.modelo_id,
+      actor(req),
+    );
     res.json({
       atribuicao: row
         ? {
@@ -245,7 +255,10 @@ export const putAssignment: RequestHandler = async (req, res, next) => {
 
 export const getPeriods: RequestHandler = async (req, res, next) => {
   try {
-    const { rows, people } = await statementsService.periods(String(req.params.classId));
+    const { rows, people } = await statementsService.periods(
+      await getManagerScope(req),
+      String(req.params.classId),
+    );
     res.json({
       competencias: rows.map(({ period, head, hasPortfolio }) => ({
         competencia: period,
@@ -264,6 +277,7 @@ export const getPeriods: RequestHandler = async (req, res, next) => {
 export const getEntry: RequestHandler = async (req, res, next) => {
   try {
     const result = await statementsService.entry(
+      await getManagerScope(req),
       String(req.params.classId),
       String(req.params.competencia),
     );
@@ -277,6 +291,7 @@ export const postEntry: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as StartEntryBody;
     const result = await statementsService.startEntry(
+      await getManagerScope(req),
       String(req.params.classId),
       b.competencia,
       actor(req),
@@ -289,7 +304,11 @@ export const postEntry: RequestHandler = async (req, res, next) => {
 
 export const postRecalculate: RequestHandler = async (req, res, next) => {
   try {
-    const result = await statementsService.recalculate(String(req.params.id), actor(req));
+    const result = await statementsService.recalculate(
+      await getManagerScope(req),
+      String(req.params.id),
+      actor(req),
+    );
     res.json({ apuracao: result ? entryOut(result) : null });
   } catch (error) {
     next(error);
@@ -300,6 +319,7 @@ export const putEntryLines: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as SaveLinesBody;
     const result = await statementsService.saveLines(
+      await getManagerScope(req),
       String(req.params.id),
       b.linhas.map((l) => ({ id: l.id, value: l.valor, note: l.nota ?? null })),
       actor(req),
@@ -312,7 +332,11 @@ export const putEntryLines: RequestHandler = async (req, res, next) => {
 
 export const postClose: RequestHandler = async (req, res, next) => {
   try {
-    const result = await statementsService.close(String(req.params.id), actor(req));
+    const result = await statementsService.close(
+      await getManagerScope(req),
+      String(req.params.id),
+      actor(req),
+    );
     res.json({ apuracao: result ? entryOut(result) : null });
   } catch (error) {
     next(error);
@@ -322,7 +346,12 @@ export const postClose: RequestHandler = async (req, res, next) => {
 export const postReopen: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as ReopenBody;
-    const result = await statementsService.reopen(String(req.params.id), b.motivo, actor(req));
+    const result = await statementsService.reopen(
+      await getManagerScope(req),
+      String(req.params.id),
+      b.motivo,
+      actor(req),
+    );
     res.json({ apuracao: result ? entryOut(result) : null });
   } catch (error) {
     next(error);
@@ -333,6 +362,7 @@ export const getConsolidation: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as ConsolidationQuery;
     const periods = await statementsService.consolidation(
+      await getManagerScope(req),
       String(req.params.classId),
       q.granularidade,
       q.ano,

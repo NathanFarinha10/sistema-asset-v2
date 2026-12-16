@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildManagerScope, itemInScope, managerInScope } from './managerScope';
+import {
+  buildManagerScope,
+  filterByFund,
+  fundAllowed,
+  itemInScope,
+  managerInScope,
+  restrictFundIds,
+} from './managerScope';
+
+describe('filtrar linhas pelos fundos do escopo', () => {
+  const rows = [{ fundId: 'f1' }, { fundId: 'f2' }, { fundId: null }];
+
+  it('"todas" (conjunto nulo) não filtra nada, nem a linha sem fundo', () => {
+    expect(filterByFund(rows, null, (row) => row.fundId)).toHaveLength(3);
+    expect(fundAllowed(null, null)).toBe(true);
+  });
+
+  it('com conjunto, fica só quem tem fundo dentro dele; sem fundo, fora', () => {
+    const kept = filterByFund(rows, new Set(['f1']), (row) => row.fundId);
+    expect(kept).toEqual([{ fundId: 'f1' }]);
+    expect(fundAllowed(new Set<string>(), 'f1')).toBe(false);
+  });
+});
 
 const GESTORA_A = '11111111000111';
 const GESTORA_B = '22222222000122';
@@ -59,5 +81,25 @@ describe('escopo por gestora', () => {
       expect(itemInScope(member([]), { ...loose, assigneeId: 'u1' })).toBe(true);
       expect(itemInScope(member([], true), loose)).toBe(true);
     });
+  });
+});
+
+describe('cruzar os fundos pedidos com os do escopo', () => {
+  it('sem escopo restrito vale o pedido como veio, e sem pedido vale a casa toda', () => {
+    expect(restrictFundIds(['a', 'b'], null)).toEqual(['a', 'b']);
+    expect(restrictFundIds(undefined, null)).toBeUndefined();
+  });
+
+  it('com escopo restrito e sem pedido, vale o escopo inteiro', () => {
+    expect(restrictFundIds(undefined, new Set(['a', 'c']))).toEqual(['a', 'c']);
+  });
+
+  it('com escopo restrito e com pedido, o fundo de fora some em silêncio', () => {
+    expect(restrictFundIds(['a', 'b'], new Set(['a']))).toEqual(['a']);
+    expect(restrictFundIds(['b'], new Set(['a']))).toEqual([]);
+  });
+
+  it('quem não tem vínculo nenhum não alcança fundo algum', () => {
+    expect(restrictFundIds(undefined, new Set())).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 
@@ -66,7 +67,12 @@ export const listFundOverview: RequestHandler = async (req, res, next) => {
     const now = new Date();
     const date = query.data ?? dayInSaoPaulo(now);
     const asOf = asOfFromDates(date, query.conhecido, now);
-    const funds = await fundOverviewService.list({ date, asOf, search: query.busca });
+    const funds = await fundOverviewService.list({
+      date,
+      asOf,
+      search: query.busca,
+      scope: await getManagerScope(req),
+    });
     res.json({ data: date, fundos: funds.map(present) });
   } catch (error) {
     next(error);

@@ -1,7 +1,9 @@
 import { assetClassInputs } from '@shared/database/assetClassInputs';
 import type { AsOf } from '@shared/database/bitemporal';
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { monthFees, type DayCountBase } from '@shared/domain/feeEngine';
 import { matchLine } from '@shared/domain/identity';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { adjustQuota, periodReturn } from '@shared/domain/quotaEvents';
 import { AppError } from '@shared/errors';
 
@@ -190,8 +192,16 @@ async function loadDayPortfolio(params: { fundId: string; positionId: string; kn
 }
 
 export const fundOverviewService = {
-  async list(params: { date: string; asOf: AsOf; search?: string }) {
-    const rows = (await repository.funds(params.asOf)).filter((f) => matches(f, params.search));
+  /**
+   * Os fundos do quadro. Escopo por gestora: só entram os fundos das gestoras da pessoa (quem vê
+   * todas, vê todos); o fundo de fora some da lista, sem erro.
+   */
+  async list(params: { date: string; asOf: AsOf; search?: string; scope: ManagerScope }) {
+    const [all, allowed] = await Promise.all([
+      repository.funds(params.asOf),
+      fundIdsInScope(params.scope),
+    ]);
+    const rows = filterByFund(all, allowed, (f) => f.id).filter((f) => matches(f, params.search));
     return overview(rows, params.date, params.asOf);
   },
 

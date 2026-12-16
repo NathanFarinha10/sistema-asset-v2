@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { MovementRow } from '../repositories/movementRepository';
 import type {
   CreateBoletaBody,
@@ -52,6 +53,7 @@ const movementOut = (row: MovementRow) => ({
 export const postBoleta: RequestHandler = async (req, res, next) => {
   try {
     const result = await movementService.createBoleta(
+      await getManagerScope(req),
       req.body as CreateBoletaBody,
       req.auth?.userId ?? 'sistema',
       new Date(),
@@ -66,6 +68,7 @@ export const patchBoleta: RequestHandler = async (req, res, next) => {
   try {
     res.json(
       await movementService.editBoleta(
+        await getManagerScope(req),
         String(req.params.id),
         req.body as EditBoletaBody,
         req.auth?.userId ?? 'sistema',
@@ -79,7 +82,7 @@ export const patchBoleta: RequestHandler = async (req, res, next) => {
 
 export const getBoletaRevisions: RequestHandler = async (req, res, next) => {
   try {
-    const rows = await movementService.revisions(String(req.params.id));
+    const rows = await movementService.revisions(await getManagerScope(req), String(req.params.id));
     res.json({
       revisoes: rows.map(({ row, by }) => ({
         id: row.id,
@@ -99,6 +102,7 @@ export const postCancelBoleta: RequestHandler = async (req, res, next) => {
   try {
     res.json(
       await movementService.cancelBoleta(
+        await getManagerScope(req),
         String(req.params.id),
         (req.body as ReasonBody).motivo,
         req.auth?.userId ?? 'sistema',
@@ -113,6 +117,7 @@ export const postCancelBoleta: RequestHandler = async (req, res, next) => {
 export const getMovements: RequestHandler = async (req, res, next) => {
   try {
     const { rows, truncated } = await movementService.list(
+      await getManagerScope(req),
       req.query as unknown as ListMovementsQuery,
     );
     res.json({ limitado: truncated, movimentacoes: rows.map(movementOut) });
@@ -125,6 +130,7 @@ export const postAnnulMovement: RequestHandler = async (req, res, next) => {
   try {
     res.json(
       await movementService.annul(
+        await getManagerScope(req),
         String(req.params.id),
         (req.body as ReasonBody).motivo,
         req.auth?.userId ?? 'sistema',

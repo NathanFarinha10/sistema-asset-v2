@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { AppError } from '@shared/errors';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { PaymentBatchRow } from '../repositories/cashRepository';
 import {
   contractFieldOf,
@@ -197,7 +198,11 @@ export const getPaymentsTemplate: RequestHandler = (req, res) => {
 export const getPaymentsSeries: RequestHandler = async (req, res, next) => {
   try {
     const { veiculo, meses } = req.query as unknown as PaymentsSeriesQuery;
-    const s = await paymentsIngestionService.series(veiculo ?? null, meses);
+    const s = await paymentsIngestionService.series(
+      veiculo ?? null,
+      meses,
+      await getManagerScope(req),
+    );
     res.json({
       versao: s.version,
       veiculo: s.vehicle,

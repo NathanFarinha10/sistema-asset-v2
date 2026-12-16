@@ -1,6 +1,8 @@
 import { openApprovalRequest, pendingApprovalKeys } from '@shared/database/approvalRequests';
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
 import { addBusinessDays, dayInSaoPaulo } from '@shared/domain/calendar';
+import { filterByFund, restrictFundIds, type ManagerScope } from '@shared/domain/managerScope';
 import { onlyDigits } from '@shared/utils/onlyDigits';
 import {
   effectiveRules,
@@ -222,18 +224,23 @@ const subjectLabel = (scope: Pick<Scope, 'fundName' | 'className'>) =>
   scope.className ? `${scope.fundName} › ${scope.className}` : `${scope.fundName} (fundo inteiro)`;
 
 export const complianceService = {
-  /** As bases (subclasse ou fundo), com a última execução e os rompimentos de cada uma. */
-  async overview(now = new Date()) {
-    const [list, runs, breaches] = await Promise.all([
+  /**
+   * As bases (subclasse ou fundo) dos fundos do escopo da pessoa, com a última execução e os
+   * rompimentos de cada uma.
+   */
+  async overview(scope: ManagerScope, now = new Date()) {
+    const allowed = await fundIdsInScope(scope);
+    const [all, runs, breaches] = await Promise.all([
       scopes(now),
       repository.lastRuns(),
-      repository.listBreaches({}),
+      repository.listBreaches(allowed ? { fundIds: [...allowed] } : {}),
     ]);
-    return list.map((scope) => {
-      const mine = breaches.filter((b) => b.scopeKey === scope.scopeKey);
+    const list = filterByFund(all, allowed, (s) => s.fundId);
+    return list.map((base) => {
+      const mine = breaches.filter((b) => b.scopeKey === base.scopeKey);
       return {
-        scope,
-        run: runs.get(scope.scopeKey) ?? null,
+        scope: base,
+        run: runs.get(base.scopeKey) ?? null,
         open: mine.filter((b) => b.status === 'aberto').length,
         excepted: mine.filter((b) => b.status === 'excecao').length,
         oldestOpen:
@@ -245,18 +252,25 @@ export const complianceService = {
     });
   },
 
-  /** Avalia todas as bases na data (a carteira mais recente de cada uma até ela) e grava. */
+  /**
+   * Avalia todas as bases na data (a carteira mais recente de cada uma até ela) e grava. Com
+   * `scope` (a avaliação pedida por uma pessoa), só dos fundos da gestora dela.
+   */
   async runAll(
     date: string | null,
     by: string | null,
-    options: { fundIds?: string[]; trigger?: string } = {},
+    options: { fundIds?: string[]; trigger?: string; scope?: ManagerScope } = {},
     now = new Date(),
   ) {
     const today = dayInSaoPaulo(now);
     const reference = date ?? today;
+    const fundIds = restrictFundIds(
+      options.fundIds,
+      options.scope ? await fundIdsInScope(options.scope) : null,
+    );
     const [all, registered] = await Promise.all([scopes(now), repository.rulesAt(reference)]);
     // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
-    const list = options.fundIds ? all.filter((s) => options.fundIds?.includes(s.fundId)) : all;
+    const list = fundIds ? all.filter((s) => fundIds.includes(s.fundId)) : all;
     const trigger = options.trigger ?? 'manual';
     const totals = { evaluated: 0, withoutPortfolio: 0, opened: 0, kept: 0, resolved: 0 };
     for (const scope of list) {
@@ -320,7 +334,7 @@ export const complianceService = {
       totals.resolved += plan.resolve.length;
     }
     // Só a avaliação de todos os fundos sabe quais bases deixaram de existir.
-    if (!options.fundIds) {
+    if (!fundIds) {
       totals.resolved += await repository.closeOrphanBreaches(
         list.map((s) => s.scopeKey),
         by,
@@ -330,18 +344,26 @@ export const complianceService = {
     return { date: reference, ...totals };
   },
 
-  async breaches(filter: { status?: string; fundId?: string }, now = new Date()) {
+  /** Os rompimentos dos fundos do escopo da pessoa. */
+  async breaches(
+    filter: { status?: string; fundId?: string },
+    scope: ManagerScope,
+    now = new Date(),
+  ) {
+    const allowed = await fundIdsInScope(scope);
     const [rows, list, pending] = await Promise.all([
-      repository.listBreaches(filter),
+      repository.listBreaches(allowed ? { ...filter, fundIds: [...allowed] } : filter),
       scopes(now),
       pendingApprovalKeys(BREACH_EXCEPTION),
     ]);
     return { rows, scopes: new Map(list.map((s) => [s.scopeKey, s])), pending };
   },
 
-  async detail(id: string, now = new Date()) {
+  /** O rompimento é de um fundo: fora do escopo da pessoa, 403 (`FORA_DA_GESTORA`). */
+  async detail(id: string, scope: ManagerScope, now = new Date()) {
     const row = await repository.findBreach(id);
     if (!row) throw notFound('Rompimento', 'ROMPIMENTO_NAO_ENCONTRADO');
+    await assertFundsInScope(scope, [row.fundId]);
     const [list, people, pending] = await Promise.all([
       scopes(now),
       repository.userNames([row.closedBy, row.exceptionBy, ...row.events.map((e) => e.actorId)]),
@@ -361,11 +383,13 @@ export const complianceService = {
     note: string,
     until: string,
     by: string | null,
+    scope: ManagerScope,
     now = new Date(),
   ) {
     if (!by) throw new AppError('Não autenticado', 401, { code: 'UNAUTHENTICATED' });
     const row = await repository.findBreach(id);
     if (!row) throw notFound('Rompimento', 'ROMPIMENTO_NAO_ENCONTRADO');
+    await assertFundsInScope(scope, [row.fundId]);
     if (row.status !== 'aberto') {
       throw new AppError('Só o rompimento aberto recebe exceção.', 409, {
         code: 'ROMPIMENTO_NAO_ABERTO',
@@ -376,8 +400,8 @@ export const complianceService = {
         code: 'VALIDADE_INVALIDA',
       });
     }
-    const scope = (await scopes(now)).find((s) => s.scopeKey === row.scopeKey);
-    const label = scope ? subjectLabel(scope) : 'Fundo';
+    const breachScope = (await scopes(now)).find((s) => s.scopeKey === row.scopeKey);
+    const label = breachScope ? subjectLabel(breachScope) : 'Fundo';
     const limit = `${row.direction === 'max' ? 'no máximo' : 'no mínimo'} ${pctText(Number(row.limitPct))}`;
     const requestId = await openApprovalRequest({
       kind: BREACH_EXCEPTION,
@@ -416,8 +440,15 @@ export const complianceService = {
 
   /* ------------------------------ regras e configuração ------------------------------ */
 
-  async rules(fundId: string | undefined, now = new Date()) {
-    const [rows, funds] = await Promise.all([repository.listRules(fundId), repository.funds(now)]);
+  /** As regras (sempre de um fundo) e os fundos do escopo da pessoa. */
+  async rules(fundId: string | undefined, scope: ManagerScope, now = new Date()) {
+    const [listed, all, allowed] = await Promise.all([
+      repository.listRules(fundId),
+      repository.funds(now),
+      fundIdsInScope(scope),
+    ]);
+    const rows = filterByFund(listed, allowed, (r) => r.fundId);
+    const funds = filterByFund(all, allowed, (f) => f.fundId);
     const people = await repository.userNames(rows.flatMap((r) => [r.createdBy, r.endedBy]));
     return { rows, funds, people };
   },
@@ -453,9 +484,17 @@ export const complianceService = {
     });
   },
 
-  async endRule(id: string, until: string, by: string | null, now = new Date()) {
+  /** A regra é de um fundo: fora do escopo da pessoa, 403 (`FORA_DA_GESTORA`). */
+  async endRule(
+    id: string,
+    until: string,
+    by: string | null,
+    scope: ManagerScope,
+    now = new Date(),
+  ) {
     const row = await repository.findRule(id);
     if (!row) throw new AppError('Regra não encontrada.', 404, { code: 'REGRA_NAO_ENCONTRADA' });
+    await assertFundsInScope(scope, [row.fundId]);
     if (row.validTo) {
       throw new AppError('A regra já está encerrada.', 409, { code: 'REGRA_ENCERRADA' });
     }
@@ -467,11 +506,14 @@ export const complianceService = {
     await repository.endRule(id, until, by, now);
   },
 
-  async settings(now = new Date()) {
-    const [funds, settings] = await Promise.all([
+  /** A configuração de cada fundo do escopo da pessoa. */
+  async settings(scope: ManagerScope, now = new Date()) {
+    const [all, settings, allowed] = await Promise.all([
       repository.funds(now),
       repository.currentSettings(),
+      fundIdsInScope(scope),
     ]);
+    const funds = filterByFund(all, allowed, (f) => f.fundId);
     const people = await repository.userNames([...settings.values()].map((s) => s.createdBy));
     return funds
       .filter((f) => f.classes.length > 0)

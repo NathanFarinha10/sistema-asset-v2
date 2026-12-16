@@ -1,4 +1,6 @@
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import type { ManagerScope } from '@shared/domain/managerScope';
 
 import * as repository from '../repositories/tradingRepository';
 import {
@@ -24,7 +26,13 @@ const shift = (day: string, days: number): string =>
  * boleta na conferência.
  */
 export const boletaBoardService = {
-  async board(filter: { from?: string; to?: string; fundId?: string; link?: string }, now: Date) {
+  async board(
+    filter: { from?: string; to?: string; fundId?: string; link?: string },
+    now: Date,
+    scope?: ManagerScope,
+  ) {
+    if (scope && filter.fundId) await assertFundsInScope(scope, [filter.fundId]);
+    const allowed = scope && !filter.fundId ? await fundIdsInScope(scope) : null;
     const today = dayInSaoPaulo(now);
     const to = filter.to ?? today;
     const from = filter.from ?? shift(to, -DEFAULT_WINDOW_DAYS);
@@ -32,6 +40,7 @@ export const boletaBoardService = {
       from,
       to,
       fundId: filter.fundId,
+      fundIds: allowed ? [...allowed] : undefined,
       kinds: [...BOARD_KINDS],
     });
 

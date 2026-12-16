@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import { env } from '@shared/config/env';
 import { hasCapability } from '@shared/domain/capabilities';
 import { formatCnpj } from '@shared/domain/cnpj';
@@ -58,7 +59,7 @@ const summaryOut = (r: Summary) => ({
 export const getOverview: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as DateQuery;
-    const r = await liabilitiesService.overview(q.data ?? null);
+    const r = await liabilitiesService.overview(await getManagerScope(req), q.data ?? null);
     res.json({
       passivo: {
         versao: LIABILITIES_METHOD_VERSION,
@@ -79,7 +80,12 @@ export const getClass: RequestHandler<{ id: string }> = async (req, res, next) =
     const q = req.query as unknown as DateQuery;
     const names = can(req, 'ver_passivo');
     const fullDoc = can(req, 'editar_cadastro');
-    const d = await liabilitiesService.classDetail(req.params.id, q.data ?? null, names);
+    const d = await liabilitiesService.classDetail(
+      await getManagerScope(req),
+      req.params.id,
+      q.data ?? null,
+      names,
+    );
     const quotaValue = d.portfolio?.quotaValue ?? null;
     const pctOf = new Map(d.conc.holders.map((h) => [h.roleId, h.pct]));
     const roleOut = (roleId: string, index: number) => {
@@ -165,6 +171,7 @@ export const postMovement: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as MovementBody;
     const id = await liabilitiesService.createMovement(
+      await getManagerScope(req),
       {
         roleId: b.papel_id,
         kind: b.tipo,
@@ -186,7 +193,12 @@ export const postMovement: RequestHandler = async (req, res, next) => {
 export const postAnnul: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const b = req.body as AnnulBody;
-    await liabilitiesService.annulMovement(req.params.id, b.motivo, actor(req));
+    await liabilitiesService.annulMovement(
+      await getManagerScope(req),
+      req.params.id,
+      b.motivo,
+      actor(req),
+    );
     res.status(204).end();
   } catch (error) {
     next(error);

@@ -5,6 +5,7 @@ import {
   dueState,
   occurrenceAlert,
   pendingApprovalAlert,
+  reminderAlert,
   sortAlerts,
   taskAlert,
   type TaskRow,
@@ -154,6 +155,55 @@ describe('alerta de aprovação', () => {
     expect(returned?.detalhe).toBe('Seu pedido foi devolvido por Bia');
     expect(approved?.gravidade).toBe('baixa');
     expect(decidedApprovalAlert({ ...base, status: 'pendente' })).toBeNull();
+  });
+});
+
+describe('alerta de lembrete', () => {
+  const reminder = {
+    id: 'r1',
+    itemId: 't1',
+    itemTitle: 'Enviar o informe',
+    dueDate: '2026-12-01' as string | null,
+    summary: '2 dias úteis antes do prazo',
+    note: null as string | null,
+    triggerDay: '2026-11-27',
+    read: false,
+  };
+
+  it('avisa com a regra e o prazo, com gravidade média enquanto o prazo não chegou', () => {
+    const alert = reminderAlert(reminder, TODAY);
+    expect(alert).toMatchObject({
+      id: 'lembrete:r1',
+      tipo: 'lembrete',
+      motivo: 'lembrete',
+      gravidade: 'media',
+      link: '/atividades?item=t1',
+      lembrete: 'r1',
+      lido: false,
+    });
+    expect(alert.detalhe).toBe('Lembrete: 2 dias úteis antes do prazo · Vence em 01/12');
+  });
+
+  it('a nota de quem criou a regra aparece no lugar da frase da regra', () => {
+    const alert = reminderAlert({ ...reminder, note: 'Confirmar o anexo com o jurídico' }, TODAY);
+    expect(alert.detalhe).toBe('Lembrete: Confirmar o anexo com o jurídico · Vence em 01/12');
+  });
+
+  it('sobe para alta quando o prazo é hoje ou já passou', () => {
+    expect(reminderAlert({ ...reminder, dueDate: TODAY }, TODAY)).toMatchObject({
+      gravidade: 'alta',
+      detalhe: 'Lembrete: 2 dias úteis antes do prazo · Vence hoje',
+    });
+    expect(reminderAlert({ ...reminder, dueDate: '2026-11-25' }, TODAY).detalhe).toContain(
+      'Venceu em 25/11',
+    );
+  });
+
+  it('a tarefa sem prazo ainda avisa (data fixa), sem gravidade alta', () => {
+    const alert = reminderAlert({ ...reminder, dueDate: null }, TODAY);
+    expect(alert.gravidade).toBe('media');
+    expect(alert.detalhe).toContain('Sem prazo');
+    expect(alert.prazo).toBeNull();
   });
 });
 

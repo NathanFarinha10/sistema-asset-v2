@@ -149,6 +149,18 @@ function effective(source: CreditSource, vehicles: ReadonlyMap<string, VehicleSo
 }
 
 /**
+ * O fundo a que a CCI pertence: o do veículo que vale (o do fato, ou o que o analista corrigiu).
+ * Nulo quando a CCI não tem veículo, ou o veículo não tem fundo: o escopo por gestora a trata como
+ * "sem gestora conhecida".
+ */
+export function fundIdOfCredit(
+  source: CreditSource,
+  vehicles: ReadonlyMap<string, VehicleSource>,
+): string | null {
+  return effective(source, vehicles).vehicle?.fundId ?? null;
+}
+
+/**
  * A exposição que os motores leem: o valor que vale (a servicer com a correção do analista por
  * cima), as decisões de análise vigentes (DSCR, notas qualitativas, rating do comitê, elegibilidade
  * manual, default declarado, recuperação) e o colateral retido (inicial menos repasses). Sem

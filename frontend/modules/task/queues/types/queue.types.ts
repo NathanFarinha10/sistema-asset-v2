@@ -43,6 +43,8 @@ export const EVENT_LABELS: Record<string, string> = {
   mesas_alteradas: 'Etiqueta alterada',
   documento_anexado: 'Documento anexado',
   documento_retirado: 'Documento retirado',
+  lembrete_criado: 'Lembrete criado',
+  lembrete_cancelado: 'Lembrete cancelado',
   atribuido: 'Delegado',
   comentario: 'Comentário',
 };

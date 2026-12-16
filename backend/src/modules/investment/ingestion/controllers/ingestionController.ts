@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   FileDetailRow,
   FileListRow,
@@ -163,7 +164,7 @@ const toPreview = (p: IngestionPreview) => ({
 export const listFiles: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as ListFilesQuery;
-    const result = await ingestionReadService.list(query);
+    const result = await ingestionReadService.list(query, await getManagerScope(req));
     res.json({
       arquivos: result.items.map(({ row, summary }) => toFileItem(row, summary)),
       contagens: result.counts,
@@ -177,7 +178,10 @@ export const listFiles: RequestHandler = async (req, res, next) => {
 
 export const getFile: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const { file, summary, positionsShown } = await ingestionReadService.fileDetail(req.params.id);
+    const { file, summary, positionsShown } = await ingestionReadService.fileDetail(
+      req.params.id,
+      await getManagerScope(req),
+    );
     const [lastRun] = file.runs;
     res.json({
       arquivo: {
@@ -200,7 +204,7 @@ export const getFile: RequestHandler<{ id: string }> = async (req, res, next) =>
 
 export const getPosition: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const p = await ingestionReadService.positionDetail(req.params.id);
+    const p = await ingestionReadService.positionDetail(req.params.id, await getManagerScope(req));
     res.json({
       carteira: {
         ...toPositionHeader(p),
@@ -266,6 +270,7 @@ export const receiveFile: RequestHandler = async (req, res, next) => {
 
 export const reprocess: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
+    await ingestionReadService.assertFileInScope(req.params.id, await getManagerScope(req));
     const summary = await reprocessFile(req.params.id, req.auth?.userId ?? null);
     res.status(201).json({ envio: toSummary(summary) });
   } catch (error) {

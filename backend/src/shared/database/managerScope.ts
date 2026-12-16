@@ -1,6 +1,12 @@
 import type { Prisma } from '@prisma/client';
 
-import { buildManagerScope, type ManagerScope } from '@shared/domain/managerScope';
+import {
+  buildManagerScope,
+  FUND_OUT_OF_SCOPE_MESSAGE,
+  managerInScope,
+  type ManagerScope,
+} from '@shared/domain/managerScope';
+import { AppError } from '@shared/errors';
 
 import { prisma } from './prisma';
 
@@ -69,12 +75,50 @@ export function fundScopeWhere(scope: ManagerScope): Prisma.FundWhereInput | und
   };
 }
 
+/**
+ * As tarefas que o escopo alcança: as dos fundos das gestoras da pessoa e, sem fundo, só as que ela
+ * criou ou que estão com ela. Vazio quando é "todas" (nada a filtrar).
+ */
+export function itemScopeWhere(scope: ManagerScope | undefined): Prisma.QueueItemWhereInput {
+  const fund = scope ? fundScopeWhere(scope) : undefined;
+  if (!scope || !fund) return {};
+  return {
+    OR: [
+      { fund },
+      { fundId: null, OR: [{ createdBy: scope.userId }, { assigneeId: scope.userId }] },
+    ],
+  };
+}
+
 /** Os fundos que o escopo alcança; nulo quando é "todas" (nada a filtrar). */
 export async function fundIdsInScope(scope: ManagerScope): Promise<Set<string> | null> {
   const where = fundScopeWhere(scope);
   if (!where) return null;
   const rows = await prisma.fund.findMany({ where, select: { id: true } });
   return new Set(rows.map((row) => row.id));
+}
+
+/**
+ * Confere que cada fundo citado está no escopo; o primeiro de fora recusa com 403
+ * (`FORA_DA_GESTORA`). Fundo que não existe passa: quem responde "não encontrado" é a rota. Fundo
+ * sem gestora conhecida só passa para quem vê todas.
+ */
+export async function assertFundsInScope(
+  scope: ManagerScope,
+  fundIds: readonly string[],
+): Promise<void> {
+  if (scope.all || fundIds.length === 0) return;
+  const funds = await prisma.fund.findMany({
+    where: { id: { in: [...new Set(fundIds)] } },
+    select: {
+      id: true,
+      versions: { where: { knownTo: null, validTo: null }, select: { managerCnpj: true }, take: 1 },
+    },
+  });
+  const outside = funds.some(
+    (fund) => !managerInScope(scope, fund.versions[0]?.managerCnpj ?? null),
+  );
+  if (outside) throw new AppError(FUND_OUT_OF_SCOPE_MESSAGE, 403, { code: 'FORA_DA_GESTORA' });
 }
 
 /** A gestora (CNPJ) vigente de um fundo, ou nulo quando a ficha não a informa. */

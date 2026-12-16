@@ -310,17 +310,31 @@ export async function openIdentifiers(instrumentId: string) {
   });
 }
 
-/** Onde o instrumento é usado: quantas linhas de cada lugar apontam para ele. */
-export async function usage(instrumentId: string) {
-  const where = { instrumentId };
+/**
+ * Onde o instrumento é usado: quantas linhas de cada lugar apontam para ele. Com `fundIds`, conta só
+ * o que é desses fundos (escopo por gestora: a contagem por fundo é dado do fundo, não do cadastro
+ * do instrumento); nulo = todos os fundos.
+ */
+export async function usageInFunds(instrumentId: string, fundIds: readonly string[] | null) {
+  const inFunds = fundIds === null ? {} : { fundId: { in: [...fundIds] } };
+  const where = { instrumentId, ...inFunds };
   const [adminLines, boletas, fundMovements, operations, committeeItems] = await Promise.all([
-    prisma.adminPositionLine.count({ where }),
+    prisma.adminPositionLine.count({
+      where: { instrumentId, ...(fundIds === null ? {} : { position: inFunds }) },
+    }),
     prisma.boleta.count({ where }),
     prisma.fundMovement.count({ where }),
     prisma.tradeOperation.count({ where }),
-    prisma.committeeItem.count({ where }),
+    prisma.committeeItem.count({
+      where: { instrumentId, ...(fundIds === null ? {} : { minute: inFunds }) },
+    }),
   ]);
   return { adminLines, boletas, fundMovements, operations, committeeItems };
+}
+
+/** O uso em todos os fundos: o que trava encerrar o cadastro e o que a união move. */
+export async function usage(instrumentId: string) {
+  return usageInFunds(instrumentId, null);
 }
 
 export async function userNames(ids: (string | null)[]) {

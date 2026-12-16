@@ -9,6 +9,7 @@ import {
   type RuleKind,
   type RuleSource,
 } from '@shared/domain/complianceRules';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { metric } from '@shared/domain/metrics';
 import { SEGMENT_LABELS, SEGMENTS } from '@shared/domain/segments';
 
@@ -36,6 +37,10 @@ import {
 
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
+
+/** Sem o middleware `attachManagerScope`, o escopo é vazio: não enxerga gestora nenhuma. */
+const scopeOf = (req: Parameters<RequestHandler>[0]): ManagerScope =>
+  req.managerScope ?? { userId: req.auth?.userId ?? '', all: false, managerCnpjs: [] };
 
 type BreachRow = Awaited<ReturnType<typeof complianceService.breaches>>['rows'][number];
 
@@ -69,9 +74,9 @@ const breachOut = (b: BreachRow, scope: Scope | null | undefined, pendingId: str
 });
 
 /** As bases, com a última execução e os rompimentos de cada uma, e os catálogos da tela. */
-export const getOverview: RequestHandler = async (_req, res, next) => {
+export const getOverview: RequestHandler = async (req, res, next) => {
   try {
-    const rows = await complianceService.overview();
+    const rows = await complianceService.overview(scopeOf(req));
     res.json({
       enquadramento: {
         versao: COMPLIANCE_METHOD_VERSION,
@@ -121,11 +126,10 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
 export const postRun: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as RunBody;
-    const r = await complianceService.runAll(
-      b.data ?? null,
-      actor(req),
-      b.fundo_id ? { fundIds: [b.fundo_id] } : {},
-    );
+    const r = await complianceService.runAll(b.data ?? null, actor(req), {
+      ...(b.fundo_id ? { fundIds: [b.fundo_id] } : {}),
+      scope: scopeOf(req),
+    });
     res.status(201).json({
       data: r.date,
       avaliadas: r.evaluated,
@@ -142,7 +146,10 @@ export const postRun: RequestHandler = async (req, res, next) => {
 export const listBreaches: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as ListBreachesQuery;
-    const r = await complianceService.breaches({ status: q.situacao, fundId: q.fundo_id });
+    const r = await complianceService.breaches(
+      { status: q.situacao, fundId: q.fundo_id },
+      scopeOf(req),
+    );
     res.json({
       rompimentos: r.rows.map((b) =>
         breachOut(b, r.scopes.get(b.scopeKey), r.pending.get(`rompimento:${b.id}`) ?? null),
@@ -155,7 +162,7 @@ export const listBreaches: RequestHandler = async (req, res, next) => {
 
 export const getBreach: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const d = await complianceService.detail(req.params.id);
+    const d = await complianceService.detail(req.params.id, scopeOf(req));
     res.json({
       rompimento: {
         ...breachOut(d.row, d.scope, d.pendingRequestId),
@@ -185,6 +192,7 @@ export const postException: RequestHandler<{ id: string }> = async (req, res, ne
       b.motivo,
       b.valida_ate,
       actor(req),
+      scopeOf(req),
     );
     res.status(202).json({ pedido_id: r.requestId });
   } catch (error) {
@@ -195,7 +203,7 @@ export const postException: RequestHandler<{ id: string }> = async (req, res, ne
 export const listRules: RequestHandler = async (req, res, next) => {
   try {
     const q = req.query as unknown as ListRulesQuery;
-    const r = await complianceService.rules(q.fundo_id);
+    const r = await complianceService.rules(q.fundo_id, scopeOf(req));
     const fundName = new Map(r.funds.map((f) => [f.fundId, f.fundName]));
     const className = new Map(
       r.funds.flatMap((f) => f.classes.map((c) => [c.classId, c.className] as const)),
@@ -264,16 +272,16 @@ export const postRule: RequestHandler = async (req, res, next) => {
 export const postEndRule: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const b = req.body as EndRuleBody;
-    await complianceService.endRule(req.params.id, b.ate, actor(req));
+    await complianceService.endRule(req.params.id, b.ate, actor(req), scopeOf(req));
     res.status(204).end();
   } catch (error) {
     next(error);
   }
 };
 
-export const listSettings: RequestHandler = async (_req, res, next) => {
+export const listSettings: RequestHandler = async (req, res, next) => {
   try {
-    const rows = await complianceService.settings();
+    const rows = await complianceService.settings(scopeOf(req));
     res.json({
       configuracoes: rows.map(({ fund, setting, people }) => {
         const suggested = profileOfType(fund.typeCode);

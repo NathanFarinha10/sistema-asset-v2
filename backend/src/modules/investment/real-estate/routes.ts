@@ -28,6 +28,7 @@ import {
   postStatus,
   postUnblock,
 } from './controllers/realEstateController';
+import { inEventScope, inProposalScope, inPropertyScope } from './controllers/scopeGuards';
 import {
   advanceProposalBodySchema,
   blockBodySchema,
@@ -60,6 +61,10 @@ import {
  * Gestão › Monitoramento › Imóveis (Real Estate Assets): a visão dos imóveis pela carteira e o
  * ciclo comercial por fatos que só se acrescentam. Ler é livre; escrever pede `gerir_imoveis`, e
  * aprovar a proposta, registrar e estornar a venda passam pelo segundo olho de outra pessoa.
+ *
+ * Escopo por gestora: o imóvel é do fundo que o tem na carteira. As listas trazem só os imóveis dos
+ * fundos das gestoras da pessoa, e toda rota que cita um imóvel, uma proposta ou um fato confere o
+ * fundo dono antes de agir (`controllers/scopeGuards.ts`).
  */
 export const realEstateRouter = Router();
 
@@ -81,133 +86,133 @@ realEstateRouter.get(
   '/properties/:id',
   authenticate,
   validateRequest({ params: propertyParamsSchema }),
-  getProperty,
+  inPropertyScope(getProperty),
 );
 realEstateRouter.get(
   '/properties/:id/ledger',
   authenticate,
   validateRequest({ params: propertyParamsSchema }),
-  getLedger,
+  inPropertyScope(getLedger),
 );
 realEstateRouter.post(
   '/properties/:id/ledger',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: ledgerBodySchema }),
-  postLedger,
+  inPropertyScope(postLedger),
 );
 realEstateRouter.get(
   '/properties/:id/finance',
   authenticate,
   validateRequest({ params: propertyParamsSchema }),
-  getFinance,
+  inPropertyScope(getFinance),
 );
 realEstateRouter.post(
   '/properties/:id/lease',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: leaseBodySchema }),
-  postLease,
+  inPropertyScope(postLease),
 );
 realEstateRouter.post(
   '/properties/:id/lease/end',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: endLeaseBodySchema }),
-  postEndLease,
+  inPropertyScope(postEndLease),
 );
 realEstateRouter.post(
   '/properties/:id/premises',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: premisesBodySchema }),
-  postPremises,
+  inPropertyScope(postPremises),
 );
 realEstateRouter.post(
   '/properties/:id/recurring-expenses',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: recurringBodySchema }),
-  postRecurring,
+  inPropertyScope(postRecurring),
 );
 realEstateRouter.post(
   '/properties/:id/debts',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: debtBodySchema }),
-  postDebt,
+  inPropertyScope(postDebt),
 );
 realEstateRouter.post(
   '/properties/:id/debts/:debtId/situation',
   ...canManage,
   validateRequest({ params: debtParamsSchema, body: debtSituationBodySchema }),
-  postDebtSituation,
+  inPropertyScope(postDebtSituation),
 );
 realEstateRouter.post(
   '/properties/:id/installments',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: installmentBodySchema }),
-  postInstallment,
+  inPropertyScope(postInstallment),
 );
 realEstateRouter.post(
   '/properties/:id/lawsuits',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: lawsuitBodySchema }),
-  postLawsuit,
+  inPropertyScope(postLawsuit),
 );
 realEstateRouter.post(
   '/properties/:id/lawsuits/:lawsuitId/status',
   ...canManage,
   validateRequest({ params: lawsuitParamsSchema, body: lawsuitStatusBodySchema }),
-  postLawsuitStatus,
+  inPropertyScope(postLawsuitStatus),
 );
 realEstateRouter.post(
   '/properties/:id/proposals',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: createProposalBodySchema }),
-  postProposal,
+  inPropertyScope(postProposal),
 );
 realEstateRouter.post(
   '/properties/:id/sale',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: saleBodySchema }),
-  postSale,
+  inPropertyScope(postSale),
 );
 realEstateRouter.post(
   '/properties/:id/block',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: blockBodySchema }),
-  postBlock,
+  inPropertyScope(postBlock),
 );
 realEstateRouter.post(
   '/properties/:id/status',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: statusBodySchema }),
-  postStatus,
+  inPropertyScope(postStatus),
 );
 realEstateRouter.post(
   '/properties/:id/unblock',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: unblockBodySchema }),
-  postUnblock,
+  inPropertyScope(postUnblock),
 );
 realEstateRouter.post(
   '/properties/:id/notes',
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: noteBodySchema }),
-  postNote,
+  inPropertyScope(postNote),
 );
 realEstateRouter.post(
   '/proposals/:proposalId/advance',
   ...canManage,
   validateRequest({ params: proposalParamsSchema, body: advanceProposalBodySchema }),
-  postAdvance,
+  inProposalScope(postAdvance),
 );
 realEstateRouter.post(
   '/proposals/:proposalId/recuse',
   ...canManage,
   validateRequest({ params: proposalParamsSchema, body: recuseProposalBodySchema }),
-  postRecuse,
+  inProposalScope(postRecuse),
 );
 realEstateRouter.post(
   '/events/:eventId/reverse',
   ...canManage,
   validateRequest({ params: eventParamsSchema, body: reverseBodySchema }),
-  postReverse,
+  inEventScope(postReverse),
 );
 
 /** Os executores dos pedidos de aprovação, para o `app.ts` registrar nas Aprovações. */

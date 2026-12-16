@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/committeeRepository';
@@ -54,15 +56,21 @@ export interface VoteInput {
 }
 
 export const committeeService = {
-  async list(filter: { fundId?: string; status?: string }) {
-    const rows = await repository.listMinutes(filter);
+  async list(filter: { fundId?: string; status?: string }, scope?: ManagerScope) {
+    if (scope && filter.fundId) await assertFundsInScope(scope, [filter.fundId]);
+    const allowed = scope && !filter.fundId ? await fundIdsInScope(scope) : null;
+    const rows = await repository.listMinutes({
+      ...filter,
+      fundIds: allowed ? [...allowed] : undefined,
+    });
     const names = await trading.fundNames([...new Set(rows.map((r) => r.fundId))]);
     return { rows, names };
   },
 
-  async detail(id: string) {
+  async detail(id: string, scope?: ManagerScope) {
     const row = await repository.findMinute(id);
     if (!row) throw notFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     const names = await trading.fundNames([row.fundId]);
     const instruments = await trading.instrumentNames(
       row.items.map((i) => i.instrumentId ?? '').filter(Boolean),
@@ -85,7 +93,9 @@ export const committeeService = {
   async create(
     input: { fundId: string; meetingDate: string; title: string; agenda: string | null },
     actorId: string | null,
+    scope?: ManagerScope,
   ) {
+    if (scope) await assertFundsInScope(scope, [input.fundId]);
     if (!(await trading.fundExists(input.fundId))) {
       throw new AppError('Fundo não encontrado.', 404, { code: 'FUNDO_NAO_ENCONTRADO' });
     }
@@ -108,9 +118,11 @@ export const committeeService = {
       items?: ItemInput[];
       votes?: VoteInput[];
     },
+    scope?: ManagerScope,
   ) {
     const row = await repository.findMinute(id);
     if (!row) throw notFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     draftOnly(row.status);
     for (const item of patch.items ?? []) {
       if (item.instrumentId && !(await trading.instrumentInfo(item.instrumentId))) {
@@ -152,9 +164,16 @@ export const committeeService = {
    * aprovadas sobre a carteira do fundo na data da reunião (a soma das subclasses), e deixa a
    * versão anterior como substituída.
    */
-  async close(id: string, decision: Decision, actorId: string | null, now: Date) {
+  async close(
+    id: string,
+    decision: Decision,
+    actorId: string | null,
+    now: Date,
+    scope?: ManagerScope,
+  ) {
     const row = await repository.findMinute(id);
     if (!row) throw notFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     draftOnly(row.status);
     if (decision !== 'reprovado' && row.items.length === 0) {
       throw new AppError(
@@ -231,9 +250,10 @@ export const committeeService = {
   },
 
   /** Abre a correção: um rascunho novo com o conteúdo da ata fechada. */
-  async correct(id: string, actorId: string | null) {
+  async correct(id: string, actorId: string | null, scope?: ManagerScope) {
     const row = await repository.findMinute(id);
     if (!row) throw notFound();
+    if (scope) await assertFundsInScope(scope, [row.fundId]);
     if (row.status !== 'fechada') {
       throw new AppError('Só a ata fechada (e vigente) se corrige.', 409, {
         code: 'ATA_NAO_CORRIGIVEL',

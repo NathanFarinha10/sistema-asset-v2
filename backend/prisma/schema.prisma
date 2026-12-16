@@ -44,6 +44,7 @@ model User {
   scopes               UserScope[]
   queueItems           QueueItem[]
   queueEvents          QueueItemEvent[]
+  reminderStates       QueueItemReminderState[]
   orgMemberships       OrgMembership[]
   committeeVotes       CommitteeVote[]
   dashboardPanels      DashboardPanel[]
@@ -1240,6 +1241,7 @@ model QueueItem {
 
   events    QueueItemEvent[]
   documents QueueItemDocument[]
+  reminders QueueItemReminder[]
 
   @@index([areaSlug, status])
   @@index([assigneeId, status])
@@ -1289,6 +1291,51 @@ model QueueItemEvent {
 
   @@index([itemId, at])
   @@map("queue_item_events")
+}
+
+/// A regra de lembrete de uma tarefa (Atividades): quando avisar o responsável. A regra é uma só
+/// para a tarefa; quem recebe é o responsável atual, calculado na leitura do sino (não há
+/// agendador). Cancela-se com autor e data, não se apaga.
+model QueueItemReminder {
+  id                 String    @id @default(uuid())
+  itemId             String    @map("item_id")
+  item               QueueItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  /// `REMINDER_KINDS`: antes_do_prazo, data_fixa.
+  kind               String
+  /// `antes_do_prazo`: quantos dias úteis (calendário ANBIMA) antes do prazo da tarefa; 0 = no dia.
+  businessDaysBefore Int?      @map("business_days_before")
+  /// `data_fixa`: o dia do aviso.
+  fixedOn            DateTime? @map("fixed_on") @db.Date
+  /// Texto livre que aparece junto do aviso.
+  note               String?
+  createdBy          String?   @map("created_by")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  canceledAt         DateTime? @map("canceled_at")
+  canceledBy         String?   @map("canceled_by")
+
+  states QueueItemReminderState[]
+
+  @@index([itemId, canceledAt])
+  @@map("queue_item_reminders")
+}
+
+/// O que cada pessoa fez com o aviso: leu, dispensou ou adiou. Fica por pessoa porque o
+/// responsável pode mudar, e quem assume não herda o "dispensado" de quem saiu.
+model QueueItemReminderState {
+  id           String            @id @default(uuid())
+  reminderId   String            @map("reminder_id")
+  reminder     QueueItemReminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  userId       String            @map("user_id")
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt       DateTime?         @map("read_at")
+  dismissedAt  DateTime?         @map("dismissed_at")
+  /// O aviso volta a aparecer neste dia; nulo = não está adiado.
+  snoozedUntil DateTime?         @map("snoozed_until") @db.Date
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  @@unique([reminderId, userId])
+  @@index([userId])
+  @@map("queue_item_reminder_states")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

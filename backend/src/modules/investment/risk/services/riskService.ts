@@ -1,5 +1,7 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { businessDaysBetween, dayInSaoPaulo } from '@shared/domain/calendar';
 import { describeAssetClass, type AssetClassInputs } from '@shared/domain/assetClassResolution';
+import { filterByFund, restrictFundIds, type ManagerScope } from '@shared/domain/managerScope';
 import { buildPositions } from '@shared/domain/portfolioPositions';
 import { adjustQuota } from '@shared/domain/quotaEvents';
 import { SEGMENT_LABELS, type Segment } from '@shared/domain/segments';
@@ -277,14 +279,20 @@ async function evaluate(
 }
 
 export const riskService = {
-  /** Os fundos com a última execução, o resumo da Liquidez e o total da casa por cenário. */
-  async overview(now = new Date()) {
-    const [funds, runs, liquidity, scenarios] = await Promise.all([
+  /**
+   * Os fundos do escopo da pessoa com a última execução, o resumo da Liquidez e o total por
+   * cenário. O "total da casa" soma só esses fundos: quem não vê todas as gestoras vê o total da
+   * gestora dela.
+   */
+  async overview(scope: ManagerScope, now = new Date()) {
+    const [all, runs, liquidity, scenarios, allowed] = await Promise.all([
       repository.funds(now),
       repository.lastRuns(),
       repository.lastLiquidityRuns(),
       repository.scenariosAt(dayInSaoPaulo(now)),
+      fundIdsInScope(scope),
     ]);
+    const funds = filterByFund(all, allowed, (f) => f.fundId);
     const rows = funds.map((fund) => ({
       fund,
       run: runs.get(fund.fundId) ?? null,
@@ -335,21 +343,28 @@ export const riskService = {
     return { rows, house };
   },
 
-  /** Avalia o risco de todos os fundos na data e grava. */
+  /**
+   * Avalia o risco de todos os fundos na data e grava. Com `scope` (a avaliação pedida por uma
+   * pessoa), só dos fundos da gestora dela.
+   */
   async runAll(
     date: string | null,
     by: string | null,
-    options: { fundIds?: string[]; trigger?: string } = {},
+    options: { fundIds?: string[]; trigger?: string; scope?: ManagerScope } = {},
     now = new Date(),
   ) {
     const reference = date ?? dayInSaoPaulo(now);
+    const fundIds = restrictFundIds(
+      options.fundIds,
+      options.scope ? await fundIdsInScope(options.scope) : null,
+    );
     const [all, scenarios, taxonomy] = await Promise.all([
       repository.funds(now),
       repository.scenariosAt(reference),
       repository.assetClassInputs(),
     ]);
     // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
-    const funds = options.fundIds ? all.filter((f) => options.fundIds?.includes(f.fundId)) : all;
+    const funds = fundIds ? all.filter((f) => fundIds.includes(f.fundId)) : all;
     const runs: repository.RunToSave[] = [];
     let withoutPortfolio = 0;
     for (const fund of funds) {

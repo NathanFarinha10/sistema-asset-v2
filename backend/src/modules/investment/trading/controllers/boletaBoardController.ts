@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { BoardQuery } from '../schemas/boletaBoardSchemas';
 import { boletaBoardService } from '../services/boletaBoardService';
 import { BOARD_KIND_LABELS, LINK_LABELS, SETTLEMENT_LABELS } from '../utils/boletaBoard';
@@ -31,6 +32,7 @@ export const getBoletaBoard: RequestHandler = async (req, res, next) => {
     const board = await boletaBoardService.board(
       { from: query.de, to: query.ate, fundId: query.fundo_id, link: query.vinculo },
       new Date(),
+      await getManagerScope(req),
     );
     res.json({
       periodo: { de: board.from, ate: board.to },

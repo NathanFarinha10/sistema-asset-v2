@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
 
 import { openApprovalRequest } from '@shared/database/approvalRequests';
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
+import {
+  fundAllowed,
+  FUND_OUT_OF_SCOPE_MESSAGE,
+  type ManagerScope,
+} from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/realEstateRepository';
+import { holderFundOf } from '../utils/propertyHolder';
 import {
   PROPOSAL_STAGE_LABELS,
   REAL_ESTATE_EVENT_LABELS,
@@ -116,15 +123,52 @@ async function context(instrumentId: string, now = new Date()) {
 const proposalLabel = (proposal: Proposal) => `${proposal.client}, ${brl(proposal.value)}`;
 
 export const realEstateService = {
-  /** Todos os imóveis com o que a carteira conta e o estado comercial que os fatos dão. */
-  async overview(params: { date: string; knownAt: Date; today: string }) {
-    const properties = await repository.realEstateProperties();
+  /**
+   * Escopo por gestora: o imóvel pertence ao fundo que o tem na carteira, e o fundo à gestora. O
+   * imóvel de um fundo fora do escopo (ou que nunca esteve numa carteira) é recusado com 403; o que
+   * não existe no cadastro passa, e a rota responde "não encontrado".
+   */
+  async assertPropertyInScope(instrumentId: string, scope: ManagerScope, now = new Date()) {
+    if (scope.all) return;
+    if (!(await repository.propertyName(instrumentId))) return;
+    const { entries } = await repository.propertyEntries([instrumentId], dayInSaoPaulo(now), now);
+    const fundId = holderFundOf(entries);
+    if (fundId === null) throw fail(403, 'FORA_DA_GESTORA', FUND_OUT_OF_SCOPE_MESSAGE);
+    await assertFundsInScope(scope, [fundId]);
+  },
+
+  /** O mesmo para a proposta, pelo imóvel a que ela pertence. */
+  async assertProposalInScope(proposalId: string, scope: ManagerScope) {
+    const instrumentId = await repository.proposalOwner(proposalId);
+    if (instrumentId) await this.assertPropertyInScope(instrumentId, scope);
+  },
+
+  /** O mesmo para o fato do ciclo comercial (estorno), pelo imóvel dele. */
+  async assertEventInScope(eventId: string, scope: ManagerScope) {
+    const event = await repository.findEvent(eventId);
+    if (event) await this.assertPropertyInScope(event.instrumentId, scope);
+  },
+
+  /**
+   * Todos os imóveis com o que a carteira conta e o estado comercial que os fatos dão. Com `scope`,
+   * só os imóveis dos fundos das gestoras da pessoa; os totais e os empreendimentos somam só eles.
+   */
+  async overview(params: { date: string; knownAt: Date; today: string; scope?: ManagerScope }) {
+    const allProperties = await repository.realEstateProperties();
     const { entries, classLatest } = await repository.propertyEntries(
-      properties.map((p) => p.instrumentId),
+      allProperties.map((p) => p.instrumentId),
       params.date,
       params.knownAt,
     );
-    const view = buildRealEstateView(properties, entries, classLatest);
+    const allowed = params.scope ? await fundIdsInScope(params.scope) : null;
+    const everything = buildRealEstateView(allProperties, entries, classLatest);
+    const visible = new Set(
+      everything.rows.filter((r) => fundAllowed(allowed, r.fundId)).map((r) => r.instrumentId),
+    );
+    const properties =
+      allowed === null ? allProperties : allProperties.filter((p) => visible.has(p.instrumentId));
+    const view =
+      allowed === null ? everything : buildRealEstateView(properties, entries, classLatest);
     const allEvents = await repository.eventsOf(null, params.knownAt);
     const byProperty = new Map<string, StoredEvent[]>();
     for (const event of allEvents) {
@@ -211,7 +255,7 @@ export const realEstateService = {
   },
 
   /** As propostas de todos os imóveis, as em curso primeiro. */
-  async proposals(params: { date: string; knownAt: Date; today: string }) {
+  async proposals(params: { date: string; knownAt: Date; today: string; scope?: ManagerScope }) {
     const { rows } = await this.overview(params);
     const out = rows.flatMap(({ row, proposals }) =>
       proposals.map((proposal) => ({

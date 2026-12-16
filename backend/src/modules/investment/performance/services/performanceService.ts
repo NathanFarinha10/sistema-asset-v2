@@ -1,4 +1,6 @@
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { adjustQuota, eventCandidates, type QuotaEvent } from '@shared/domain/quotaEvents';
 import { AppError } from '@shared/errors';
 
@@ -115,11 +117,28 @@ async function classPerformance(label: ClassLabel, ctx: Context) {
   return { label, raw, events, adjusted, points, reference, benchmark, windows };
 }
 
+/** As subclasses dos fundos que o escopo por gestora alcança (quem vê todas, vê todas). */
+async function classesInScope(scope: ManagerScope): Promise<ClassLabel[]> {
+  const [all, allowed] = await Promise.all([repository.classes(), fundIdsInScope(scope)]);
+  return filterByFund(all, allowed, (c) => c.fundId);
+}
+
+/** A subclasse é de um fundo do escopo? Fora dele, 403 `FORA_DA_GESTORA`; id que não existe, 404. */
+async function requireClassInScope(scope: ManagerScope, classId: string): Promise<ClassLabel> {
+  const label = (await repository.classes()).find((c) => c.classId === classId);
+  if (!label) throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
+  await assertFundsInScope(scope, [label.fundId]);
+  return label;
+}
+
 export const performanceService = {
-  /** Todas as subclasses numa data: o retorno em cada janela, contra o benchmark de cada uma. */
-  async ranking(date: string | null) {
+  /**
+   * Todas as subclasses numa data: o retorno em cada janela, contra o benchmark de cada uma. Escopo
+   * por gestora: só as subclasses dos fundos da pessoa.
+   */
+  async ranking(scope: ManagerScope, date: string | null) {
     const asOf = date ?? dayInSaoPaulo(new Date());
-    const [classes, ctx] = await Promise.all([repository.classes(), loadContext(asOf)]);
+    const [classes, ctx] = await Promise.all([classesInScope(scope), loadContext(asOf)]);
     const rows = [];
     for (const label of classes) {
       const p = await classPerformance(label, ctx);
@@ -140,11 +159,12 @@ export const performanceService = {
   },
 
   /** Uma subclasse por inteiro: estatísticas, janelas, tabela mensal, gráfico e avisos. */
-  async classDetail(classId: string, date: string | null) {
+  async classDetail(scope: ManagerScope, classId: string, date: string | null) {
     const asOf = date ?? dayInSaoPaulo(new Date());
-    const [classes, ctx] = await Promise.all([repository.classes(), loadContext(asOf)]);
-    const label = classes.find((c) => c.classId === classId);
-    if (!label) throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
+    const [label, ctx] = await Promise.all([
+      requireClassInScope(scope, classId),
+      loadContext(asOf),
+    ]);
     const p = await classPerformance(label, ctx);
     if (p.points.length === 0) {
       throw new AppError('Esta subclasse não tem cota até a data pedida.', 404, {
@@ -203,17 +223,24 @@ export const performanceService = {
 
   /* ------------------------------------ benchmark ------------------------------------ */
 
-  async benchmarkList() {
-    const [classes, list, indexes] = await Promise.all([
-      repository.classes(),
+  /**
+   * Os benchmarks cadastrados, as subclasses e os índices. Escopo por gestora: só as subclasses (e
+   * os benchmarks delas) dos fundos da pessoa; os índices são dado de mercado e seguem abertos.
+   */
+  async benchmarkList(scope: ManagerScope) {
+    const [classes, allBenchmarks, indexes] = await Promise.all([
+      classesInScope(scope),
       repository.benchmarks(),
       repository.marketIndexes(),
     ]);
+    const visible = new Set(classes.map((c) => c.classId));
+    const list = allBenchmarks.filter((b) => visible.has(b.classId));
     const people = await repository.userNames(list.map((b) => b.createdBy));
     return { classes, list, indexes, people };
   },
 
   async createBenchmark(
+    scope: ManagerScope,
     input: {
       classId: string;
       kind: BenchmarkKind;
@@ -226,14 +253,11 @@ export const performanceService = {
     by: string | null,
     now = new Date(),
   ) {
-    const [classes, indexes, list] = await Promise.all([
-      repository.classes(),
+    await requireClassInScope(scope, input.classId);
+    const [indexes, list] = await Promise.all([
       repository.marketIndexes(),
       repository.benchmarks(),
     ]);
-    if (!classes.some((c) => c.classId === input.classId)) {
-      throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
-    }
     const index = indexes.get(input.indexCode);
     if (!index) {
       throw new AppError('Índice não encontrado entre as séries de mercado.', 400, {
@@ -284,13 +308,21 @@ export const performanceService = {
     });
   },
 
-  async endBenchmark(id: string, until: string | null, by: string | null, now = new Date()) {
+  async endBenchmark(
+    scope: ManagerScope,
+    id: string,
+    until: string | null,
+    by: string | null,
+    now = new Date(),
+  ) {
     const row = await repository.findBenchmark(id);
     if (!row || row.validTo) {
       throw new AppError('Benchmark não encontrado, ou já encerrado.', 404, {
         code: 'BENCHMARK_NAO_ENCONTRADO',
       });
     }
+    // O benchmark é da subclasse: o fundo dono dela decide se a pessoa pode encerrá-lo.
+    await requireClassInScope(scope, row.classId);
     const today = dayInSaoPaulo(now);
     const end = until ?? today;
     if (end > today || end < row.validFrom.toISOString().slice(0, 10)) {

@@ -29,6 +29,19 @@ const ITEMS: NotificationItem[] = [
     read: false,
   },
   {
+    id: 'lembrete:5',
+    kind: 'Lembrete',
+    title: 'Conferir o anexo do informe',
+    detail: 'Lembrete: 2 dias úteis antes do prazo · Vence em 01/12',
+    href: '#',
+    severity: 'media',
+    read: false,
+    actions: [
+      { id: 'adiar', label: 'Lembrar amanhã' },
+      { id: 'dispensar', label: 'Dispensar' },
+    ],
+  },
+  {
     id: 'aprovacao:3',
     kind: 'Aprovação',
     title: 'Estorno: Boleta 12',
@@ -60,6 +73,8 @@ function Frame({ initial, error }: { initial: NotificationItem[]; error?: string
         onOpenItem={(item) =>
           setItems((list) => list.map((i) => (i.id === item.id ? { ...i, read: true } : i)))
         }
+        // Adiar e dispensar tiram o aviso da lista, como o servidor faz ao recarregar.
+        onItemAction={(item) => setItems((list) => list.filter((i) => i.id !== item.id))}
         onMarkAllRead={() => setItems((list) => list.map((i) => ({ ...i, read: true })))}
         onClearRead={() => setItems((list) => list.filter((i) => !i.read))}
       />

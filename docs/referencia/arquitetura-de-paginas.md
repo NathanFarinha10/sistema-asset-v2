@@ -195,6 +195,8 @@ Seis páginas, todas sobre o mesmo objeto: a **atividade**, que tem dono ou fila
 
 **Escopo por gestora (16/12/2026).** A tarefa de um fundo pertence à gestora do fundo, e a pessoa só enxerga e age nas tarefas das gestoras de que é membro (participação em Admin › Organização), ou de todas, quando tem o acesso a todas as gestoras (Admin › Usuários e Acessos). Em Filas por Área, um seletor de gestora, com a contagem de abertas de cada uma, recorta os cartões das áreas; em Minhas Tarefas, o filtro Gestora faz o mesmo na lista. Os dois só aparecem para quem tem mais de uma gestora. Aprovações e Agenda seguem o mesmo escopo. Quem não é membro de nenhuma gestora não vê tarefa de gestora alguma (ADR 0006, adendo de 16/12/2026).
 
+**Lembretes da tarefa (16/12/2026).** Na ficha da tarefa, a seção Lembretes define quando avisar quem está com ela: N dias úteis antes do prazo ou em um dia escolhido, com nota opcional. O aviso chega ao sino do cabeçalho, a partir do dia da regra, e dura enquanto a tarefa estiver aberta e com a pessoa; no sino, "Lembrar amanhã" o adia e "Dispensar" o encerra para ela. Cria e cancela quem pode anexar documento à tarefa; cancelar não apaga, e o histórico da tarefa guarda a regra e o autor. O sino também passa a respeitar o escopo por gestora.
+
 ## Cadastro
 
 A bancada do dado mestre. Quatro páginas, na ordem **Gestoras · Fundos · Ativos · Prestadores** (reorganização de 27/11/2026: a seção abre em Gestoras; Fundos e Classes virou Fundos, Instrumentos virou Ativos; **Pessoas saiu** do Cadastro. Em 4/12/2026 **Entidades e Emissores saiu** — a rota `/cadastro/emissores` deixou de existir; o emissor seguiu em Gestão › Emissores até 11/12/2026, quando essa visão também saiu e nenhuma tela passou a listar ou editar emissores — e **Prestadores** foi construída). As rotas das páginas antigas ficaram (`/cadastro/fundos`, `/cadastro/instrumentos`): só o nome mudou. Classificações, Índices e Fontes foram para o Painel de Desenvolvimento em 16/11/2026. Cada registro tem a mesma ficha:
@@ -576,7 +578,7 @@ Presentes em toda tela, sempre no mesmo lugar.
 
 ### Acesso
 
-A página aparece para quem pode **ver**. A ação aparece para quem pode **fazer**. O escopo por gestora filtra o conteúdo das duas (hoje, nas tarefas de Atividades; os dados das demais seções entram na segunda fase do ADR 0006, adendo de 16/12/2026).
+A página aparece para quem pode **ver**. A ação aparece para quem pode **fazer**. O escopo por gestora filtra o conteúdo das duas, em todas as seções (ADR 0006, adendo de 16/12/2026): a lista só traz os fundos das gestoras da pessoa, abrir ou agir sobre um fundo de outra gestora responde "fora da gestora", e os números do Dashboard e da visão da casa somam só o escopo. Quem precisa ver tudo tem o acesso a todas as gestoras no Admin › Usuários e Acessos.
 
 | Seção         | Quem vê                                                                                                                                                           | Quem altera                                                |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |

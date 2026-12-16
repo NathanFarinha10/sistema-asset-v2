@@ -3,7 +3,7 @@
   "info": {
     "title": "API da Plataforma de Investimentos Highpar",
     "version": "0.1.0",
-    "description": "Contrato público da API. Paths em inglês; campos e mensagens em português com snake_case."
+    "description": "Contrato público da API. Paths em inglês; campos e mensagens em português com snake_case. Escopo por gestora: quem não vê todas as gestoras só lê e age sobre os fundos das gestoras de que faz parte; uma ação sobre fundo de outra gestora responde 403 com o código FORA_DA_GESTORA, e as listas omitem o que é de fora. O cadastro mestre compartilhado (instrumentos, emissores, índices, classificações, prestadores, pessoas) continua aberto."
   },
   "components": {
     "securitySchemes": {
@@ -2654,7 +2654,7 @@
     "/opportunity/pipelines/options": {
       "get": {
         "summary": "Opções dos formulários (funis com etapas, fundos com subclasses, usuários)",
-        "description": "`funis`: um por área (`investment_solutions` e `discricionarios` com o funil de fundos; `investidores` com o funil de investidores), com as etapas na ordem, as etapas finais de sucesso (`sucesso`) e de perda (`perda`) e a etapa em que a proposta aprovada segue para a estruturação (`aprovacao`, nula no funil de investidores). O funil de fundos, desde 7/12/2026: `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao` (sucesso) e `reprovada` (perda, pede o motivo). `filas`: as áreas de Atividades que podem responder por uma oportunidade de fundo.",
+        "description": "`funis`: um por área (`investment_solutions` e `discricionarios` com o funil de fundos; `investidores` com o funil de investidores), com as etapas na ordem, as etapas finais de sucesso (`sucesso`) e de perda (`perda`) e a etapa em que a proposta aprovada segue para a estruturação (`aprovacao`, nula no funil de investidores). O funil de fundos, desde 7/12/2026: `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao` (sucesso) e `reprovada` (perda, pede o motivo). `filas`: as áreas de Atividades que podem responder por uma oportunidade de fundo. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2703,7 +2703,7 @@
     "/opportunity/pipelines/opportunities": {
       "get": {
         "summary": "Funil da área: resumo por etapa e oportunidades",
-        "description": "Contagem e valor por etapa, valor aberto, valor ponderado pela probabilidade (só o funil de investidores o usa) e quantas abertas estão sem valor. Cada oportunidade traz `cliente` (texto, no funil de fundos), `responsavel` (o dono ou, na fila, quem puxou o item) e `fila` (a área de Atividades que a recebeu).",
+        "description": "Contagem e valor por etapa, valor aberto, valor ponderado pela probabilidade (só o funil de investidores o usa) e quantas abertas estão sem valor. Cada oportunidade traz `cliente` (texto, no funil de fundos), `responsavel` (o dono ou, na fila, quem puxou o item) e `fila` (a área de Atividades que a recebeu). Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2819,7 +2819,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           }
         }
       }
@@ -2852,6 +2852,9 @@
           },
           "401": {
             "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -2899,7 +2902,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -2955,7 +2958,7 @@
             "description": "Corpo inválido (motivo ausente ou curto)"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3019,7 +3022,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3087,7 +3090,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3160,7 +3163,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3217,7 +3220,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "APROVACAO_NAO_ENCONTRADA"
@@ -3283,7 +3286,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3294,7 +3297,7 @@
     "/opportunity/pipelines/opportunities/reading": {
       "get": {
         "summary": "Como o funil anda",
-        "description": "A tela só o mostra no funil de investidores (o de fundos o dispensa desde 7/12/2026). Do histórico de etapas da área: o tempo médio (dias) em cada etapa aberta, só das passagens encerradas; quantas estão em cada etapa agora; a taxa de sucesso das encerradas (sucesso ÷ sucesso + perda) e os motivos de perda agrupados.",
+        "description": "A tela só o mostra no funil de investidores (o de fundos o dispensa desde 7/12/2026). Do histórico de etapas da área: o tempo médio (dias) em cada etapa aberta, só das passagens encerradas; quantas estão em cada etapa agora; a taxa de sucesso das encerradas (sucesso ÷ sucesso + perda) e os motivos de perda agrupados. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -3400,7 +3403,7 @@
             "description": "SEM_VIABILIDADE (funil de investidores) ou ESTUDO_INVALIDO"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3453,7 +3456,7 @@
             "description": "DOCUMENTO_VAZIO ou FORMATO_NAO_ACEITO"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3506,7 +3509,7 @@
             "description": "SEM_PARTICIPANTES (funil de investidores) ou PESSOA_NAO_ENCONTRADA"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPORTUNIDADE_NAO_ENCONTRADA"
@@ -3537,6 +3540,9 @@
         "responses": {
           "200": {
             "description": "O arquivo"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "DOCUMENTO_NAO_ENCONTRADO (inclusive o retirado)"
@@ -3583,6 +3589,9 @@
           "204": {
             "description": "Retirado"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "DOCUMENTO_NAO_ENCONTRADO"
           },
@@ -3615,6 +3624,9 @@
         "responses": {
           "204": {
             "description": "Retirado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "PARTICIPANTE_NAO_ENCONTRADO"
@@ -3663,6 +3675,9 @@
           "201": {
             "description": "Anexado"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "ESTRUTURACAO_NAO_ENCONTRADA"
           }
@@ -3709,6 +3724,9 @@
         "responses": {
           "201": {
             "description": "Incluído"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "ESTRUTURACAO_NAO_ENCONTRADA"
@@ -4320,7 +4338,7 @@
     "/opportunity/pipelines/structuring": {
       "get": {
         "summary": "Fundos em estruturação da área (os da etapa Estruturação) e o histórico",
-        "description": "Os fundos aparecem sozinhos: a oportunidade que chega à etapa Estruturação ganha o seu fundo, com o checklist. `situacao` é `em_andamento` (na etapa) ou `concluido`/`cancelado` (o histórico, com `desfecho` `concluida`, `reprovada` ou `retirada` e `encerrado_em`). Não há criação manual.",
+        "description": "Os fundos aparecem sozinhos: a oportunidade que chega à etapa Estruturação ganha o seu fundo, com o checklist. `situacao` é `em_andamento` (na etapa) ou `concluido`/`cancelado` (o histórico, com `desfecho` `concluida`, `reprovada` ou `retirada` e `encerrado_em`). Não há criação manual. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -4375,6 +4393,9 @@
           },
           "401": {
             "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "ESTRUTURACAO_NAO_ENCONTRADA"
@@ -4436,7 +4457,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "ESTRUTURACAO_NAO_ENCONTRADA"
@@ -4501,7 +4522,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "ATIVIDADE_NAO_ENCONTRADA"
@@ -4515,7 +4536,7 @@
     "/opportunity/pipelines/operational": {
       "get": {
         "summary": "Fundos operacionalizados da área, com o PL da carteira",
-        "description": "Só o fundo é guardado; o PL vem da carteira mais recente de cada subclasse. O fundo sem carteira entra como zero e é contado em `sem_carteira`.",
+        "description": "Só o fundo é guardado; o PL vem da carteira mais recente de cada subclasse. O fundo sem carteira entra como zero e é contado em `sem_carteira`. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -4582,7 +4603,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "409": {
             "description": "JA_OPERACIONALIZADO"
@@ -4619,7 +4640,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "OPERACIONALIZADO_NAO_ENCONTRADO"
@@ -4630,6 +4651,7 @@
     "/opportunity/pipelines/targets": {
       "get": {
         "summary": "Metas de captação vigentes, contra o PL de hoje",
+        "description": "Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -4698,7 +4720,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           }
         }
       }
@@ -4732,7 +4754,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
           },
           "404": {
             "description": "META_NAO_ENCONTRADA"
@@ -5143,7 +5165,7 @@
     "/registration/instruments/draft": {
       "get": {
         "summary": "Rascunho do novo instrumento a partir de uma linha de carteira sem par",
-        "description": "A pendência \"Papel do arquivo sem cadastro\" abre o Novo instrumento com o que a linha da carteira trouxe: nome, categoria sugerida, emissor e os identificadores pelas mesmas regras da ingestão. Nada é gravado; quem cadastra é o analista. Cadastrado o papel, a ingestão relê sozinha os arquivos em que ele estava sem par, e a pendência se fecha.",
+        "description": "A pendência \"Papel do arquivo sem cadastro\" abre o Novo instrumento com o que a linha da carteira trouxe: nome, categoria sugerida, emissor e os identificadores pelas mesmas regras da ingestão. Nada é gravado; quem cadastra é o analista. Cadastrado o papel, a ingestão relê sozinha os arquivos em que ele estava sem par, e a pendência se fecha. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -6303,7 +6325,7 @@
     "/registration/funds": {
       "get": {
         "summary": "Lista os fundos do cadastro",
-        "description": "Fundos vigentes na data `data`, como o sistema sabia em `conhecido` (ADR 0004). Busca por nome, CNPJ (com ou sem pontuação), nome em qualquer fonte ou ISIN de subclasse. Traz a contagem das pendências do recorte (antes do filtro `pendencia`). Ordenado pelo nome; sem paginação (são dezenas de fundos).",
+        "description": "Fundos vigentes na data `data`, como o sistema sabia em `conhecido` (ADR 0004). Busca por nome, CNPJ (com ou sem pontuação), nome em qualquer fonte ou ISIN de subclasse. Traz a contagem das pendências do recorte (antes do filtro `pendencia`). Ordenado pelo nome; sem paginação (são dezenas de fundos). Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Cadastro › Fundos e classes"],
         "security": [
           {
@@ -6505,6 +6527,9 @@
           },
           "400": {
             "description": "CNPJ inválido ou regra da ficha"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Já existe um fundo com este CNPJ"
@@ -7094,6 +7119,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado nesta data (FUND_NOT_FOUND)",
             "content": {
@@ -7121,6 +7149,9 @@
           },
           "400": {
             "description": "Nada mudou ou regra da ficha"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -7891,7 +7922,7 @@
     "/investment/ingestion/files": {
       "get": {
         "summary": "Lista os arquivos recebidos",
-        "description": "Os 500 arquivos mais recentes, cada um com a última execução e o resumo das carteiras dela (pendentes, não conciliadas, achados), com contagem por filtro.",
+        "description": "Os 500 arquivos mais recentes, cada um com a última execução e o resumo das carteiras dela (pendentes, não conciliadas, achados), com contagem por filtro. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Backoffice › Ingestão"],
         "security": [
           {
@@ -8030,6 +8061,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Arquivo não encontrado (ARQUIVO_NAO_ENCONTRADO)",
@@ -8231,7 +8265,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8266,6 +8300,7 @@
     "/investment/ingestion/daily/classes": {
       "get": {
         "summary": "Lista fundos, subclasses, dias pendentes e carteiras recentes da Nova Carteira",
+        "description": "Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
@@ -8278,6 +8313,7 @@
     "/investment/ingestion/daily/review": {
       "get": {
         "summary": "Consulta a revisão e a comparação de uma subclasse na data",
+        "description": "Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Backoffice › Gestão Diária"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -8330,6 +8366,9 @@
         "responses": {
           "200": {
             "description": "`arquivo` e `carteiras` (data, nome, pl, cota, cotas, linhas, pronta, data_futura, fecha, problemas, situacao)"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -8378,7 +8417,12 @@
             }
           }
         },
-        "responses": { "201": { "description": "Identificador da revisão e a data da carteira" } }
+        "responses": {
+          "201": { "description": "Identificador da revisão e a data da carteira" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          }
+        }
       }
     },
     "/investment/ingestion/daily/historical": {
@@ -8410,6 +8454,9 @@
         "responses": {
           "200": {
             "description": "`arquivo` e `resultados` (data, situação publicada, ignorada ou recusada, mensagem, pl, cota e `fecha`)"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -8431,6 +8478,9 @@
         "responses": {
           "200": {
             "description": "`consolidado` (números e verificações) e `demonstrativo` da carteira consolidada"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -8449,7 +8499,12 @@
             "schema": { "type": "string", "format": "uuid" }
           }
         ],
-        "responses": { "200": { "description": "`carteira_id`: a carteira publicada" } }
+        "responses": {
+          "200": { "description": "`carteira_id`: a carteira publicada" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          }
+        }
       }
     },
     "/investment/ingestion/daily/reviews/{id}/return": {
@@ -8478,7 +8533,12 @@
             }
           }
         },
-        "responses": { "200": { "description": "`voltou`: se havia pedido pendente cancelado" } }
+        "responses": {
+          "200": { "description": "`voltou`: se havia pedido pendente cancelado" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          }
+        }
       }
     },
     "/investment/ingestion/daily/reviews/{id}/void": {
@@ -8509,7 +8569,10 @@
         },
         "responses": {
           "200": { "description": "Carteira anulada" },
-          "202": { "description": "Pedido de anulação aberto (`pedido_id`)" }
+          "202": { "description": "Pedido de anulação aberto (`pedido_id`)" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          }
         }
       }
     },
@@ -8711,7 +8774,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8790,6 +8853,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Carteira não encontrada (CARTEIRA_NAO_ENCONTRADA)",
@@ -9315,7 +9381,7 @@
     "/task/queues/items/{id}": {
       "get": {
         "summary": "Detalha um item, com os eventos",
-        "description": "Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
+        "description": "Traz também `documentos` e `lembretes` (as regras de lembrete vigentes; a cancelada fica só no histórico). Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -9778,7 +9844,7 @@
     "/investment/funds": {
       "get": {
         "summary": "Fundos no dia",
-        "description": "Cada fundo do cadastro com as subclasses e, por subclasse, a última carteira até `data`, há quantos dias, e a última do administrador (XML). O PL do fundo só é somado quando todas as subclasses vivas estão no mesmo dia; senão vem nulo, com o motivo em `pl_ausente` (`sem_carteira`, `classe_sem_carteira`, `datas_diferentes`).",
+        "description": "Cada fundo do cadastro com as subclasses e, por subclasse, a última carteira até `data`, há quantos dias, e a última do administrador (XML). O PL do fundo só é somado quando todas as subclasses vivas estão no mesmo dia; senão vem nulo, com o motivo em `pl_ausente` (`sem_carteira`, `classe_sem_carteira`, `datas_diferentes`). Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Fundos"],
         "security": [
           {
@@ -9956,6 +10022,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
             "content": {
@@ -9972,7 +10041,7 @@
     "/investment/assets": {
       "get": {
         "summary": "Ativos detidos pelos fundos",
-        "description": "Cada instrumento com posição na última carteira de alguma subclasse até `data`: valor e quantidade próprios somados, quantos fundos e subclasses o detêm e de quando são a carteira mais antiga e a mais nova. A participação intra-fundo fica fora do total. `sem_cadastro` conta as linhas ainda sem instrumento casado.",
+        "description": "Cada instrumento com posição na última carteira de alguma subclasse até `data`: valor e quantidade próprios somados, quantos fundos e subclasses o detêm e de quando são a carteira mais antiga e a mais nova. A participação intra-fundo fica fora do total. `sem_cadastro` conta as linhas ainda sem instrumento casado. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Ativos"],
         "security": [
           {
@@ -10062,7 +10131,7 @@
     "/investment/underlyings": {
       "get": {
         "summary": "Lastros de crédito (CCIs)",
-        "description": "As CCIs com o que a fonte diz delas na última data-base conhecida (saldo devedor, garantia, valor vencido, dias de atraso, parcelas, taxa, indexador, vencimento), o veículo que as carrega e o fundo da plataforma a que ele corresponde, a etapa da execução 9.514 e os campos em que a correção do analista vale sobre a fonte. Cada lastro traz a `avaliacao` da última execução do motor (rating com a cobertura e a marca de preliminar, e a provisão com o arrasto), ou nula se ainda não houve execução. Os totais são contagem e soma. Só leitura.",
+        "description": "As CCIs com o que a fonte diz delas na última data-base conhecida (saldo devedor, garantia, valor vencido, dias de atraso, parcelas, taxa, indexador, vencimento), o veículo que as carrega e o fundo da plataforma a que ele corresponde, a etapa da execução 9.514 e os campos em que a correção do analista vale sobre a fonte. Cada lastro traz a `avaliacao` da última execução do motor (rating com a cobertura e a marca de preliminar, e a provisão com o arrasto), ou nula se ainda não houve execução. Os totais são contagem e soma. Só leitura. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -10153,7 +10222,7 @@
     "/investment/underlyings/assessments/latest": {
       "get": {
         "summary": "Última execução do motor de crédito",
-        "description": "A execução mais recente, como foi gravada: a versão da metodologia, a versão de cada motor, o hash das entradas, o resumo da carteira (indicadores, provisão com o efeito do arrasto, percentual efetivo por faixa, concentração, distribuição de rating e quantos ratings são preliminares) e o rating (com a nota de cada pilar e critério) e a provisão de cada CCI. A tela lê isto e não refaz a conta. Sem execução, execucao vem nula. Só leitura.",
+        "description": "A execução mais recente, como foi gravada: a versão da metodologia, a versão de cada motor, o hash das entradas, o resumo da carteira (indicadores, provisão com o efeito do arrasto, percentual efetivo por faixa, concentração, distribuição de rating e quantos ratings são preliminares) e o rating (com a nota de cada pilar e critério) e a provisão de cada CCI. A tela lê isto e não refaz a conta. Sem execução, execucao vem nula. Só leitura. Para quem não vê todas as gestoras, o resumo da carteira vem nulo (ele soma a casa inteira) e os resultados trazem só as CCIs dos seus fundos.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
@@ -10175,7 +10244,7 @@
     "/investment/underlyings/assessments": {
       "get": {
         "summary": "Execuções do motor de crédito",
-        "description": "O histórico das execuções, da mais recente para a mais antiga, com a versão da metodologia, a dos motores e o resumo de cada uma. Só leitura.",
+        "description": "O histórico das execuções, da mais recente para a mais antiga, com a versão da metodologia, a dos motores e o resumo de cada uma. Só leitura. Para quem não vê todas as gestoras a lista vem vazia: o histórico guarda resumos da casa inteira.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -10204,7 +10273,7 @@
       },
       "post": {
         "summary": "Rodar o motor de crédito",
-        "description": "Roda o motor de rating, provisão e indicadores sobre as CCIs que o sistema conhece, com a metodologia vigente, e grava a execução (entradas, versão e saída; ADR 0008). As mesmas entradas, a mesma versão e os mesmos motores devolvem a execução que já existe (ja_existia: true, 200); caso contrário grava uma nova (201). Pede a capacidade gerir_credito. **Campos obrigatórios:** nenhum. **Campos opcionais:** data_referencia (AAAA-MM-DD, padrão hoje).",
+        "description": "Roda o motor de rating, provisão e indicadores sobre as CCIs que o sistema conhece, com a metodologia vigente, e grava a execução (entradas, versão e saída; ADR 0008). As mesmas entradas, a mesma versão e os mesmos motores devolvem a execução que já existe (ja_existia: true, 200); caso contrário grava uma nova (201). Pede a capacidade gerir_credito. **Campos obrigatórios:** nenhum. **Campos opcionais:** data_referencia (AAAA-MM-DD, padrão hoje). A execução cobre todas as gestoras: só quem vê todas pode rodá-la.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [{ "cookieAuth": [] }],
         "requestBody": {
@@ -10236,7 +10305,7 @@
             "content": { "application/json": { "schema": { "type": "object" } } }
           },
           "403": {
-            "description": "Falta a capacidade gerir_credito",
+            "description": "Falta a capacidade gerir_credito ou fora da gestora (FORA_DA_GESTORA)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
           "409": {
@@ -10249,7 +10318,7 @@
     "/investment/underlyings/simulation": {
       "post": {
         "summary": "Simular a provisão movendo devedores de faixa",
-        "description": "Simula a provisão da carteira de CCIs movendo cada devedor (o grupo devedor + veículo que a provisão enxerga) para uma faixa da régua. Opera por faixa, não por dia solto, e sobre o saldo consolidado do grupo. Não grava nada: o estado é de quem chama. Devolve, por grupo, a provisão atual, a simulada e as faixas que a régua do veículo oferece; faixa que não existe é ignorada. Sem metodologia gravada responde `METODOLOGIA_NAO_CADASTRADA` (409). **Campos obrigatórios:** nenhum. **Campos opcionais:** `cenarios` (objeto: chave do grupo → id da faixa).",
+        "description": "Simula a provisão da carteira de CCIs movendo cada devedor (o grupo devedor + veículo que a provisão enxerga) para uma faixa da régua. Opera por faixa, não por dia solto, e sobre o saldo consolidado do grupo. Não grava nada: o estado é de quem chama. Devolve, por grupo, a provisão atual, a simulada e as faixas que a régua do veículo oferece; faixa que não existe é ignorada. Sem metodologia gravada responde `METODOLOGIA_NAO_CADASTRADA` (409). **Campos obrigatórios:** nenhum. **Campos opcionais:** `cenarios` (objeto: chave do grupo → id da faixa). Simula só as CCIs dos fundos das gestoras da pessoa.",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -10321,7 +10390,7 @@
     "/investment/underlyings/series": {
       "get": {
         "summary": "Série mensal de inadimplência por faixa",
-        "description": "Mês a mês, por veículo e da carteira: o percentual do saldo com atraso acima de 30, 60 e 90 dias e o valor vencido, derivados dos fatos da servicer de cada data-base (com a correção do analista por cima). Mês sem fato não aparece, e a CCI com duas data-bases no mesmo mês conta uma vez, pela mais recente. As séries de recebimento e de rastro dependem do que foi pago no mês, que o arquivo da servicer não traz. Só leitura.",
+        "description": "Mês a mês, por veículo e da carteira: o percentual do saldo com atraso acima de 30, 60 e 90 dias e o valor vencido, derivados dos fatos da servicer de cada data-base (com a correção do analista por cima). Mês sem fato não aparece, e a CCI com duas data-bases no mesmo mês conta uma vez, pela mais recente. As séries de recebimento e de rastro dependem do que foi pago no mês, que o arquivo da servicer não traz. Só leitura. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -10434,7 +10503,7 @@
     "/investment/underlyings/payments/series": {
       "get": {
         "summary": "Recebimentos, rastro de inadimplência e cobertura",
-        "description": "As séries do painel de CCIs, calculadas pelo motor de séries de pagamento (versão no corpo): o recebido por mês com a média dos últimos 12 meses apurados, o rastro por safra de vencimento (pago e em aberto) e a cobertura do histórico por veículo. O mês sem dado sai com `conhecido: false`, nunca como zero. Só leitura.",
+        "description": "As séries do painel de CCIs, calculadas pelo motor de séries de pagamento (versão no corpo): o recebido por mês com a média dos últimos 12 meses apurados, o rastro por safra de vencimento (pago e em aberto) e a cobertura do histórico por veículo. O mês sem dado sai com `conhecido: false`, nunca como zero. Só leitura. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Monitoramento › CCIs"],
         "security": [
           {
@@ -11490,7 +11559,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11610,7 +11679,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11734,7 +11803,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11844,7 +11913,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11949,7 +12018,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12099,7 +12168,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12219,7 +12288,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12333,7 +12402,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12428,6 +12497,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Lastro de crédito não encontrado (LASTRO_NAO_ENCONTRADO)",
             "content": {
@@ -12444,7 +12516,7 @@
     "/investment/real-estate-equity/dashboard": {
       "get": {
         "summary": "Dashboard do Real Estate Equity",
-        "description": "TIR agregada, MOIC (TVPI), DPI, RVPI, a carteira (VGV, unidades), a curva J, as safras, o caixa consolidado projetado (soma dos fluxos mês a mês), o track record por projeto e, ao lado, o que a carteira do administrador conta do topo da cadeia (`participacao_na_carteira`: a última carteira de cada subclasse, exposição própria). Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo. A TIR que passa de 1.000% a.a. não se reporta (vem nula).",
+        "description": "TIR agregada, MOIC (TVPI), DPI, RVPI, a carteira (VGV, unidades), a curva J, as safras, o caixa consolidado projetado (soma dos fluxos mês a mês), o track record por projeto e, ao lado, o que a carteira do administrador conta do topo da cadeia (`participacao_na_carteira`: a última carteira de cada subclasse, exposição própria). Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo. A TIR que passa de 1.000% a.a. não se reporta (vem nula). Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Monitoramento › Real Estate Equity"],
         "security": [
           {
@@ -13367,7 +13439,7 @@
     "/investment/real-estate": {
       "get": {
         "summary": "Imóveis pela carteira, com o estado comercial",
-        "description": "Os imóveis do cadastro mestre (categoria `imovel`) com o que a carteira conta de cada um (primeira e última carteira, valor, variação, fundo, situação: `na_carteira`, `fora_da_carteira` ou `nunca_em_carteira`) e o **estado comercial** que os fatos registrados dão: `disponivel` (na última carteira, sem proposta), `em_negociacao` (há proposta em curso), `bloqueado`, `alugado` (locação em vigor), `vendido` (pelo fato de venda ou porque saiu da última carteira; `vendido_por` diz qual: `venda_registrada` ou `saida_da_carteira`) e `sem_carteira`. O estado deriva dos fatos e da carteira, e um status definido à mão (`POST /properties/{id}/status`) vale por cima até ser estornado: `estado_manual` traz o fato, a justificativa e a data. O valor vem da carteira e só a exposição própria entra nos totais. Cada imóvel traz `locacao` e os números da ficha financeira (`dias_em_estoque`, `lucro_projetado`, `carrego_mensal`, `debitos_em_aberto`). Métricas: `valor_dos_imoveis`, `imoveis_na_carteira`, `variacao_do_imovel`.",
+        "description": "Os imóveis do cadastro mestre (categoria `imovel`) com o que a carteira conta de cada um (primeira e última carteira, valor, variação, fundo, situação: `na_carteira`, `fora_da_carteira` ou `nunca_em_carteira`) e o **estado comercial** que os fatos registrados dão: `disponivel` (na última carteira, sem proposta), `em_negociacao` (há proposta em curso), `bloqueado`, `alugado` (locação em vigor), `vendido` (pelo fato de venda ou porque saiu da última carteira; `vendido_por` diz qual: `venda_registrada` ou `saida_da_carteira`) e `sem_carteira`. O estado deriva dos fatos e da carteira, e um status definido à mão (`POST /properties/{id}/status`) vale por cima até ser estornado: `estado_manual` traz o fato, a justificativa e a data. O valor vem da carteira e só a exposição própria entra nos totais. Cada imóvel traz `locacao` e os números da ficha financeira (`dias_em_estoque`, `lucro_projetado`, `carrego_mensal`, `debitos_em_aberto`). Métricas: `valor_dos_imoveis`, `imoveis_na_carteira`, `variacao_do_imovel`. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Imóveis"],
         "security": [
           {
@@ -13504,7 +13576,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13529,7 +13601,7 @@
     "/investment/real-estate/proposals": {
       "get": {
         "summary": "Propostas de todos os imóveis",
-        "description": "O funil: as propostas de todos os imóveis, as em curso primeiro.",
+        "description": "O funil: as propostas de todos os imóveis, as em curso primeiro. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Imóveis"],
         "security": [
           {
@@ -13677,7 +13749,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13764,7 +13836,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13851,7 +13923,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13938,7 +14010,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14025,7 +14097,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14122,7 +14194,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14219,7 +14291,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14281,6 +14353,9 @@
             "description": "Não autenticado",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
@@ -14335,7 +14410,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
           "404": {
@@ -14410,7 +14485,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14517,6 +14592,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
             "content": {
@@ -14605,7 +14683,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14712,7 +14790,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14819,7 +14897,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14926,7 +15004,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15033,7 +15111,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15150,7 +15228,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15257,7 +15335,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15364,7 +15442,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15481,7 +15559,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_imoveis",
+            "description": "Sem a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15578,7 +15656,7 @@
             }
           },
           "403": {
-            "description": "Falta a capacidade gerir_imoveis",
+            "description": "Falta a capacidade gerir_imoveis ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15657,6 +15735,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Ativo não encontrado no cadastro"
@@ -15745,6 +15826,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Ativo fora do cadastro (ATIVO_NAO_ENCONTRADO)",
@@ -18099,7 +18183,7 @@
     "/investment/prices": {
       "get": {
         "summary": "Preços do dia: todo ativo das carteiras, pela hierarquia",
-        "description": "Cada ativo da carteira mais recente de qualquer subclasse até `data` (padrão: hoje), com o preço escolhido (manual aprovado > XML do administrador > memória de cálculo; fundo da casa: manual > memória > XML), a fonte, a data, a idade, o preço anterior, a variação e as marcas `sem_preco`, `antigo`, `fora_do_padrao` e `manual`. Traz a política usada (versões, precedência, prazo de preço antigo, limite de variação, janela).",
+        "description": "Cada ativo da carteira mais recente de qualquer subclasse até `data` (padrão: hoje), com o preço escolhido (manual aprovado > XML do administrador > memória de cálculo; fundo da casa: manual > memória > XML), a fonte, a data, a idade, o preço anterior, a variação e as marcas `sem_preco`, `antigo`, `fora_do_padrao` e `manual`. Traz a política usada (versões, precedência, prazo de preço antigo, limite de variação, janela). Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Backoffice › Preços"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -18134,6 +18218,9 @@
         ],
         "responses": {
           "200": { "description": "`ativo`" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "ATIVO_NAO_ENCONTRADO" }
         }
       }
@@ -18280,6 +18367,9 @@
         "responses": {
           "200": {
             "description": "`limitado` e `movimentacoes` (id, fundo, subclasse, instrumento, ativo, sentido, data, quantidade, preço, valor, origem, boleta, carteira_id, sugestao, nota, registro e anulação)"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -18326,6 +18416,9 @@
         "responses": {
           "200": {
             "description": "A movimentação anulada"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "`JA_ANULADA`"
@@ -18433,6 +18526,9 @@
           "201": {
             "description": "`id` da boleta"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "`CLASSE_NAO_ENCONTRADA` ou `ATIVO_NAO_ENCONTRADO`"
           }
@@ -18481,6 +18577,9 @@
         "responses": {
           "200": {
             "description": "A boleta cancelada"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "`BOLETA_CANCELADA` ou `BOLETA_CUMPRIDA`"
@@ -18604,6 +18703,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Boleta, subclasse ou ativo não encontrado",
             "content": {
@@ -18669,6 +18771,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Boleta não encontrada (BOLETA_NAO_ENCONTRADA)",
             "content": {
@@ -18704,6 +18809,9 @@
         ],
         "responses": {
           "200": { "description": "`contexto`" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Classe não encontrada" }
         }
       }
@@ -18744,6 +18852,9 @@
             "description": "`simulacao`: veredito, PL, enquadramento, métricas, liquidez, risco, alertas e avisos"
           },
           "400": { "description": "Corpo inválido ou VENDA_SEM_ATIVO" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "CLASSE_NAO_ENCONTRADA" },
           "409": { "description": "SEM_CARTEIRA_BASE" }
         }
@@ -18762,7 +18873,12 @@
             "schema": { "type": "string", "format": "uuid" }
           }
         ],
-        "responses": { "200": { "description": "`cenarios`" } }
+        "responses": {
+          "200": { "description": "`cenarios`" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          }
+        }
       },
       "post": {
         "summary": "Salva um cenário do Simulador",
@@ -18795,6 +18911,9 @@
         },
         "responses": {
           "201": { "description": "`cenario_id`" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Classe não encontrada" }
         }
       }
@@ -18837,6 +18956,9 @@
         },
         "responses": {
           "200": { "description": "`cenario_id`" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "CENARIO_NAO_ENCONTRADO" },
           "409": { "description": "CENARIO_ARQUIVADO" }
         }
@@ -18858,6 +18980,9 @@
         ],
         "responses": {
           "200": { "description": "`cenario_id`" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "CENARIO_NAO_ENCONTRADO" },
           "409": { "description": "CENARIO_ARQUIVADO" }
         }
@@ -18866,7 +18991,7 @@
     "/investment/trading/classes": {
       "get": {
         "summary": "Lista as subclasses que podem operar",
-        "description": "Cada subclasse com o fundo e a carteira mais recente (data-base e PL).",
+        "description": "Cada subclasse com o fundo e a carteira mais recente (data-base e PL). Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Trading › Esteira"],
         "security": [
           {
@@ -18968,6 +19093,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -19021,6 +19149,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Subclasse não encontrada (CLASSE_NAO_ENCONTRADA)",
@@ -19085,6 +19216,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       },
@@ -19205,7 +19339,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19269,6 +19403,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Operação não encontrada (OPERACAO_NAO_ENCONTRADA)",
@@ -19347,7 +19484,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Analista de investimentos.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Analista de investimentos. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19440,7 +19577,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Analista e Diretor de risco e compliance.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Analista e Diretor de risco e compliance. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19541,7 +19678,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Diretor de gestão.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Diretor de gestão. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19654,7 +19791,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Trader.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Trader. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19768,7 +19905,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Operações.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Operações. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19861,7 +19998,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19943,6 +20080,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       },
@@ -20006,7 +20146,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -20104,6 +20244,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Ata não encontrada (ATA_NAO_ENCONTRADA)",
@@ -20270,7 +20413,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -20373,7 +20516,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -20449,7 +20592,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance. ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -20638,6 +20781,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
             "content": {
@@ -20706,6 +20852,9 @@
             "description": "Não autenticado",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Carteira não encontrada neste fundo (CARTEIRA_NAO_ENCONTRADA)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
@@ -20762,6 +20911,9 @@
           "401": {
             "description": "Não autenticado",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Carteira não encontrada neste fundo (CARTEIRA_NAO_ENCONTRADA)",
@@ -20828,7 +20980,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
           "403": {
-            "description": "Sem a capacidade `editar_cadastro`",
+            "description": "Sem a capacidade `editar_cadastro` ou fora da gestora (FORA_DA_GESTORA)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
           "404": {
@@ -21036,6 +21188,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Carteira não encontrada neste fundo (CARTEIRA_NAO_ENCONTRADA)",
             "content": {
@@ -21208,7 +21363,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade `informar_preco_medio`",
+            "description": "Sem a capacidade `informar_preco_medio` ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -21367,7 +21522,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade `informar_preco_medio`",
+            "description": "Sem a capacidade `informar_preco_medio` ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -21460,6 +21615,9 @@
             "description": "Não autenticado",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Subclasse não encontrada neste fundo (CLASSE_NAO_ENCONTRADA)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
@@ -21519,6 +21677,9 @@
           "401": {
             "description": "Não autenticado",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Subclasse não encontrada neste fundo (CLASSE_NAO_ENCONTRADA)",
@@ -21600,6 +21761,9 @@
           "401": {
             "description": "Não autenticado",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
@@ -21691,6 +21855,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo ou subclasse não encontrados na data (FUNDO_NAO_ENCONTRADO, CLASSE_NAO_ENCONTRADA)",
@@ -21802,6 +21969,9 @@
             "description": "Não autenticado",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
@@ -21812,7 +21982,7 @@
     "/investment/funds/house": {
       "get": {
         "summary": "Big Numbers da casa",
-        "description": "AUM bruto (soma do PL da carteira vigente de cada subclasse até a data, sem corte por idade, com a idade de cada subclasse), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida registrada por mês (a lançada nos fundos em `/investment/capital-flows`, nunca deduzida do PL nem da variação de cotas; `captacao_12_meses` traz também quantos fundos têm lançamento e quantos estão sem condomínio) e as maiores variações de cota. `carteiras` traz uma linha por subclasse; `fundos_no_aum` traz uma linha por fundo, com as subclasses somadas (`classes`, `pl`), a carteira mais antiga entre elas (`data`) e a participação no AUM (`pct_aum`, em pontos). `concentracao` traz o maior fundo (`maior_fundo`: `nome`, `pct`), a soma dos três maiores (`tres_maiores_pct`) e o número de fundos. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
+        "description": "AUM bruto (soma do PL da carteira vigente de cada subclasse até a data, sem corte por idade, com a idade de cada subclasse), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida registrada por mês (a lançada nos fundos em `/investment/capital-flows`, nunca deduzida do PL nem da variação de cotas; `captacao_12_meses` traz também quantos fundos têm lançamento e quantos estão sem condomínio) e as maiores variações de cota. `carteiras` traz uma linha por subclasse; `fundos_no_aum` traz uma linha por fundo, com as subclasses somadas (`classes`, `pl`), a carteira mais antiga entre elas (`data`) e a participação no AUM (`pct_aum`, em pontos). `concentracao` traz o maior fundo (`maior_fundo`: `nome`, `pct`), a soma dos três maiores (`tres_maiores_pct`) e o número de fundos. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -21888,7 +22058,7 @@
     "/investment/funds/house/evolution": {
       "get": {
         "summary": "Evolução do AUM da casa",
-        "description": "O AUM bruto mês a mês até a data (o último dia de cada mês e, no mês corrente, a data pedida; até 36 pontos), da casa ou de uma gestora: a mesma conta do AUM do dia, repetida por data (a carteira vigente de cada subclasse somada). Resposta: `evolucao` com `data`, `gestora`, `aum`, `aum_12_meses_antes`, `pontos` (cada um com `data`, `aum` e `por_gestora`, o AUM de cada gestora pela chave) e `gestoras` (`chave`, `nome`, `aum`, `aum_12_meses_antes`, `variacao_12_meses_pct`, da maior para a menor). `evolucao` é nula sem carteira.",
+        "description": "O AUM bruto mês a mês até a data (o último dia de cada mês e, no mês corrente, a data pedida; até 36 pontos), da casa ou de uma gestora: a mesma conta do AUM do dia, repetida por data (a carteira vigente de cada subclasse somada). Resposta: `evolucao` com `data`, `gestora`, `aum`, `aum_12_meses_antes`, `pontos` (cada um com `data`, `aum` e `por_gestora`, o AUM de cada gestora pela chave) e `gestoras` (`chave`, `nome`, `aum`, `aum_12_meses_antes`, `variacao_12_meses_pct`, da maior para a menor). `evolucao` é nula sem carteira. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -22032,6 +22202,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -22107,6 +22280,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -22114,7 +22290,7 @@
     "/investment/closing/upcoming": {
       "get": {
         "summary": "Eventos próximos de fundos e de ativos",
-        "description": "Entre `data` (padrão: hoje) e `dias` depois (padrão 30, até 180). Fundos: as ocorrências pendentes da agenda do fundo (Atividades › Agenda). Ativos: os vencimentos das carteiras mais recentes de cada subclasse (um por ativo e data, com os fundos que o têm) e os pagamentos por vir dos eventos de ativos aprovados. Só leitura.",
+        "description": "Entre `data` (padrão: hoje) e `dias` depois (padrão 30, até 180). Fundos: as ocorrências pendentes da agenda do fundo (Atividades › Agenda). Ativos: os vencimentos das carteiras mais recentes de cada subclasse (um por ativo e data, com os fundos que o têm) e os pagamentos por vir dos eventos de ativos aprovados. Só leitura. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Dashboard"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -22137,7 +22313,7 @@
     "/investment/closing/day": {
       "get": {
         "summary": "Dia da operação",
-        "description": "O fechamento por subclasse já vista (não recebida, não conciliou, a validar, fechada), os controles de cada fundo (enquadramento, liquidez e risco) e as liquidações do dia (boletas não canceladas com liquidação na data, com `boleta_id`). Subclasse encerrada no cadastro não espera carteira.",
+        "description": "O fechamento por subclasse já vista (não recebida, não conciliou, a validar, fechada), os controles de cada fundo (enquadramento, liquidez e risco) e as liquidações do dia (boletas não canceladas com liquidação na data, com `boleta_id`). Subclasse encerrada no cadastro não espera carteira. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -23499,7 +23675,7 @@
     "/task/alerts": {
       "get": {
         "summary": "Os alertas do sino de quem está logado",
-        "description": "Calculados na hora, sem gravar nada: tarefas e vencimentos da Agenda abertos que estão com a pessoa ou foram criados por ela, com prazo vencido, hoje ou nos próximos 5 dias úteis; eventos da Agenda criados por ela com vencimento próximo; pedidos de aprovação que esperam a decisão dela (a capacidade do tipo, e não foi ela quem pediu); e pedidos dela que outra pessoa decidiu nos últimos 7 dias. Cada alerta traz `tipo` (`tarefa`, `evento` ou `aprovacao`), `motivo`, `gravidade` (`alta`, `media` ou `baixa`), `titulo`, `detalhe`, `link` (a tela onde se resolve), `prazo` e `em`. O `id` muda quando o estado muda (por exemplo, de \"vence hoje\" para \"atrasada\"), e o alerta some sozinho quando a pendência se resolve. Ordem: gravidade, prazo mais próximo e mais recente.",
+        "description": "Calculados na hora, sem gravar nada: tarefas e vencimentos da Agenda abertos que estão com a pessoa ou foram criados por ela, com prazo vencido, hoje ou nos próximos 5 dias úteis; eventos da Agenda criados por ela com vencimento próximo; pedidos de aprovação que esperam a decisão dela (a capacidade do tipo, e não foi ela quem pediu); e pedidos dela que outra pessoa decidiu nos últimos 7 dias. Também entram os lembretes que valem hoje para as tarefas abertas que estão com a pessoa (`tipo` `lembrete`; veja `POST /task/queues/items/{id}/reminders`), exceto os que ela dispensou ou adiou. Tarefas e lembretes respeitam o escopo por gestora. Cada alerta traz `tipo` (`tarefa`, `evento`, `aprovacao` ou `lembrete`), `motivo`, `gravidade` (`alta`, `media` ou `baixa`), `titulo`, `detalhe`, `link` (a tela onde se resolve), `prazo` e `em`; o lembrete traz ainda `lembrete` (o id da regra) e `lido`. O `id` muda quando o estado muda (por exemplo, de \"vence hoje\" para \"atrasada\"), e o alerta some sozinho quando a pendência se resolve. Ordem: gravidade, prazo mais próximo e mais recente.",
         "tags": ["Atividades › Alertas"],
         "security": [
           {
@@ -23512,6 +23688,65 @@
           },
           "401": {
             "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/task/alerts/reminders/{id}": {
+      "post": {
+        "summary": "Lê, adia ou dispensa um lembrete do sino",
+        "description": "O que a pessoa faz com o lembrete que chegou ao sino, guardado por pessoa. `ler` só marca como lido; `dispensar` não volta mais; `adiar` some até o dia `ate` (sem ele, volta no próximo dia útil). Só age o responsável atual da tarefa, dentro do escopo por gestora; fora disso, `LEMBRETE_NAO_ENCONTRADO`.\n\n**Campos obrigatórios:** `acao` (`ler`, `dispensar` ou `adiar`).\n\n**Campos opcionais:** `ate` (`AAAA-MM-DD`, só com `adiar`; deve ser depois de hoje, ou `ADIAMENTO_INVALIDO`).",
+        "tags": ["Atividades › Alertas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["acao"],
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": ["ler", "dispensar", "adiar"]
+                  },
+                  "ate": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Registrado"
+          },
+          "400": {
+            "description": "Dia de adiamento inválido (ADIAMENTO_INVALIDO)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Lembrete não encontrado (LEMBRETE_NAO_ENCONTRADO)"
           }
         }
       }
@@ -23574,7 +23809,7 @@
     "/task/requests/options": {
       "get": {
         "summary": "Opções das solicitações",
-        "description": "Fundos, tipos de solicitante, canais e áreas.",
+        "description": "Fundos, tipos de solicitante, canais e áreas. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Atividades › Solicitações"],
         "security": [
           {
@@ -23597,7 +23832,7 @@
     "/task/requests": {
       "get": {
         "summary": "Lista as solicitações",
-        "description": "Com a tarefa gerada (situação e responsável), quando houver.",
+        "description": "Com a tarefa gerada (situação e responsável), quando houver. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Atividades › Solicitações"],
         "security": [
           {
@@ -23642,6 +23877,9 @@
           },
           "400": {
             "description": "Dados inválidos"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         },
         "requestBody": {
@@ -23709,6 +23947,9 @@
           },
           "400": {
             "description": "Já virou tarefa"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         },
         "parameters": [
@@ -23761,6 +24002,9 @@
           },
           "400": {
             "description": "Sem triagem ou já convertida"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         },
         "parameters": [
@@ -23807,6 +24051,9 @@
         "responses": {
           "204": {
             "description": "Encerrada"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Já encerrada"
@@ -24019,6 +24266,120 @@
           },
           "409": {
             "description": "O documento já foi retirado (DOCUMENTO_RETIRADO)"
+          }
+        }
+      }
+    },
+    "/task/queues/items/{id}/reminders": {
+      "post": {
+        "summary": "Cria um lembrete na tarefa",
+        "description": "A regra de quando avisar quem está com a tarefa, pelo sino: `antes_do_prazo` (N dias úteis antes do prazo, calendário ANBIMA; 0 = no dia) ou `data_fixa`. O dia do aviso é calculado na leitura, então mudar o prazo da tarefa muda o aviso. Só de tarefa aberta (`ITEM_FECHADO`); `antes_do_prazo` pede prazo na tarefa e `data_fixa` não aceita dia que já passou (`LEMBRETE_INVALIDO`). Cria quem pode anexar documento à tarefa (`SEM_PERMISSAO`). O histórico ganha o evento `lembrete_criado`. Devolve a tarefa, com `lembretes`.\n\n**Campos obrigatórios:** `tipo` (`antes_do_prazo` ou `data_fixa`) e, conforme o tipo, `dias_uteis_antes` (inteiro de 0 a 30) ou `data` (`AAAA-MM-DD`).\n\n**Campos opcionais:** `nota` (até 300 caracteres; aparece no aviso no lugar da regra). ' + SCOPE + '",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo"],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["antes_do_prazo", "data_fixa"]
+                  },
+                  "dias_uteis_antes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "nota": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A tarefa, com os lembretes"
+          },
+          "400": {
+            "description": "Regra inválida (LEMBRETE_INVALIDO)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem permissão (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
+          },
+          "404": {
+            "description": "Item não encontrado"
+          },
+          "409": {
+            "description": "A tarefa já foi encerrada (ITEM_FECHADO)"
+          }
+        }
+      }
+    },
+    "/task/queues/reminders/{reminderId}/cancel": {
+      "post": {
+        "summary": "Cancela um lembrete da tarefa",
+        "description": "Marca a regra como cancelada, com quem cancelou e quando; não apaga nada. O histórico do item ganha o evento `lembrete_cancelado`. Cancela quem pode anexar documento à tarefa (`SEM_PERMISSAO`); cancelar de novo dá `LEMBRETE_CANCELADO`. Devolve a tarefa, com `lembretes`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum. ' + SCOPE + '",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A tarefa, com os lembretes"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem permissão (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)"
+          },
+          "404": {
+            "description": "Lembrete não encontrado (LEMBRETE_NAO_ENCONTRADO)"
+          },
+          "409": {
+            "description": "O lembrete já foi cancelado (LEMBRETE_CANCELADO)"
           }
         }
       }
@@ -24682,6 +25043,9 @@
             }
           },
           "400": { "description": "Nada mudou ou regra da ficha" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Fundo não encontrado" }
         }
       }
@@ -24768,6 +25132,9 @@
             }
           },
           "400": { "description": "Nada mudou ou regra da ficha" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Fundo não encontrado" }
         }
       }
@@ -24809,6 +25176,9 @@
         "responses": {
           "204": { "description": "Encerrada" },
           "400": { "description": "Nada mudou ou regra da ficha" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Fundo não encontrado" }
         }
       }
@@ -24834,7 +25204,7 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Sem a capacidade `editar_cadastro`"
+            "description": "Sem a capacidade `editar_cadastro` ou fora da gestora (FORA_DA_GESTORA)"
           }
         },
         "parameters": [
@@ -24863,6 +25233,9 @@
         "responses": {
           "204": {
             "description": "Encerrado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Veio da carga, ou já está em uso"
@@ -24897,6 +25270,9 @@
           },
           "400": {
             "description": "ISIN que não identifica"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Estrutura do fundo não comporta, ou ISIN com dono"
@@ -24983,6 +25359,9 @@
         "responses": {
           "200": {
             "description": "`campos_alterados`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Subclasse não encontrada"
@@ -25142,6 +25521,9 @@
           "400": {
             "description": "Data fora do intervalo"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Subclasse não encontrada ou já encerrada"
           }
@@ -25192,6 +25574,9 @@
           },
           "400": {
             "description": "Mesmo tipo, ou classe única com outras abertas"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Já há pedido aberto"
@@ -25385,6 +25770,9 @@
           "201": {
             "description": "Criada: `id`"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado"
           },
@@ -25439,6 +25827,9 @@
         "responses": {
           "201": {
             "description": "Criada: `id`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Subclasse não encontrada"
@@ -25495,6 +25886,9 @@
           "204": {
             "description": "Encerrada"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Não encontrada, ou já encerrada"
           }
@@ -25525,6 +25919,9 @@
         "responses": {
           "204": {
             "description": "Encerrada"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Não encontrada, ou já encerrada"
@@ -26549,7 +26946,7 @@
     "/registration/managers": {
       "get": {
         "summary": "Lista as gestoras do grupo",
-        "description": "As gestoras dos fundos internos (as unidades do tipo gestora de Admin › Organização), com a ficha de hoje, o diretor de gestão, quantos fundos e subclasses ativas gerem (pelo CNPJ no cadastro de fundos) e o que falta na ficha: `sem_codigo_cvm`, `sem_diretor_gestao`, `sem_diretor_compliance`, `sem_diretor_risco`, `documento_vencido` e `documento_a_vencer` (30 dias). Gestora suspensa ou encerrada não tem pendência. As contagens de pendência valem no recorte da busca.",
+        "description": "As gestoras dos fundos internos (as unidades do tipo gestora de Admin › Organização), com a ficha de hoje, o diretor de gestão, quantos fundos e subclasses ativas gerem (pelo CNPJ no cadastro de fundos) e o que falta na ficha: `sem_codigo_cvm`, `sem_diretor_gestao`, `sem_diretor_compliance`, `sem_diretor_risco`, `documento_vencido` e `documento_a_vencer` (30 dias). Gestora suspensa ou encerrada não tem pendência. As contagens de pendência valem no recorte da busca. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Cadastro › Gestoras"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
@@ -26596,6 +26993,9 @@
         "security": [{ "cookieAuth": [] }],
         "responses": {
           "200": { "description": "OK" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Gestora não encontrada" }
         },
         "parameters": [
@@ -26615,6 +27015,9 @@
         "responses": {
           "200": { "description": "Editada: `campos_alterados`" },
           "400": { "description": "Campo inválido, ou nada mudou (`SEM_MUDANCA`)" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Gestora não encontrada" }
         },
         "parameters": [
@@ -26673,6 +27076,9 @@
         "security": [{ "cookieAuth": [] }],
         "responses": {
           "200": { "description": "OK" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Gestora não encontrada" }
         },
         "parameters": [
@@ -26694,6 +27100,9 @@
         "responses": {
           "201": { "description": "Registrado: `id`" },
           "400": { "description": "Cargo ocupado, nome vazio ou início no futuro" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Gestora não encontrada" }
         },
         "parameters": [
@@ -26746,6 +27155,9 @@
         "responses": {
           "204": { "description": "Encerrado" },
           "400": { "description": "Data fora do intervalo" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Responsável não encontrado, ou já encerrado" }
         },
         "parameters": [
@@ -26778,6 +27190,9 @@
         "responses": {
           "201": { "description": "Guardado: `id`" },
           "400": { "description": "Sem arquivo, formato não aceito ou validade anterior à data" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Gestora não encontrada" }
         },
         "parameters": [
@@ -26830,6 +27245,9 @@
         "security": [{ "cookieAuth": [] }],
         "responses": {
           "200": { "description": "O arquivo" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Documento não encontrado, ou retirado" }
         },
         "parameters": [
@@ -26850,6 +27268,9 @@
         "security": [{ "cookieAuth": [] }],
         "responses": {
           "204": { "description": "Retirado" },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": { "description": "Documento não encontrado" },
           "409": { "description": "Já retirado" }
         },
@@ -27461,6 +27882,9 @@
           "401": {
             "description": "Não autenticado"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado"
           }
@@ -27492,6 +27916,9 @@
           },
           "400": {
             "description": "Taxa inválida"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -27585,6 +28012,9 @@
           "400": {
             "description": "Data antes do começo da taxa"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Taxa não encontrada, ou já encerrada"
           }
@@ -27634,6 +28064,9 @@
           "401": {
             "description": "Não autenticado"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado"
           }
@@ -27665,6 +28098,9 @@
           },
           "400": {
             "description": "Cargo, CNPJ, nome ou data inválidos (`CARGO_JA_TEM_CAMPO`, `CNPJ_INVALIDO`...)"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -27725,6 +28161,9 @@
           "400": {
             "description": "Data fora do intervalo"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Prestador não encontrado, ou já encerrado"
           }
@@ -27774,6 +28213,9 @@
           "401": {
             "description": "Não autenticado"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado"
           }
@@ -27805,6 +28247,9 @@
           },
           "400": {
             "description": "Sem arquivo, formato não aceito ou validade anterior à data"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -27889,6 +28334,9 @@
           "200": {
             "description": "O arquivo"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Documento não encontrado, ou retirado"
           }
@@ -27919,6 +28367,9 @@
         "responses": {
           "204": {
             "description": "Retirado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Documento não encontrado"
@@ -27960,7 +28411,7 @@
     "/investment/events/quota/overview": {
       "get": {
         "summary": "As subclasses, os eventos de cada uma e o efeito no retorno",
-        "description": "Para cada subclasse com carteira ou evento: o período da série, quantos eventos (e quantos sem segundo olho), o total pago, o retorno da série inteira pela cota do arquivo e pela cota ajustada, os eventos que ficaram fora do ajuste e quantos dias a série sugere como candidatos.",
+        "description": "Para cada subclasse com carteira ou evento: o período da série, quantos eventos (e quantos sem segundo olho), o total pago, o retorno da série inteira pela cota do arquivo e pela cota ajustada, os eventos que ficaram fora do ajuste e quantos dias a série sugere como candidatos. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Eventos"],
         "security": [
           {
@@ -27993,6 +28444,9 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Subclasse não encontrada"
@@ -28030,6 +28484,9 @@
           },
           "401": {
             "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         },
         "requestBody": {
@@ -28077,6 +28534,9 @@
           },
           "400": {
             "description": "Evento repetido, data futura ou sem valor"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Subclasse não encontrada"
@@ -28162,6 +28622,9 @@
           "400": {
             "description": "Data futura, dia que já tem evento do tipo, ou valor inválido"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Evento não encontrado"
           },
@@ -28225,6 +28688,9 @@
         "responses": {
           "202": {
             "description": "Pedido aberto: `pedido_id`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Evento não encontrado"
@@ -28392,7 +28858,7 @@
     "/investment/performance/ranking": {
       "get": {
         "summary": "Todas as subclasses numa data",
-        "description": "Para cada subclasse com cota: a data de referência dela, o benchmark (cadastrado ou o CDI provisório) e o retorno em cada janela (dia, mês, ano, 12, 24 e 36 meses, desde o início), com a comparação no trecho que a série do benchmark cobre. A cota inicial de uma janela é a última em ou antes do fim do período anterior; sem cota antes, a janela é parcial.",
+        "description": "Para cada subclasse com cota: a data de referência dela, o benchmark (cadastrado ou o CDI provisório) e o retorno em cada janela (dia, mês, ano, 12, 24 e 36 meses, desde o início), com a comparação no trecho que a série do benchmark cobre. A cota inicial de uma janela é a última em ou antes do fim do período anterior; sem cota antes, a janela é parcial. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Performance"],
         "security": [
           {
@@ -28436,6 +28902,9 @@
           "200": {
             "description": "OK"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Subclasse não encontrada, ou sem cota até a data"
           }
@@ -28464,7 +28933,7 @@
     "/investment/performance/benchmarks": {
       "get": {
         "summary": "Os benchmarks cadastrados",
-        "description": "Os benchmarks de cada subclasse com a vigência e a origem, mais as listas da tela: tipos, índices disponíveis e subclasses.",
+        "description": "Os benchmarks de cada subclasse com a vigência e a origem, mais as listas da tela: tipos, índices disponíveis e subclasses. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Performance"],
         "security": [
           {
@@ -28498,6 +28967,9 @@
           },
           "400": {
             "description": "Índice inválido, percentual ou spread faltando, ou vigência futura"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Subclasse não encontrada"
@@ -28565,6 +29037,9 @@
           "204": {
             "description": "Encerrado"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Não encontrado, ou já encerrado"
           }
@@ -28602,7 +29077,7 @@
     "/investment/compliance/overview": {
       "get": {
         "summary": "As bases e a última avaliação de cada uma",
-        "description": "Para cada base (subclasse, ou fundo inteiro quando o fundo está configurado assim): o perfil (configurado ou sugerido pelo tipo ANBIMA da ficha), a última execução com o resultado de cada regra (número, limite, situação, quem compõe a exposição), os avisos (ativo sem emissor, carteira maior que o PL da base, subclasse defasada) e quantos rompimentos estão abertos ou com exceção. Traz também os catálogos da tela: perfis, bases, tipos de regra, fontes, segmentos e métricas.",
+        "description": "Para cada base (subclasse, ou fundo inteiro quando o fundo está configurado assim): o perfil (configurado ou sugerido pelo tipo ANBIMA da ficha), a última execução com o resultado de cada regra (número, limite, situação, quem compõe a exposição), os avisos (ativo sem emissor, carteira maior que o PL da base, subclasse defasada) e quantos rompimentos estão abertos ou com exceção. Traz também os catálogos da tela: perfis, bases, tipos de regra, fontes, segmentos e métricas. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Enquadramento"],
         "security": [
           {
@@ -28637,7 +29112,7 @@
             "description": "Avaliado: `data`, `avaliadas`, `sem_carteira`, `novos`, `mantidos`, `resolvidos`"
           },
           "403": {
-            "description": "Sem a capacidade"
+            "description": "Sem a capacidade ou fora da gestora (FORA_DA_GESTORA)"
           }
         },
         "requestBody": {
@@ -28683,6 +29158,9 @@
           },
           "401": {
             "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         },
         "parameters": [
@@ -28719,6 +29197,9 @@
           "200": {
             "description": "OK"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Rompimento não encontrado"
           }
@@ -28749,6 +29230,9 @@
         "responses": {
           "202": {
             "description": "Pedido aberto: `pedido_id`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Rompimento não encontrado"
@@ -28810,6 +29294,9 @@
           },
           "401": {
             "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         },
         "parameters": [
@@ -28838,6 +29325,9 @@
           },
           "400": {
             "description": "Alvo inválido para o tipo, ou subclasse de outro fundo"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -28940,6 +29430,9 @@
           "204": {
             "description": "Encerrada"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Regra não encontrada"
           },
@@ -28980,7 +29473,7 @@
     "/investment/compliance/settings": {
       "get": {
         "summary": "A base e o perfil de cada fundo",
-        "description": "Para cada fundo: se está configurado, a base da avaliação (cada subclasse, ou o fundo inteiro) e o perfil das regras-modelo, com o perfil sugerido pelo tipo ANBIMA da ficha.",
+        "description": "Para cada fundo: se está configurado, a base da avaliação (cada subclasse, ou o fundo inteiro) e o perfil das regras-modelo, com o perfil sugerido pelo tipo ANBIMA da ficha. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Enquadramento"],
         "security": [
           {
@@ -29011,6 +29504,9 @@
         "responses": {
           "201": {
             "description": "Configurado: `id`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -29057,7 +29553,7 @@
     "/investment/liquidity/overview": {
       "get": {
         "summary": "Os fundos e a última avaliação de cada um",
-        "description": "Para cada fundo: os prazos do cadastro, o que falta nele, os resgates previstos (da captação lançada em Carteira › Movimentações) e a última execução com a curva, os degraus, a cobertura, a projeção do caixa, a pressão e os avisos. Traz também os catálogos da tela.",
+        "description": "Para cada fundo: os prazos do cadastro, o que falta nele, os resgates previstos (da captação lançada em Carteira › Movimentações) e a última execução com a curva, os degraus, a cobertura, a projeção do caixa, a pressão e os avisos. Traz também os catálogos da tela. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Liquidez"],
         "security": [
           {
@@ -29092,7 +29588,7 @@
             "description": "Avaliado: `data`, `avaliados`, `sem_carteira`, `sob_pressao`, `pendencias_de_cadastro`"
           },
           "403": {
-            "description": "Sem a capacidade"
+            "description": "Sem a capacidade ou fora da gestora (FORA_DA_GESTORA)"
           }
         },
         "requestBody": {
@@ -29139,6 +29635,9 @@
           "200": {
             "description": "OK"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado"
           }
@@ -29169,6 +29668,9 @@
         "responses": {
           "201": {
             "description": "Gravada: `id`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -29224,7 +29726,7 @@
     "/investment/liquidity/profiles": {
       "get": {
         "summary": "Os perfis de liquidez e as cotas das carteiras",
-        "description": "Os perfis informados à mão (giro diário médio e prazo de resgate) com a vigência, e as cotas de fundo e ações das carteiras mais recentes, com os fundos que as detêm, o giro e o prazo que valem e a origem de cada um (`cadastro` ou `manual`). O cadastro é a fonte: a ficha do instrumento (`giro_diario_medio`, `liquidacao_resgate_dias`, `contagem_prazos`) e, na cota de fundo cadastrado, o prazo do próprio fundo pelo CNPJ; o perfil manual é ajuste, campo a campo.",
+        "description": "Os perfis informados à mão (giro diário médio e prazo de resgate) com a vigência, e as cotas de fundo e ações das carteiras mais recentes, com os fundos que as detêm, o giro e o prazo que valem e a origem de cada um (`cadastro` ou `manual`). O cadastro é a fonte: a ficha do instrumento (`giro_diario_medio`, `liquidacao_resgate_dias`, `contagem_prazos`) e, na cota de fundo cadastrado, o prazo do próprio fundo pelo CNPJ; o perfil manual é ajuste, campo a campo. As cotas nas carteiras somam só os fundos das gestoras da pessoa; os perfis dos instrumentos são do cadastro e continuam abertos.",
         "tags": ["Gestão › Liquidez"],
         "security": [
           {
@@ -29631,6 +30133,9 @@
         "responses": {
           "200": {
             "description": "`atribuicao`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       },
@@ -29676,6 +30181,9 @@
           "200": {
             "description": "`atribuicao`"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Subclasse ou modelo não encontrado"
           },
@@ -29710,6 +30218,9 @@
         "responses": {
           "200": {
             "description": "`competencias`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -29757,6 +30268,9 @@
           "201": {
             "description": "`apuracao`"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "409": {
             "description": "Mês já apurado ou subclasse sem modelo"
           }
@@ -29797,6 +30311,9 @@
         "responses": {
           "200": {
             "description": "`apuracao`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -29844,6 +30361,9 @@
         "responses": {
           "200": {
             "description": "`periodos`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       }
@@ -29873,6 +30393,9 @@
         "responses": {
           "200": {
             "description": "`apuracao`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Apuração fechada"
@@ -29944,6 +30467,9 @@
           "400": {
             "description": "Linha calculada ou de outra apuração"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "409": {
             "description": "Apuração fechada"
           }
@@ -29975,6 +30501,9 @@
         "responses": {
           "200": {
             "description": "`apuracao`"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Já fechada"
@@ -30025,6 +30554,9 @@
           "200": {
             "description": "`apuracao`"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "409": {
             "description": "Já em rascunho"
           }
@@ -30034,7 +30566,7 @@
     "/investment/risk/overview": {
       "get": {
         "summary": "Os fundos e a última avaliação de cada um",
-        "description": "Para cada fundo, a última execução e o resumo da última Liquidez; o total da casa em cada cenário vigente, por classe de ativo (`casa[].por_classe_ativo`, com `classe_ativo`, `classe_ativo_nome` e `resultado`); os catálogos da tela (categorias de choque e métricas).",
+        "description": "Para cada fundo, a última execução e o resumo da última Liquidez; o total da casa em cada cenário vigente, por classe de ativo (`casa[].por_classe_ativo`, com `classe_ativo`, `classe_ativo_nome` e `resultado`); os catálogos da tela (categorias de choque e métricas). Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Risco"],
         "security": [
           {
@@ -30069,7 +30601,7 @@
             "description": "Avaliado: `data`, `avaliados`, `sem_carteira`, `cenarios`"
           },
           "403": {
-            "description": "Sem a capacidade"
+            "description": "Sem a capacidade ou fora da gestora (FORA_DA_GESTORA)"
           }
         },
         "requestBody": {
@@ -30108,6 +30640,9 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Fundo não encontrado"
@@ -30307,6 +30842,9 @@
               }
             }
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Fundo não encontrado (FUNDO_NAO_ENCONTRADO)",
             "content": {
@@ -30424,7 +30962,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_passivo (SEM_PERMISSAO)",
+            "description": "Sem a capacidade gerir_passivo (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -30507,7 +31045,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
           "403": {
-            "description": "Sem a capacidade gerir_passivo",
+            "description": "Sem a capacidade gerir_passivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           },
           "404": {
@@ -30596,7 +31134,7 @@
             }
           },
           "403": {
-            "description": "Sem a capacidade gerir_passivo",
+            "description": "Sem a capacidade gerir_passivo ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -30631,7 +31169,7 @@
     "/investment/liabilities/overview": {
       "get": {
         "summary": "As subclasses e a concentração de cotistas",
-        "description": "Para cada subclasse com carteira ou com cotista: as cotas e a cota da carteira mais recente até a data, os cotistas com papel e com posição, as cotas lançadas, a cobertura do cadastro e a concentração (maior, 5 maiores, HHI) sobre as cotas do fundo. Sem nomes.",
+        "description": "Para cada subclasse com carteira ou com cotista: as cotas e a cota da carteira mais recente até a data, os cotistas com papel e com posição, as cotas lançadas, a cobertura do cadastro e a concentração (maior, 5 maiores, HHI) sobre as cotas do fundo. Sem nomes. Só traz o que é das gestoras da pessoa (quem vê todas as gestoras vê tudo).",
         "tags": ["Gestão › Passivo"],
         "security": [
           {
@@ -30675,6 +31213,9 @@
           "200": {
             "description": "OK"
           },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
+          },
           "404": {
             "description": "Subclasse não encontrada"
           }
@@ -30716,6 +31257,9 @@
           },
           "400": {
             "description": "Papel inválido, fora da vigência, datas ou cota incoerentes"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "409": {
             "description": "Deixaria o cotista com cotas negativas"
@@ -30785,6 +31329,9 @@
         "responses": {
           "204": {
             "description": "Anulada"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "Não encontrada"
@@ -30894,6 +31441,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           }
         }
       },
@@ -30960,7 +31510,7 @@
             }
           },
           "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO)",
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -31023,6 +31573,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "PARECER_NAO_ENCONTRADO",
@@ -31089,7 +31642,7 @@
             }
           },
           "403": {
-            "description": "Só o gestor escreve o parecer (SEM_PERMISSAO)",
+            "description": "Só o gestor escreve o parecer (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -31154,7 +31707,7 @@
             }
           },
           "403": {
-            "description": "Só o gestor assina (SEM_PERMISSAO)",
+            "description": "Só o gestor assina (SEM_PERMISSAO) ou fora da gestora (FORA_DA_GESTORA)",
             "content": {
               "application/json": {
                 "schema": {
@@ -31235,6 +31788,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo, ou o recurso de um fundo, é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
             "description": "PARECER_NAO_ENCONTRADO",

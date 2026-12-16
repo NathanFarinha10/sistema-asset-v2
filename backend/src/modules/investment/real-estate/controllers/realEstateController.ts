@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express';
 import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   AdvanceProposalBody,
   CreateProposalBody,
@@ -147,6 +148,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
       date,
       knownAt: asOf.knownAt,
       today,
+      scope: await getManagerScope(req),
     });
     const byState = Object.fromEntries(COMMERCIAL_STATES.map((s) => [s, 0])) as Record<
       string,
@@ -479,7 +481,12 @@ export const listProposals: RequestHandler = async (req, res, next) => {
     const today = dayInSaoPaulo(now);
     const date = query.data ?? today;
     const asOf = asOfFromDates(date, query.conhecido, now);
-    const items = await realEstateService.proposals({ date, knownAt: asOf.knownAt, today });
+    const items = await realEstateService.proposals({
+      date,
+      knownAt: asOf.knownAt,
+      today,
+      scope: await getManagerScope(req),
+    });
     res.json({
       propostas: items.map((i) => ({
         ...presentProposal(i.proposal),

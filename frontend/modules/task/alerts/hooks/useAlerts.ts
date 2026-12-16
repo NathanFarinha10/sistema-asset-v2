@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { NotificationItem } from '@/shared/components/ui/NotificationBell';
 
 import type { Alert } from '../schemas/alert.schemas';
-import { getAlerts } from '../services/alert.service';
+import { actOnReminder, getAlerts, type ReminderAction } from '../services/alert.service';
 import {
   addRead,
   CLEARED_STORAGE_KEY,
@@ -51,6 +51,8 @@ export interface AlertsState {
   markAllRead: () => void;
   /** Esconde da lista os alertas já lidos. */
   clearRead: () => void;
+  /** Uma ação do alerta no sino (lembrete: adiar ou dispensar). */
+  actOnItem: (id: string, actionId: string) => Promise<void>;
 }
 
 /**
@@ -123,6 +125,16 @@ export function useAlerts(): AlertsState {
     });
   }, [alerts, read, cleared]);
 
+  /** O lembrete é do servidor: ler, adiar e dispensar valem em qualquer navegador. */
+  const remind = useCallback(
+    (id: string, action: ReminderAction) => {
+      const reminderId = alerts.find((alert) => alert.id === id)?.lembrete;
+      if (!reminderId) return Promise.resolve();
+      return actOnReminder(reminderId, action).then(refresh, refresh);
+    },
+    [alerts, refresh]
+  );
+
   const items = useMemo(() => toNotifications(alerts, read, cleared), [alerts, read, cleared]);
   const unreadCount = useMemo(() => items.filter((item) => !item.read).length, [items]);
 
@@ -132,8 +144,15 @@ export function useAlerts(): AlertsState {
     loading: status.loading,
     error: status.error,
     refresh,
-    markRead: (id) => mark([id]),
-    markAllRead: () => mark(alerts.map((alert) => alert.id)),
+    markRead: (id) => {
+      mark([id]);
+      if (alerts.find((alert) => alert.id === id)?.lido === false) void remind(id, 'ler');
+    },
+    markAllRead: () => {
+      mark(alerts.map((alert) => alert.id));
+      for (const alert of alerts) if (alert.lido === false) void remind(alert.id, 'ler');
+    },
     clearRead,
+    actOnItem: (id, actionId) => remind(id, actionId === 'adiar' ? 'adiar' : 'dispensar'),
   };
 }

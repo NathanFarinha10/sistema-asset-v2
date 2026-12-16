@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { domainEvents } from '@shared/events/domainEvents';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   ClassKindBody,
   CreateAccountBody,
@@ -13,6 +14,7 @@ import type {
   UpdateFundBody,
 } from '../schemas/fundSchemas';
 import { accountService } from '../services/accountService';
+import { fundScopeService } from '../services/fundScopeService';
 import { fundWriteService } from '../services/fundWriteService';
 import type { ClassPatch, FundPatch, Provider } from '../utils/fundEdit';
 
@@ -74,6 +76,11 @@ const toClassFees = (
 export const createFund: RequestHandler = async (req, res, next) => {
   try {
     const body = req.body as CreateFundBody;
+    // Quem não vê todas as gestoras só cria fundo numa gestora de que faz parte.
+    fundScopeService.assertManagerChoice(
+      await getManagerScope(req),
+      body.gestora ? body.gestora.cnpj : null,
+    );
     const id = await fundWriteService.create(
       {
         cnpj: body.cnpj,
@@ -98,6 +105,11 @@ export const createFund: RequestHandler = async (req, res, next) => {
 export const updateFund: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const body = req.body as UpdateFundBody;
+    // Trocar ou limpar a gestora também respeita o escopo (ausente não muda).
+    fundScopeService.assertManagerChoice(
+      await getManagerScope(req),
+      body.gestora === undefined ? undefined : (body.gestora?.cnpj ?? null),
+    );
     const result = await fundWriteService.update(
       req.params.id,
       toFundPatch(body),

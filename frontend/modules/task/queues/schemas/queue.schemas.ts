@@ -94,10 +94,32 @@ export const taskDocumentSchema = z.object({
 });
 export type TaskDocument = z.infer<typeof taskDocumentSchema>;
 
+/** A regra de lembrete da tarefa: quando avisar o responsável no sino. */
+export const taskReminderSchema = z.object({
+  id: z.string(),
+  tipo: z.enum(['antes_do_prazo', 'data_fixa']),
+  dias_uteis_antes: z.number().nullable(),
+  data: z.string().nullable(),
+  /** O dia em que o aviso passa a valer; nulo enquanto a tarefa não tem prazo. */
+  avisa_em: z.string().nullable(),
+  /** A regra em uma frase, escrita pela API. */
+  descricao: z.string(),
+  nota: z.string().nullable(),
+  criado_por: z.string().nullable(),
+  criado_em: z.string(),
+});
+export type TaskReminder = z.infer<typeof taskReminderSchema>;
+
+/** O que se pede ao criar o lembrete: N dias úteis antes do prazo, ou um dia fixo. */
+export type NewReminderPayload =
+  | { tipo: 'antes_do_prazo'; dias_uteis_antes: number; nota?: string | null }
+  | { tipo: 'data_fixa'; data: string; nota?: string | null };
+
 export const itemDetailResponseSchema = z.object({
   item: itemSchema.extend({
     referencia: z.unknown().nullable(),
     documentos: z.array(taskDocumentSchema),
+    lembretes: z.array(taskReminderSchema),
     eventos: z.array(
       z.object({
         tipo: z.string(),

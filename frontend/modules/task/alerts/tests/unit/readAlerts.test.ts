@@ -72,6 +72,31 @@ describe('alertas no sino', () => {
   });
 });
 
+describe('lembrete no sino', () => {
+  const reminder = alert({
+    id: 'lembrete:r1',
+    tipo: 'lembrete',
+    motivo: 'lembrete',
+    gravidade: 'media',
+    lembrete: 'r1',
+    lido: false,
+  });
+
+  it('traz as ações de adiar e dispensar, e só o lembrete as tem', () => {
+    const [withActions, plain] = toNotifications([reminder, alert()], [], []);
+    expect(withActions.kind).toBe('Lembrete');
+    expect(withActions.actions?.map((action) => action.id)).toEqual(['adiar', 'dispensar']);
+    expect(plain.actions).toBeUndefined();
+  });
+
+  it('o lido do servidor vale em qualquer navegador, sem depender do guardado', () => {
+    const [unread] = toNotifications([reminder], [], []);
+    const [read] = toNotifications([{ ...reminder, lido: true }], [], []);
+    expect(unread.read).toBe(false);
+    expect(read.read).toBe(true);
+  });
+});
+
 describe('limpar os lidos', () => {
   const a = alert({ id: 'a' });
   const b = alert({ id: 'b' });

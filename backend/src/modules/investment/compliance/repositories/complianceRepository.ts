@@ -518,11 +518,20 @@ export async function lastRuns() {
   return new Map(rows.map((r) => [r.scopeKey, r]));
 }
 
-export async function listBreaches(filter: { status?: string; fundId?: string }) {
+/** `fundIds` restringe aos fundos do escopo da pessoa (escopo por gestora); ausente = todos. */
+export async function listBreaches(filter: {
+  status?: string;
+  fundId?: string;
+  fundIds?: readonly string[];
+}) {
+  const byFund = [
+    ...(filter.fundId ? [{ fundId: filter.fundId }] : []),
+    ...(filter.fundIds ? [{ fundId: { in: [...filter.fundIds] } }] : []),
+  ];
   return prisma.complianceBreach.findMany({
     where: {
       ...(filter.status ? { status: filter.status } : {}),
-      ...(filter.fundId ? { fundId: filter.fundId } : {}),
+      ...(byFund.length > 0 ? { AND: byFund } : {}),
     },
     orderBy: [{ status: 'asc' }, { severity: 'desc' }, { firstDate: 'asc' }],
     take: 500,

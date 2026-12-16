@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { metric } from '@shared/domain/metrics';
 
@@ -16,7 +17,7 @@ export const getDay: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as DayQuery;
     const date = query.data ?? dayInSaoPaulo(new Date());
-    const d = await closingService.day(date);
+    const d = await closingService.day(date, await getManagerScope(req));
     const c = d.closing;
     res.json({
       dia: {
@@ -98,7 +99,7 @@ export const getUpcoming: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as UpcomingQuery;
     const date = query.data ?? dayInSaoPaulo(new Date());
-    const u = await closingService.upcoming(date, query.dias);
+    const u = await closingService.upcoming(date, query.dias, await getManagerScope(req));
     const fundName = (id: string) => u.labels.funds.get(id) ?? id;
     res.json({
       eventos: {

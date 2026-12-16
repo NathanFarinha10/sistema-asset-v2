@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { fundIdsInScope } from '@shared/database/managerScope';
+import { fundAllowed, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as assessments from '../repositories/creditAssessmentRepository';
@@ -9,7 +11,7 @@ import { CREDIT_ENGINE_VERSIONS, runCreditAssessment } from '../utils/creditAsse
 import { DEFAULT_CONFIGURATION, type CreditConfiguration } from '../utils/creditMethodology';
 import { simulateProvision } from '../utils/creditIndicators';
 import { scaleOfVehicle } from '../utils/creditProvision';
-import { exposureOf } from '../utils/creditView';
+import { exposureOf, fundIdOfCredit } from '../utils/creditView';
 import { stableStringify } from '../utils/stableJson';
 
 /**
@@ -97,7 +99,16 @@ export const creditAssessmentService = {
     by: string | null,
     options: { referenceDate?: string; knownAt?: Date } = {},
     now = new Date(),
+    scope?: ManagerScope,
   ) {
+    // A execução cobre as CCIs de todas as gestoras e fica gravada para a casa inteira.
+    if (scope && !scope.all) {
+      throw new AppError(
+        'A execução do motor de crédito cobre todas as gestoras: só quem vê todas pode rodá-la.',
+        403,
+        { code: 'FORA_DA_GESTORA' },
+      );
+    }
     const knownAt = options.knownAt ?? now;
     const methodology = await this.methodology(knownAt);
     const [rows, vehicles] = await Promise.all([
@@ -149,12 +160,18 @@ export const creditAssessmentService = {
    * Não grava nada: o estado é de quem chama. Opera sobre as CCIs que o sistema conhece hoje e a
    * metodologia vigente, e devolve, por grupo, as faixas que a régua do veículo oferece.
    */
-  async simulate(scenarios: Readonly<Record<string, string>>, knownAt = new Date()) {
+  async simulate(
+    scenarios: Readonly<Record<string, string>>,
+    knownAt = new Date(),
+    scope?: ManagerScope,
+  ) {
     const methodology = await this.methodology(knownAt);
-    const [rows, vehicles] = await Promise.all([
+    const [allRows, vehicles] = await Promise.all([
       repository.listCredits(knownAt),
       repository.vehiclesAt(knownAt),
     ]);
+    const allowed = scope ? await fundIdsInScope(scope) : null;
+    const rows = allRows.filter((row) => fundAllowed(allowed, fundIdOfCredit(row, vehicles)));
     const exposures = rows.map((row) => exposureOf(row, vehicles));
     const config = methodology.configuration;
     const simulation = simulateProvision(exposures, config, scenarios);
@@ -171,5 +188,35 @@ export const creditAssessmentService = {
   },
 
   latest: () => assessments.latestRun(),
-  list: (limit = 30) => assessments.listRuns(limit),
+
+  /**
+   * A execução mais recente como a pessoa pode vê-la: quem não vê todas as gestoras recebe só o
+   * resultado das CCIs dos fundos da sua gestora, e o resumo da carteira (que soma a casa inteira)
+   * fica de fora.
+   */
+  async latestInScope(scope: ManagerScope) {
+    const run = await assessments.latestRun();
+    if (!run) return null;
+    if (scope.all) return { run, results: run.results, summary: run.summary };
+    const knownAt = new Date(run.knownAt);
+    const [rows, vehicles, allowed] = await Promise.all([
+      repository.listCredits(knownAt),
+      repository.vehiclesAt(knownAt),
+      fundIdsInScope(scope),
+    ]);
+    const visible = new Set(
+      rows
+        .filter((row) => fundAllowed(allowed, fundIdOfCredit(row, vehicles)))
+        .map((row) => row.instrumentId),
+    );
+    return {
+      run,
+      results: run.results.filter((item) => visible.has(item.instrumentId)),
+      summary: null,
+    };
+  },
+
+  /** O histórico de execuções traz só o resumo da casa inteira: quem não vê todas não o recebe. */
+  list: (limit = 30, scope?: ManagerScope) =>
+    scope && !scope.all ? Promise.resolve([]) : assessments.listRuns(limit),
 };

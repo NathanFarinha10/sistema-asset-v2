@@ -1,4 +1,6 @@
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/liabilitiesRepository';
@@ -21,12 +23,14 @@ const br = (iso: string) => iso.split('-').reverse().join('/');
 const notFound = (what: string, code: string) =>
   new AppError(`${what} não encontrado.`, 404, { code });
 
-async function classSummaries(date: string, now: Date) {
-  const [list, portfolios, roles] = await Promise.all([
+/** `allowed` são os fundos do escopo por gestora; nulo é "todos" (nada a filtrar). */
+async function classSummaries(date: string, now: Date, allowed: ReadonlySet<string> | null) {
+  const [allClasses, portfolios, roles] = await Promise.all([
     repository.classes(now),
     repository.latestPortfolios(date),
     repository.shareholderRoles(),
   ]);
+  const list = filterByFund(allClasses, allowed, (c) => c.fundId);
   const movements = await repository.movementsOf({ classIds: list.map((c) => c.classId) });
   const byClass = new Map<string, typeof movements>();
   for (const m of movements) byClass.set(m.classId, [...(byClass.get(m.classId) ?? []), m]);
@@ -48,18 +52,29 @@ async function classSummaries(date: string, now: Date) {
 }
 
 export const liabilitiesService = {
-  /** As subclasses com carteira ou com cotista: cotas do fundo, cadastradas, cobertura e concentração. */
-  async overview(date: string | null, now = new Date()) {
+  /**
+   * As subclasses com carteira ou com cotista: cotas do fundo, cadastradas, cobertura e
+   * concentração. Escopo por gestora: só as subclasses dos fundos da pessoa.
+   */
+  async overview(scope: ManagerScope, date: string | null, now = new Date()) {
     const reference = date ?? dayInSaoPaulo(now);
-    return { date: reference, rows: await classSummaries(reference, now) };
+    const allowed = await fundIdsInScope(scope);
+    return { date: reference, rows: await classSummaries(reference, now, allowed) };
   },
 
   /** Uma subclasse: os cotistas (com nome, para quem pode ver) e as movimentações. */
-  async classDetail(classId: string, date: string | null, canSeeNames: boolean, now = new Date()) {
+  async classDetail(
+    scope: ManagerScope,
+    classId: string,
+    date: string | null,
+    canSeeNames: boolean,
+    now = new Date(),
+  ) {
     const reference = date ?? dayInSaoPaulo(now);
-    const all = await classSummaries(reference, now);
+    const all = await classSummaries(reference, now, null);
     const row = all.find((r) => r.cls.classId === classId);
     if (!row) throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
+    await assertFundsInScope(scope, [row.cls.fundId]);
     const roles = await repository.shareholderRoles([classId]);
     const people = canSeeNames
       ? await repository.people([
@@ -74,6 +89,7 @@ export const liabilitiesService = {
   },
 
   async createMovement(
+    scope: ManagerScope,
     input: {
       roleId: string;
       kind: MovementKind;
@@ -95,6 +111,8 @@ export const liabilitiesService = {
         { code: 'PAPEL_DE_COTISTA_INVALIDO' },
       );
     }
+    // O papel de cotista é de um fundo: fora da gestora da pessoa, 403 `FORA_DA_GESTORA`.
+    await assertFundsInScope(scope, [role.fundId]);
     const quotation = input.quotationDate;
     const start = role.validFrom.toISOString().slice(0, 10);
     const end = role.validTo ? role.validTo.toISOString().slice(0, 10) : null;
@@ -146,9 +164,17 @@ export const liabilitiesService = {
   },
 
   /** Anula: a movimentação continua no histórico, fora da posição. */
-  async annulMovement(id: string, reason: string, by: string | null, now = new Date()) {
+  async annulMovement(
+    scope: ManagerScope,
+    id: string,
+    reason: string,
+    by: string | null,
+    now = new Date(),
+  ) {
     const row = await repository.findMovement(id);
     if (!row) throw notFound('Movimentação', 'MOVIMENTACAO_NAO_ENCONTRADA');
+    // A movimentação é do fundo dela: fora da gestora da pessoa, 403 `FORA_DA_GESTORA`.
+    await assertFundsInScope(scope, [row.fundId]);
     if (row.annulledAt) {
       throw new AppError('A movimentação já está anulada.', 409, { code: 'JA_ANULADA' });
     }

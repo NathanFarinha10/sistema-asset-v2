@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { areaLabel, WORK_AREAS } from '@shared/domain/areas';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   CloseBody,
   CreateRequestBody,
@@ -33,9 +34,9 @@ const TASK_STATUS: Record<string, string> = {
 };
 
 /** As listas da tela (tipos de solicitante, canais, áreas). */
-export const getOptions: RequestHandler = async (_req, res, next) => {
+export const getOptions: RequestHandler = async (req, res, next) => {
   try {
-    const funds = await requestService.funds();
+    const funds = await requestService.funds(await getManagerScope(req));
     res.json({
       fundos: funds.map((f) => ({ id: f.fundId, nome: f.name })),
       solicitantes: REQUESTER_KINDS.map((k) => ({ codigo: k, nome: REQUESTER_KIND_LABELS[k] })),
@@ -50,7 +51,10 @@ export const getOptions: RequestHandler = async (_req, res, next) => {
 export const listRequests: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as ListQuery;
-    const { rows, funds, items, people, today } = await requestService.list(query.visao);
+    const { rows, funds, items, people, today } = await requestService.list(
+      query.visao,
+      await getManagerScope(req),
+    );
     res.json({
       hoje: today,
       solicitacoes: rows.map((r) => {
@@ -111,6 +115,7 @@ export const postRequest: RequestHandler = async (req, res, next) => {
         dueDate: b.prazo,
       },
       actor(req),
+      await getManagerScope(req),
     );
     res.status(201).json({ id: created.id });
   } catch (error) {
@@ -121,7 +126,8 @@ export const postRequest: RequestHandler = async (req, res, next) => {
 export const postTriage: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as TriageBody;
-    await requestService.triage(String(req.params.id), b.area, b.prazo);
+    const scope = await getManagerScope(req);
+    await requestService.triage(String(req.params.id), b.area, b.prazo, scope);
     res.status(204).end();
   } catch (error) {
     next(error);
@@ -131,7 +137,12 @@ export const postTriage: RequestHandler = async (req, res, next) => {
 export const postConvert: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as { pessoa_id: string | null };
-    const itemId = await requestService.convert(String(req.params.id), b.pessoa_id, actor(req));
+    const itemId = await requestService.convert(
+      String(req.params.id),
+      b.pessoa_id,
+      actor(req),
+      await getManagerScope(req),
+    );
     res.status(201).json({ tarefa_id: itemId });
   } catch (error) {
     next(error);
@@ -141,7 +152,13 @@ export const postConvert: RequestHandler = async (req, res, next) => {
 export const postClose: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as CloseBody;
-    await requestService.close(String(req.params.id), b.situacao, b.resposta, actor(req));
+    await requestService.close(
+      String(req.params.id),
+      b.situacao,
+      b.resposta,
+      actor(req),
+      await getManagerScope(req),
+    );
     res.status(204).end();
   } catch (error) {
     next(error);

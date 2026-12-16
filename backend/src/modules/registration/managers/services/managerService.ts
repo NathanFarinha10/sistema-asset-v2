@@ -1,4 +1,5 @@
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
@@ -18,6 +19,7 @@ import {
   resolveOfficerRole,
   type OfficerRoleChoice,
 } from '../utils/managerRules';
+import { managersInScope } from '../utils/managerScope';
 
 /**
  * Cadastro › Gestoras (27/11/2026): a ficha das gestoras dos fundos internos do grupo. A gestora
@@ -56,14 +58,16 @@ export interface ListFilter {
 }
 
 export const managerService = {
-  async list(filter: ListFilter, now = new Date()) {
+  /** A lista traz só as gestoras de que a pessoa é membro (escopo por gestora; todas, para quem vê todas). */
+  async list(filter: ListFilter, scope: ManagerScope, now = new Date()) {
     const today = dayInSaoPaulo(now);
-    const [units, profiles, officers, documents] = await Promise.all([
+    const [allUnits, profiles, officers, documents] = await Promise.all([
       repository.managerUnits(),
       repository.currentProfiles(),
       repository.openOfficers(),
       repository.activeDocumentValidities(),
     ]);
+    const units = managersInScope(allUnits, scope);
     const funds = await repository.fundsOfManagers(
       units.map((u) => u.cnpj).filter((cnpj): cnpj is string => Boolean(cnpj)),
     );

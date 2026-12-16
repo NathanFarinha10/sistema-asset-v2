@@ -1,4 +1,6 @@
+import { assertFundsInScope, fundIdsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { fundAllowed, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/movementRepository';
@@ -27,12 +29,17 @@ const label = (kind: 'compra' | 'venda') => (kind === 'compra' ? 'Compra' : 'Ven
  * sempre com motivo.
  */
 export const movementService = {
-  async createBoleta(body: CreateBoletaBody, userId: string, now: Date) {
+  /**
+   * Escopo por gestora: a boleta é do fundo da subclasse; fora da gestora da pessoa, 403
+   * `FORA_DA_GESTORA`.
+   */
+  async createBoleta(scope: ManagerScope, body: CreateBoletaBody, userId: string, now: Date) {
     if (body.data_operacao > dayInSaoPaulo(now)) {
       reject('A data da operação não pode ser futura.', 'DATA_FUTURA');
     }
     const fundClass = await repository.findClass(body.classe_id);
     if (!fundClass) reject('Subclasse não encontrada.', 'CLASSE_NAO_ENCONTRADA', 404);
+    await assertFundsInScope(scope, [fundClass.fundId]);
     const instrument = await repository.findInstrument(body.instrumento_id);
     if (!instrument) reject('Ativo não encontrado no cadastro.', 'ATIVO_NAO_ENCONTRADO', 404);
     const name = instrument.versions[0]?.name ?? 'ativo';
@@ -63,9 +70,16 @@ export const movementService = {
    * A boleta cumprida por uma movimentação ou cancelada não se edita; a que uma operação da esteira
    * já usa não muda de tipo, de subclasse nem de ativo.
    */
-  async editBoleta(id: string, body: EditBoletaBody, userId: string, now: Date) {
+  async editBoleta(
+    scope: ManagerScope,
+    id: string,
+    body: EditBoletaBody,
+    userId: string,
+    now: Date,
+  ) {
     const boleta = await repository.findBoletaForEdit(id);
     if (!boleta) reject('Boleta não encontrada.', 'BOLETA_NAO_ENCONTRADA', 404);
+    await assertFundsInScope(scope, [boleta.fundId]);
     if (boleta.status === 'cancelada') {
       reject('Uma boleta cancelada não se edita.', 'BOLETA_CANCELADA', 409);
     }
@@ -139,6 +153,8 @@ export const movementService = {
     if (changes.fields.includes('classe_id')) {
       const fundClass = await repository.findClass(after.classe_id);
       if (!fundClass) reject('Subclasse não encontrada.', 'CLASSE_NAO_ENCONTRADA', 404);
+      // Mudar a boleta de subclasse não a leva para um fundo de fora da gestora da pessoa.
+      await assertFundsInScope(scope, [fundClass.fundId]);
       fundId = fundClass.fundId;
     }
     if (changes.fields.includes('instrumento_id')) {
@@ -173,16 +189,17 @@ export const movementService = {
     return { campos: changes.fields };
   },
 
-  async revisions(id: string) {
-    if (!(await repository.findBoleta(id))) {
-      reject('Boleta não encontrada.', 'BOLETA_NAO_ENCONTRADA', 404);
-    }
+  async revisions(scope: ManagerScope, id: string) {
+    const boleta = await repository.findBoleta(id);
+    if (!boleta) reject('Boleta não encontrada.', 'BOLETA_NAO_ENCONTRADA', 404);
+    await assertFundsInScope(scope, [boleta.fundId]);
     return repository.listRevisions(id);
   },
 
-  async cancelBoleta(id: string, reason: string, userId: string, now: Date) {
+  async cancelBoleta(scope: ManagerScope, id: string, reason: string, userId: string, now: Date) {
     const boleta = await repository.findBoleta(id);
     if (!boleta) reject('Boleta não encontrada.', 'BOLETA_NAO_ENCONTRADA', 404);
+    await assertFundsInScope(scope, [boleta.fundId]);
     if (boleta.status === 'cancelada') {
       reject('Esta boleta já foi cancelada.', 'BOLETA_CANCELADA', 409);
     }
@@ -199,9 +216,20 @@ export const movementService = {
     return { cancelada: true };
   },
 
-  list(query: ListMovementsQuery) {
+  /**
+   * O histórico de movimentações. Escopo por gestora: só as dos fundos da pessoa. Com `fundo_id`, o
+   * fundo de fora é recusado na rota (403); aqui, por segurança, ele resultaria em lista vazia.
+   */
+  async list(scope: ManagerScope, query: ListMovementsQuery) {
+    const allowed = await fundIdsInScope(scope);
+    let fundIds: string[] | undefined;
+    if (query.fundo_id) {
+      fundIds = fundAllowed(allowed, query.fundo_id) ? [query.fundo_id] : [];
+    } else if (allowed) {
+      fundIds = [...allowed];
+    }
     return repository.listMovements({
-      fundId: query.fundo_id,
+      fundIds,
       classId: query.classe_id,
       instrumentId: query.instrumento_id,
       from: query.de,
@@ -211,9 +239,10 @@ export const movementService = {
     });
   },
 
-  async annul(id: string, reason: string, userId: string, now: Date) {
+  async annul(scope: ManagerScope, id: string, reason: string, userId: string, now: Date) {
     const movement = await repository.findMovement(id);
     if (!movement) reject('Movimentação não encontrada.', 'MOVIMENTACAO_NAO_ENCONTRADA', 404);
+    await assertFundsInScope(scope, [movement.fundId]);
     if (movement.annulledAt) reject('Esta movimentação já foi anulada.', 'JA_ANULADA', 409);
     if ((await repository.annulMovement(id, userId, reason, now)) !== 1) {
       reject('A movimentação mudou de situação. Atualize a tela.', 'MOVIMENTACAO_MUDOU', 409);

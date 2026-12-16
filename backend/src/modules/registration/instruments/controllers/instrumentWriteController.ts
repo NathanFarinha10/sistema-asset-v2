@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   CreateInstrumentBody,
   IdentifierBody,
@@ -88,7 +89,7 @@ export const endIdentifier: RequestHandler<{ id: string; identifierId: string }>
 /** A ficha de edição: identificadores com id, histórico, onde é usado e uniões. */
 export const getRecord: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const r = await instrumentWriteService.record(req.params.id);
+    const r = await instrumentWriteService.record(req.params.id, await getManagerScope(req));
     const who = (id: string | null, people: Map<string, string>) =>
       id ? (people.get(id) ?? null) : null;
     res.json({

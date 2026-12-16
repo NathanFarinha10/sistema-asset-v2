@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { metric } from '@shared/domain/metrics';
@@ -42,6 +43,7 @@ export const getHouse: RequestHandler = async (req, res, next) => {
       date: query.data,
       knownAt: asOf.knownAt,
       manager: query.gestora,
+      scope: await getManagerScope(req),
     });
     if (!h) {
       res.json({ visao: null });
@@ -162,6 +164,7 @@ export const getHouseEvolution: RequestHandler = async (req, res, next) => {
       date: query.data,
       knownAt: asOf.knownAt,
       manager: query.gestora,
+      scope: await getManagerScope(req),
     });
     if (!e) {
       res.json({ evolucao: null });

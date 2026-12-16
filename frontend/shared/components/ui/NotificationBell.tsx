@@ -18,6 +18,8 @@ export interface NotificationItem {
   href: string;
   severity: NotificationSeverity;
   read: boolean;
+  /** Ações sobre o aviso, ao lado do texto (Adiar, Dispensar…); quem usa o sino as executa. */
+  actions?: { id: string; label: string }[];
 }
 
 export interface NotificationBellProps {
@@ -31,6 +33,8 @@ export interface NotificationBellProps {
   onOpenChange?: (open: boolean) => void;
   /** Escolheu um alerta: a tela marca como lido e navega. */
   onOpenItem: (item: NotificationItem) => void;
+  /** Escolheu uma das ações do aviso. */
+  onItemAction?: (item: NotificationItem, actionId: string) => void;
   onMarkAllRead: () => void;
   /** Esconde da lista os alertas já lidos, para ela não ficar longa. */
   onClearRead: () => void;
@@ -61,6 +65,7 @@ export function NotificationBell({
   error = null,
   onOpenChange,
   onOpenItem,
+  onItemAction,
   onMarkAllRead,
   onClearRead,
   className,
@@ -212,6 +217,21 @@ export function NotificationBell({
                         <span className="tnum text-caption text-ink-secondary">{item.detail}</span>
                       </span>
                     </Link>
+                    {item.actions && item.actions.length > 0 && onItemAction ? (
+                      <div className="-mt-1 flex flex-wrap items-center pr-4 pb-2 pl-9">
+                        {item.actions.map((action) => (
+                          <Button
+                            key={action.id}
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`${action.label}: ${item.title}`}
+                            onClick={() => onItemAction(item, action.id)}
+                          >
+                            {action.label}
+                          </Button>
+                        ))}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

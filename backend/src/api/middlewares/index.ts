@@ -1,9 +1,10 @@
-export { attachManagerScope } from './attachManagerScope';
+export { attachManagerScope, getManagerScope } from './attachManagerScope';
 export { authenticate } from './authenticate';
 export { authorize } from './authorize';
 export { corsMiddleware } from './cors';
 export { csrfOriginGuard } from './csrfOriginGuard';
 export { errorHandler } from './errorHandler';
+export { guardFundScope } from './guardFundScope';
 export { notFoundHandler } from './notFoundHandler';
 export { requireCapability } from './requireCapability';
 export { uploadSingleFile } from './uploadSingleFile';

@@ -1,4 +1,6 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { describeAssetClass } from '@shared/domain/assetClassResolution';
+import { restrictFundIds, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import { monthEndDates } from '@shared/domain/calendar';
@@ -8,6 +10,14 @@ import { exposureByAssetClass } from '../utils/assetClassExposure';
 import { summarizeHoldings } from '../utils/holdings';
 import { latestPositionIdsAt } from '../utils/latestPositions';
 import { positionEvolution } from '../utils/positionEvolution';
+
+/**
+ * Os fundos que a consulta alcança: o pedido (se houver) recortado pelo escopo por gestora da
+ * pessoa. Sem `scope` (uso interno, sem requisição) vale o pedido como veio.
+ */
+async function reachableFunds(requested: string[] | undefined, scope: ManagerScope | undefined) {
+  return restrictFundIds(requested, scope ? await fundIdsInScope(scope) : null);
+}
 
 /** Sem acento e em minúsculas, para a busca achar "Imobiliário" digitando "imobiliario". */
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -36,12 +46,17 @@ export const assetService = {
    * A exposição própria de cada classe de ativo na data, da casa ou dos fundos de `fundIds`
    * (Gestão › Gestoras).
    */
-  async byAssetClass(params: { date: string; knownAt: Date; fundIds?: string[] }) {
+  async byAssetClass(params: {
+    date: string;
+    knownAt: Date;
+    fundIds?: string[];
+    scope?: ManagerScope;
+  }) {
     const { holdings, unmatched } = await repository.latestLines(
       params.date,
       params.knownAt,
       undefined,
-      params.fundIds,
+      await reachableFunds(params.fundIds, params.scope),
     );
     const [info, inputs] = await Promise.all([
       repository.instruments([...new Set(holdings.map((h) => h.instrumentId))]),
@@ -72,8 +87,17 @@ export const assetService = {
    * `fundIds`: a mesma conta da exposição do dia, repetida por data (cada data usa a carteira
    * vigente de cada classe até ela).
    */
-  async classEvolution(params: { date: string; knownAt: Date; fundIds?: string[] }) {
-    const positions = await repository.positionsUpTo(params.date, params.knownAt, params.fundIds);
+  async classEvolution(params: {
+    date: string;
+    knownAt: Date;
+    fundIds?: string[];
+    scope?: ManagerScope;
+  }) {
+    const positions = await repository.positionsUpTo(
+      params.date,
+      params.knownAt,
+      await reachableFunds(params.fundIds, params.scope),
+    );
     if (positions.length === 0) return { dates: [], series: [] };
     const first = positions.reduce((min, p) => (p.date < min ? p.date : min), positions[0].date);
     const dates = monthEndDates(first, params.date);
@@ -111,8 +135,13 @@ export const assetService = {
     return { dates, series };
   },
 
-  async list(params: { date: string; knownAt: Date; search?: string }) {
-    const { holdings, unmatched } = await repository.latestLines(params.date, params.knownAt);
+  async list(params: { date: string; knownAt: Date; search?: string; scope?: ManagerScope }) {
+    const { holdings, unmatched } = await repository.latestLines(
+      params.date,
+      params.knownAt,
+      undefined,
+      await reachableFunds(undefined, params.scope),
+    );
     const [info, inputs] = await Promise.all([
       repository.instruments([...new Set(holdings.map((h) => h.instrumentId))]),
       repository.assetClassInputs(),
@@ -134,14 +163,23 @@ export const assetService = {
    * A evolução da posição de um ativo mês a mês até a data: valor, quantidade, PU médio e a
    * variação dividida em efeito de quantidade e efeito de preço (`positionEvolution`).
    */
-  async evolution(params: { instrumentId: string; date: string; knownAt: Date }) {
+  async evolution(params: {
+    instrumentId: string;
+    date: string;
+    knownAt: Date;
+    scope?: ManagerScope;
+  }) {
     const info = await repository.instruments([params.instrumentId]);
     if (!info.get(params.instrumentId)) {
       throw new AppError('Ativo não encontrado no cadastro.', 404, {
         code: 'ATIVO_NAO_ENCONTRADO',
       });
     }
-    const positions = await repository.positionsUpTo(params.date, params.knownAt);
+    const positions = await repository.positionsUpTo(
+      params.date,
+      params.knownAt,
+      await reachableFunds(undefined, params.scope),
+    );
     const lines = await repository.linesOfInstrument(
       positions.map((p) => p.id),
       params.instrumentId,
@@ -155,7 +193,12 @@ export const assetService = {
   },
 
   /** Um ativo: o cadastro de hoje e cada classe que o detém, com a carteira. */
-  async detail(params: { instrumentId: string; date: string; knownAt: Date }) {
+  async detail(params: {
+    instrumentId: string;
+    date: string;
+    knownAt: Date;
+    scope?: ManagerScope;
+  }) {
     const info = await repository.instruments([params.instrumentId]);
     const instrument = info.get(params.instrumentId);
     if (!instrument) {
@@ -167,6 +210,7 @@ export const assetService = {
       params.date,
       params.knownAt,
       params.instrumentId,
+      await reachableFunds(undefined, params.scope),
     );
     const [summary] = summarizeHoldings(holdings);
     const [names, inputs] = await Promise.all([

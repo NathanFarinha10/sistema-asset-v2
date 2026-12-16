@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { InstrumentSnapshot } from '../repositories/instrumentRepository';
 import type {
   InstrumentDetailQuery,
@@ -104,7 +105,11 @@ export const listUnionProposals: RequestHandler = async (req, res, next) => {
 export const getLineDraft: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as LineDraftQuery;
-    const { line, draft } = await lineDraftService.fromLine(query.carteira, query.linha);
+    const { line, draft } = await lineDraftService.fromLine(
+      query.carteira,
+      query.linha,
+      await getManagerScope(req),
+    );
     res.json({
       rascunho: {
         nome: draft.name,

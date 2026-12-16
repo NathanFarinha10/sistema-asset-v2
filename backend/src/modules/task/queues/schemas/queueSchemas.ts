@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { isValidArea } from '@shared/domain/areas';
 import { recurrenceRuleSchema } from '@shared/domain/recurrence';
+import { MAX_BUSINESS_DAYS_BEFORE } from '@shared/domain/reminders';
 
 const area = z.string().refine(isValidArea, { message: 'Área inválida' });
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
@@ -49,6 +50,28 @@ export const withdrawDocumentBodySchema = z.object({
 });
 export type WithdrawDocumentBody = z.output<typeof withdrawDocumentBodySchema>;
 export const recurrenceIdParamsSchema = z.object({ id: z.uuid('Identificador inválido') });
+export const reminderIdParamsSchema = z.object({
+  reminderId: z.uuid('Informe um id de lembrete válido'),
+});
+
+/**
+ * A regra de lembrete da tarefa: N dias úteis antes do prazo, ou um dia fixo. Quem recebe é o
+ * responsável da tarefa na hora em que o aviso vale.
+ */
+const reminderNote = z.string().trim().max(300).nullable().optional();
+export const createReminderBodySchema = z.discriminatedUnion('tipo', [
+  z.object({
+    tipo: z.literal('antes_do_prazo'),
+    dias_uteis_antes: z
+      .number({ message: 'Informe quantos dias úteis antes do prazo' })
+      .int('Use um número inteiro de dias')
+      .min(0, 'Use zero ou mais dias úteis')
+      .max(MAX_BUSINESS_DAYS_BEFORE, `Use até ${MAX_BUSINESS_DAYS_BEFORE} dias úteis`),
+    nota: reminderNote,
+  }),
+  z.object({ tipo: z.literal('data_fixa'), data: isoDay, nota: reminderNote }),
+]);
+export type CreateReminderBody = z.output<typeof createReminderBodySchema>;
 
 export const createItemBodySchema = z.object({
   titulo: z.string().trim().min(3, 'O título tem pelo menos 3 caracteres').max(200),

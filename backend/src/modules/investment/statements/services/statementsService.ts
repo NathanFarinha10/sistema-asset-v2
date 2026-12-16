@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { assertFundsInScope } from '@shared/database/managerScope';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/statementsRepository';
@@ -55,15 +57,19 @@ function assertValidTemplate(lines: readonly LineDef[]) {
   }
 }
 
-async function requireClass(classId: string) {
+/** A subclasse existe e é de um fundo do escopo por gestora (senão, 404 ou 403 `FORA_DA_GESTORA`). */
+async function requireClass(scope: ManagerScope, classId: string) {
   const row = await repository.classOf(classId);
   if (!row) throw notFound('Subclasse', 'CLASSE_NAO_ENCONTRADA');
+  await assertFundsInScope(scope, [row.fundId]);
   return row;
 }
 
-async function requireEntry(id: string) {
+/** A apuração existe e é de um fundo do escopo por gestora (senão, 404 ou 403 `FORA_DA_GESTORA`). */
+async function requireEntry(scope: ManagerScope, id: string) {
   const entry = await repository.findEntryById(id);
   if (!entry) throw notFound('Apuração', 'APURACAO_NAO_ENCONTRADA');
+  await assertFundsInScope(scope, [entry.fundId]);
   return entry;
 }
 
@@ -170,13 +176,19 @@ export const statementsService = {
 
   /* --------------------------------- atribuição --------------------------------- */
 
-  async assignment(classId: string) {
-    await requireClass(classId);
+  async assignment(scope: ManagerScope, classId: string) {
+    await requireClass(scope, classId);
     return repository.currentAssignment(classId);
   },
 
-  async assign(classId: string, templateId: string, by: string | null, now = new Date()) {
-    await requireClass(classId);
+  async assign(
+    scope: ManagerScope,
+    classId: string,
+    templateId: string,
+    by: string | null,
+    now = new Date(),
+  ) {
+    await requireClass(scope, classId);
     const template = await this.template(templateId);
     if (template.endedAt) {
       throw new AppError('O modelo está encerrado.', 409, { code: 'MODELO_ENCERRADO' });
@@ -188,8 +200,8 @@ export const statementsService = {
   /* ---------------------------------- apurações ---------------------------------- */
 
   /** As competências da subclasse: as com carteira, as já apuradas e o mês corrente. */
-  async periods(classId: string, now = new Date()) {
-    await requireClass(classId);
+  async periods(scope: ManagerScope, classId: string, now = new Date()) {
+    await requireClass(scope, classId);
     const [months, heads] = await Promise.all([
       repository.portfolioMonths(classId),
       repository.entryHeads(classId),
@@ -207,8 +219,8 @@ export const statementsService = {
     return { rows, people };
   },
 
-  async entry(classId: string, period: string) {
-    await requireClass(classId);
+  async entry(scope: ManagerScope, classId: string, period: string) {
+    await requireClass(scope, classId);
     const entry = await repository.findEntry(classId, period);
     if (!entry) return null;
     const people = await repository.userNames([
@@ -221,8 +233,8 @@ export const statementsService = {
   },
 
   /** Abre a apuração do mês: as linhas do modelo da subclasse, com a sugestão calculada na data. */
-  async startEntry(classId: string, period: string, by: string | null) {
-    const cls = await requireClass(classId);
+  async startEntry(scope: ManagerScope, classId: string, period: string, by: string | null) {
+    const cls = await requireClass(scope, classId);
     if (await repository.findEntry(classId, period)) {
       throw new AppError('Este mês já tem apuração.', 409, { code: 'APURACAO_JA_EXISTE' });
     }
@@ -247,12 +259,12 @@ export const statementsService = {
       lines: materializeLines(template.lines, auto),
       by,
     });
-    return this.entry(classId, period);
+    return this.entry(scope, classId, period);
   },
 
   /** Recalcula a sugestão: a linha que ninguém editou acompanha; a editada só atualiza a sugestão. */
-  async recalculate(entryId: string, by: string | null, now = new Date()) {
-    const entry = await requireEntry(entryId);
+  async recalculate(scope: ManagerScope, entryId: string, by: string | null, now = new Date()) {
+    const entry = await requireEntry(scope, entryId);
     if (entry.status === 'fechado') throw closedError();
     const auto = await autoValuesOf(entry.classId, entry.period);
     const next = refreshAuto(entry.lines, auto);
@@ -270,17 +282,18 @@ export const statementsService = {
       ];
     });
     await repository.saveLines(entryId, changed, { action: 'recalculada', by }, now);
-    return this.entry(entry.classId, entry.period);
+    return this.entry(scope, entry.classId, entry.period);
   },
 
   /** Grava os valores e as notas das linhas digitadas (só em rascunho). */
   async saveLines(
+    scope: ManagerScope,
     entryId: string,
     input: { id: string; value: number; note: string | null }[],
     by: string | null,
     now = new Date(),
   ) {
-    const entry = await requireEntry(entryId);
+    const entry = await requireEntry(scope, entryId);
     if (entry.status === 'fechado') throw closedError();
     const own = new Map(entry.lines.map((l) => [l.id, l]));
     const rows = input.map((row) => {
@@ -303,25 +316,31 @@ export const statementsService = {
       };
     });
     await repository.saveLines(entryId, rows, { action: 'editada', by }, now);
-    return this.entry(entry.classId, entry.period);
+    return this.entry(scope, entry.classId, entry.period);
   },
 
-  async close(entryId: string, by: string | null, now = new Date()) {
-    const entry = await requireEntry(entryId);
+  async close(scope: ManagerScope, entryId: string, by: string | null, now = new Date()) {
+    const entry = await requireEntry(scope, entryId);
     if (entry.status === 'fechado') {
       throw new AppError('A apuração já está fechada.', 409, { code: 'APURACAO_FECHADA' });
     }
     await repository.setStatus(entryId, 'fechado', by, now, null);
-    return this.entry(entry.classId, entry.period);
+    return this.entry(scope, entry.classId, entry.period);
   },
 
-  async reopen(entryId: string, reason: string, by: string | null, now = new Date()) {
-    const entry = await requireEntry(entryId);
+  async reopen(
+    scope: ManagerScope,
+    entryId: string,
+    reason: string,
+    by: string | null,
+    now = new Date(),
+  ) {
+    const entry = await requireEntry(scope, entryId);
     if (entry.status === 'rascunho') {
       throw new AppError('A apuração já está em rascunho.', 409, { code: 'APURACAO_EM_RASCUNHO' });
     }
     await repository.setStatus(entryId, 'rascunho', by, now, reason);
-    return this.entry(entry.classId, entry.period);
+    return this.entry(scope, entry.classId, entry.period);
   },
 
   /* --------------------------------- consolidação --------------------------------- */
@@ -330,8 +349,13 @@ export const statementsService = {
    * Consolida as apurações **fechadas** do ano por mês, trimestre, semestre ou ano. DRE e fluxo
    * somam; o balanço é o do último mês. O período diz quantos meses fechados o compõem.
    */
-  async consolidation(classId: string, granularity: Granularity, year: number) {
-    await requireClass(classId);
+  async consolidation(
+    scope: ManagerScope,
+    classId: string,
+    granularity: Granularity,
+    year: number,
+  ) {
+    await requireClass(scope, classId);
     const closed = await repository.closedEntries(classId, year);
     const groups = new Map<string, typeof closed>();
     for (const entry of closed) {

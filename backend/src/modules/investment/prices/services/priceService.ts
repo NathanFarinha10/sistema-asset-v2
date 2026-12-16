@@ -1,6 +1,8 @@
 import { openApprovalRequest, pendingApprovalKeys } from '@shared/database/approvalRequests';
+import { fundIdsInScope } from '@shared/database/managerScope';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { fundAllowed, type ManagerScope } from '@shared/domain/managerScope';
 import { addDays } from '@shared/domain/liquidity/cashProjection';
 import {
   checkPrice,
@@ -58,14 +60,22 @@ async function checkAll(instrumentIds: string[], date: string) {
 }
 
 export const priceService = {
-  /** Os ativos das carteiras no dia, com o preço escolhido e o que chama atenção. */
-  async overview(date: string | null, now = new Date()) {
+  /**
+   * Os ativos das carteiras no dia, com o preço escolhido e o que chama atenção. Com `scope`, só as
+   * carteiras dos fundos das gestoras da pessoa entram (quem detém, quanto vale, quantos ativos);
+   * o preço de cada ativo continua sendo dado de mercado, escolhido pela hierarquia das fontes.
+   */
+  async overview(date: string | null, now = new Date(), scope?: ManagerScope) {
     const day = date ?? dayInSaoPaulo(now);
-    const [portfolios, labels, pending] = await Promise.all([
+    const [allPortfolios, labels, pending, allowed] = await Promise.all([
       repository.latestPortfolios(day),
       repository.classes(),
       pendingApprovalKeys(MANUAL_PRICE_REQUEST),
+      scope ? fundIdsInScope(scope) : Promise.resolve(null),
     ]);
+    const portfolios = allPortfolios.filter((p) =>
+      fundAllowed(allowed, labels.find((l) => l.classId === p.classId)?.fundId ?? null),
+    );
     const holdings = new Map<string, PricedRow['holders']>();
     let unmatched = { count: 0, value: 0 };
     for (const p of portfolios) {
@@ -128,12 +138,22 @@ export const priceService = {
     };
   },
 
-  /** Um ativo: as observações da janela, por data e fonte, e os preços manuais. */
-  async instrument(instrumentId: string, date: string | null, now = new Date()) {
+  /**
+   * Um ativo: as observações da janela, por data e fonte, e os preços manuais. O preço é dado de
+   * mercado e fica aberto; o que o amarra a um fundo (qual fundo, qual subclasse e a carteira de
+   * onde foi lido) só aparece se o fundo for de uma gestora da pessoa.
+   */
+  async instrument(
+    instrumentId: string,
+    date: string | null,
+    now = new Date(),
+    scope?: ManagerScope,
+  ) {
     const day = date ?? dayInSaoPaulo(now);
     if (!(await repository.instrumentExists(instrumentId))) {
       throw new AppError('Ativo não encontrado.', 404, { code: 'ATIVO_NAO_ENCONTRADO' });
     }
+    const allowed = scope ? await fundIdsInScope(scope) : null;
     const [{ infos, house, byInstrument }, labels, manual, pendingAnnul] = await Promise.all([
       checkAll([instrumentId], day),
       repository.classes(),
@@ -154,6 +174,9 @@ export const priceService = {
       houseFund: house.has(instrumentId),
       observations: observations.map((o) => {
         const label = o.classId ? labels.find((l) => l.classId === o.classId) : undefined;
+        if (o.classId && !fundAllowed(allowed, label?.fundId ?? null)) {
+          return { ...o, classId: null, ref: null, fundName: null, className: null };
+        }
         return { ...o, fundName: label?.fundName ?? null, className: label?.className ?? null };
       }),
       manual,

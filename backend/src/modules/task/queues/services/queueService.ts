@@ -8,6 +8,7 @@ import {
   type ManagerScope,
 } from '@shared/domain/managerScope';
 import { nextOccurrence, type RecurrenceRule } from '@shared/domain/recurrence';
+import { reminderProblem, reminderSummary, type ReminderKind } from '@shared/domain/reminders';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
@@ -25,8 +26,10 @@ import { pendenciesFromLoadReports, type LoadFinding } from '../utils/fromLoadRe
 import {
   applyAction,
   canManageDocuments,
+  canManageReminders,
   canWithdrawDocument,
   isManager,
+  isOpen,
   orderQueue,
   queueMilestones,
   queueSummary,
@@ -203,7 +206,10 @@ export const queueService = {
     assertItemInScope(scope, item);
     // Quem enviou e quem retirou cada documento, pelo nome.
     const userIds = [
-      ...new Set(item.documents.flatMap((d) => [d.createdBy, d.withdrawnBy])),
+      ...new Set([
+        ...item.documents.flatMap((d) => [d.createdBy, d.withdrawnBy]),
+        ...item.reminders.map((r) => r.createdBy),
+      ]),
     ].filter((userId): userId is string => userId !== null);
     return {
       ...item,
@@ -304,6 +310,86 @@ export const queueService = {
       now,
     });
     return this.detail(doc.itemId, actor.scope);
+  },
+
+  /**
+   * Cria a regra de lembrete da tarefa (16/12/2026): N dias úteis antes do prazo ou uma data fixa.
+   * Só de tarefa aberta. O aviso vai ao responsável no sino, na hora em que a regra vale.
+   */
+  async addReminder(
+    itemId: string,
+    input: repository.ReminderDraft,
+    actor: ScopedActor,
+    now = new Date(),
+  ) {
+    const item = await repository.findItem(itemId);
+    if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
+    assertItemInScope(actor.scope, item);
+    await this.assertCanManageReminders(item, actor);
+    if (!isOpen(toState(item))) {
+      throw new AppError('A tarefa já foi encerrada: não há o que lembrar.', 409, {
+        code: 'ITEM_FECHADO',
+      });
+    }
+    const problem = reminderProblem(input, {
+      dueDate: item.dueDate ? item.dueDate.toISOString().slice(0, 10) : null,
+      today: dayInSaoPaulo(now),
+    });
+    if (problem) throw new AppError(problem, 400, { code: 'LEMBRETE_INVALIDO' });
+    const createdBy = (await repository.userExists(actor.userId)) ? actor.userId : null;
+    await repository.createReminder({
+      itemId,
+      ...input,
+      summary: reminderSummary(input),
+      createdBy,
+      now,
+    });
+    return this.detail(itemId, actor.scope);
+  },
+
+  /** Cancela a regra de lembrete: ela não se apaga, e o histórico do item registra o cancelamento. */
+  async cancelReminder(reminderId: string, actor: ScopedActor, now = new Date()) {
+    const reminder = await repository.findReminder(reminderId);
+    if (!reminder) {
+      throw new AppError('Lembrete não encontrado.', 404, { code: 'LEMBRETE_NAO_ENCONTRADO' });
+    }
+    assertItemInScope(actor.scope, reminder.item);
+    if (reminder.canceledAt) {
+      throw new AppError('O lembrete já foi cancelado.', 409, { code: 'LEMBRETE_CANCELADO' });
+    }
+    await this.assertCanManageReminders(reminder.item, actor);
+    const by = (await repository.userExists(actor.userId)) ? actor.userId : null;
+    await repository.cancelReminder({
+      id: reminder.id,
+      itemId: reminder.itemId,
+      summary: reminderSummary({
+        kind: reminder.kind as ReminderKind,
+        businessDaysBefore: reminder.businessDaysBefore,
+        fixedOn: reminder.fixedOn ? reminder.fixedOn.toISOString().slice(0, 10) : null,
+      }),
+      by,
+      now,
+    });
+    return this.detail(reminder.itemId, actor.scope);
+  },
+
+  async assertCanManageReminders(
+    item: {
+      origin: string;
+      areaSlug: string | null;
+      assigneeId: string | null;
+      createdBy: string | null;
+    },
+    actor: ScopedActor,
+  ) {
+    const withAreas = { ...actor, areas: await repository.currentAreasOf(actor.userId) };
+    if (!canManageReminders({ ...item, origin: item.origin as QueueOrigin }, withAreas)) {
+      throw new AppError(
+        'Cria lembrete quem está com a tarefa, quem a criou, quem é da área, a gestão ou o administrador.',
+        403,
+        { code: 'SEM_PERMISSAO' },
+      );
+    }
   },
 
   /**

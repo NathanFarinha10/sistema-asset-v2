@@ -76,6 +76,10 @@ export const QUEUE_EVENT_KINDS = [
   'documento_anexado',
   /** Um documento foi retirado da tarefa, com motivo (o nome do arquivo vai em `fromValue`). */
   'documento_retirado',
+  /** Uma regra de lembrete foi criada na tarefa (o texto da regra vai em `toValue`). */
+  'lembrete_criado',
+  /** A regra de lembrete foi cancelada (o texto da regra vai em `fromValue`). */
+  'lembrete_cancelado',
   'atribuido',
   'comentario',
 ] as const;

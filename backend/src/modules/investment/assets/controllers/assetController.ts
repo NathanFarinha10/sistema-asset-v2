@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express';
 import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { InstrumentInfo } from '../repositories/assetRepository';
 import type { AssetDetailQuery, AssetExposureQuery, AssetListQuery } from '../schemas/assetSchemas';
 import { assetService } from '../services/assetService';
@@ -40,6 +41,7 @@ export const listAssets: RequestHandler = async (req, res, next) => {
       date,
       knownAt: asOf.knownAt,
       search: query.busca,
+      scope: await getManagerScope(req),
     });
     res.json({
       data: date,
@@ -71,6 +73,7 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
       instrumentId: req.params.id,
       date,
       knownAt: asOf.knownAt,
+      scope: await getManagerScope(req),
     });
     res.json({
       data: date,
@@ -115,6 +118,7 @@ export const getAssetEvolution: RequestHandler<{ id: string }> = async (req, res
       instrumentId: req.params.id,
       date,
       knownAt: asOf.knownAt,
+      scope: await getManagerScope(req),
     });
     res.json({
       evolucao: {
@@ -153,6 +157,7 @@ export const listAssetClassExposure: RequestHandler = async (req, res, next) => 
       date,
       knownAt: asOf.knownAt,
       fundIds: query.fundos,
+      scope: await getManagerScope(req),
     });
     res.json({
       exposicao: {
@@ -187,6 +192,7 @@ export const listAssetClassEvolution: RequestHandler = async (req, res, next) =>
       date,
       knownAt: asOf.knownAt,
       fundIds: query.fundos,
+      scope: await getManagerScope(req),
     });
     res.json({
       evolucao: {

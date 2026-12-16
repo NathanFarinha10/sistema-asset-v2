@@ -2,6 +2,7 @@ import { openApprovalRequest } from '@shared/database/approvalRequests';
 import { areaLabel } from '@shared/domain/areas';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import type { WorkItemDraft } from '@shared/database/workQueue';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
@@ -208,13 +209,15 @@ function checkFile(file: { bytes: Buffer; name: string; type: string } | null) {
 }
 
 export const pipelineService = {
-  options: () => repository.options(),
+  /** As opções dos formulários; os fundos são só os das gestoras da pessoa (escopo por gestora). */
+  options: (scope: ManagerScope) => repository.options(scope),
   searchPeople: (term: string) => repository.searchPeople(term),
 
   /* ----------------------------------- oportunidades ----------------------------------- */
 
-  async opportunities(area: Area) {
-    const rows = await repository.listOpportunities(area);
+  /** O funil da pessoa: a oportunidade sem fundo é de todos; com fundo, só das gestoras dela. */
+  async opportunities(area: Area, scope: ManagerScope) {
+    const rows = await repository.listOpportunities(area, scope);
     const summary = funnelSummary(
       pipelineOf(area),
       rows.map((r) => ({
@@ -236,8 +239,8 @@ export const pipelineService = {
   },
 
   /** Como o funil anda: tempo por etapa, taxa de sucesso e motivos de perda. */
-  async reading(area: Area) {
-    const { events, closed } = await repository.funnelHistory(area);
+  async reading(area: Area, scope: ManagerScope) {
+    const { events, closed } = await repository.funnelHistory(area, scope);
     return funnelReading(pipelineOf(area), events, closed);
   },
 
@@ -755,8 +758,8 @@ export const pipelineService = {
 
   /* ----------------------------------- estruturação ----------------------------------- */
 
-  async structuringList(area: Area, now = new Date()) {
-    const rows = await repository.listStructuring(area);
+  async structuringList(area: Area, scope: ManagerScope, now = new Date()) {
+    const rows = await repository.listStructuring(area, scope);
     const names = await repository.names({
       users: rows.flatMap((r) => (r.ownerId ? [r.ownerId] : [])),
       funds: rows.flatMap((r) => (r.fundId ? [r.fundId] : [])),
@@ -876,8 +879,8 @@ export const pipelineService = {
 
   /* --------------------------------- operacionalizados --------------------------------- */
 
-  async operational(area: Area) {
-    const rows = await repository.listOperational(area);
+  async operational(area: Area, scope: ManagerScope) {
+    const rows = await repository.listOperational(area, scope);
     const fundIds = rows.map((r) => r.fundId);
     const [names, pl, targets] = await Promise.all([
       repository.names({
@@ -885,7 +888,7 @@ export const pipelineService = {
         users: rows.flatMap((r) => (r.markedBy ? [r.markedBy] : [])),
       }),
       repository.latestNetAssets(fundIds),
-      repository.listTargets(),
+      repository.listTargets(scope),
     ]);
     // A meta de captação do fundo inteiro (a de subclasse fica na API), contra o PL de hoje.
     const items = rows.map((r) => {
@@ -935,8 +938,8 @@ export const pipelineService = {
 
   /* -------------------------------------- metas -------------------------------------- */
 
-  async targets() {
-    const rows = await repository.listTargets();
+  async targets(scope: ManagerScope) {
+    const rows = await repository.listTargets(scope);
     const fundIds = [...new Set(rows.map((r) => r.fundId))];
     const [names, pl] = await Promise.all([
       repository.names({

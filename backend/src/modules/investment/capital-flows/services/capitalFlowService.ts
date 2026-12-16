@@ -1,4 +1,6 @@
+import { assertFundsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import type { ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/capitalFlowRepository';
@@ -120,12 +122,21 @@ export const capitalFlowService = {
    * Corrige um lançamento (merge parcial: o que não vem fica, `null` limpa). Nada se apaga: grava
    * o lançamento certo, ligado ao que ele substitui, e anula o antigo com o motivo.
    */
-  async correct(id: string, patch: FlowPatch, reason: string, by: string | null, now = new Date()) {
+  async correct(
+    scope: ManagerScope,
+    id: string,
+    patch: FlowPatch,
+    reason: string,
+    by: string | null,
+    now = new Date(),
+  ) {
     if (!by) throw unauthenticated();
     const flow = await repository.findFlow(id);
     if (!flow) {
       throw new AppError('Lançamento não encontrado.', 404, { code: 'LANCAMENTO_NAO_ENCONTRADO' });
     }
+    // O lançamento é do fundo dele: fora da gestora da pessoa, 403 `FORA_DA_GESTORA`.
+    await assertFundsInScope(scope, [flow.fundId]);
     if (flow.annulledAt) {
       throw new AppError(
         'O lançamento já foi excluído ou corrigido: corrija o que está em vigor.',
@@ -172,12 +183,20 @@ export const capitalFlowService = {
     return { id: newId, replacedId: id, fundId: flow.fundId, changed };
   },
 
-  async annul(id: string, reason: string, by: string | null, now = new Date()) {
+  async annul(
+    scope: ManagerScope,
+    id: string,
+    reason: string,
+    by: string | null,
+    now = new Date(),
+  ) {
     if (!by) throw unauthenticated();
     const flow = await repository.findFlow(id);
     if (!flow) {
       throw new AppError('Lançamento não encontrado.', 404, { code: 'LANCAMENTO_NAO_ENCONTRADO' });
     }
+    // O lançamento é do fundo dele: fora da gestora da pessoa, 403 `FORA_DA_GESTORA`.
+    await assertFundsInScope(scope, [flow.fundId]);
     if (flow.annulledAt) {
       throw new AppError('O lançamento já foi anulado.', 409, { code: 'LANCAMENTO_JA_ANULADO' });
     }

@@ -1,4 +1,6 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { addDays } from '@shared/domain/liquidity/cashProjection';
+import { filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 
 import * as repository from '../repositories/closingRepository';
 import { groupMaturities } from '../utils/upcoming';
@@ -10,14 +12,21 @@ import { controlsSummary, controlState, sortFundControls } from '../utils/contro
  * os controles de cada fundo e as liquidações do dia (boletas).
  */
 export const closingService = {
-  /** Os eventos agendados dos fundos e dos ativos entre a data e `days` dias depois. */
-  async upcoming(date: string, days: number) {
+  /**
+   * Os eventos agendados dos fundos e dos ativos entre a data e `days` dias depois. Escopo por
+   * gestora: a agenda e os vencimentos são só dos fundos da pessoa. Os pagamentos de eventos de
+   * ativo são do cadastro do ativo (dado mestre, sem fundo) e seguem abertos.
+   */
+  async upcoming(date: string, days: number, scope: ManagerScope) {
     const to = addDays(date, days);
-    const [agenda, lines, payments] = await Promise.all([
+    const [allAgenda, allLines, payments, allowed] = await Promise.all([
       repository.fundAgenda(to),
       repository.maturities(date, date, to),
       repository.assetEventPayments(date, to),
+      fundIdsInScope(scope),
     ]);
+    const agenda = filterByFund(allAgenda, allowed, (a) => a.fundId);
+    const lines = filterByFund(allLines, allowed, (l) => l.fundId);
     const maturities = groupMaturities(lines);
     const fundIds = [...new Set([...agenda.map((a) => a.fundId), ...lines.map((l) => l.fundId)])];
     const classIds = agenda.flatMap((a) => (a.classId ? [a.classId] : []));
@@ -31,13 +40,21 @@ export const closingService = {
     return { to, agenda, maturities, payments, labels, instruments };
   },
 
-  async day(date: string) {
-    const [seen, ofDay, lastSystemDate, settlements] = await Promise.all([
+  /**
+   * O fechamento do dia. Escopo por gestora: as subclasses, os controles, as liquidações e a data
+   * do sistema são só dos fundos da pessoa; os totais (pendentes, PL recebido) somam só eles.
+   */
+  async day(date: string, scope: ManagerScope) {
+    const allowed = await fundIdsInScope(scope);
+    const [allSeen, allOfDay, lastSystemDate, allSettlements] = await Promise.all([
       repository.knownClasses(date),
       repository.positionsOfDay(date),
-      repository.lastSystemDate(),
+      repository.lastSystemDate(allowed),
       repository.settlements(date),
     ]);
+    const seen = filterByFund(allSeen, allowed, (k) => k.fundId);
+    const ofDay = filterByFund(allOfDay, allowed, (p) => p.fundId);
+    const settlements = filterByFund(allSettlements, allowed, (s) => s.fundId);
     const { funds, classes, closedOn } = await repository.names(
       [...new Set(seen.map((k) => k.fundId))],
       seen.map((k) => k.classId),

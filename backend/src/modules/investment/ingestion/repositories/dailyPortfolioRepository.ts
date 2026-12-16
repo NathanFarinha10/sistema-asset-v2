@@ -33,6 +33,15 @@ export function listDailyClasses() {
   });
 }
 
+/** O fundo dono da subclasse, ou nulo quando a subclasse não existe (o 404 é de quem chama). */
+export async function fundIdOfClass(classId: string): Promise<string | null> {
+  const row = await prisma.fundClass.findUnique({
+    where: { id: classId },
+    select: { fundId: true },
+  });
+  return row?.fundId ?? null;
+}
+
 export function recentReviews() {
   return prisma.dailyPortfolioReview.findMany({
     where: { voidedAt: null },

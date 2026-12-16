@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { isRichTextEmpty } from '@shared/domain/richText';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type {
   CancelOpinionBody,
   ListOpinionsQuery,
@@ -56,7 +57,10 @@ const opinionOut = ({ row, funds, users }: Named, withContent: boolean) => {
 
 export const listOpinions: RequestHandler = async (req, res, next) => {
   try {
-    const rows = await opinionService.list(req.query as unknown as ListOpinionsQuery);
+    const rows = await opinionService.list(
+      req.query as unknown as ListOpinionsQuery,
+      await getManagerScope(req),
+    );
     res.json({ pareceres: rows.map((r) => opinionOut(r, false)) });
   } catch (error) {
     next(error);
@@ -65,7 +69,8 @@ export const listOpinions: RequestHandler = async (req, res, next) => {
 
 export const getOpinion: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    res.json({ parecer: opinionOut(await opinionService.detail(req.params.id), true) });
+    const detail = await opinionService.detail(req.params.id, await getManagerScope(req));
+    res.json({ parecer: opinionOut(detail, true) });
   } catch (error) {
     next(error);
   }
@@ -77,6 +82,7 @@ export const createOpinion: RequestHandler = async (req, res, next) => {
       req.body as NewOpinionBody,
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.status(201).json({ parecer: { id } });
   } catch (error) {
@@ -92,6 +98,7 @@ export const patchOpinion: RequestHandler<{ id: string }> = async (req, res, nex
       { title: body.titulo, content: body.conteudo },
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.json({ parecer: { id: req.params.id } });
   } catch (error) {
@@ -101,7 +108,12 @@ export const patchOpinion: RequestHandler<{ id: string }> = async (req, res, nex
 
 export const signOpinion: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    await opinionService.sign(req.params.id, req.auth?.userId ?? null, new Date());
+    await opinionService.sign(
+      req.params.id,
+      req.auth?.userId ?? null,
+      new Date(),
+      await getManagerScope(req),
+    );
     res.json({ parecer: { id: req.params.id, situacao: 'assinado' } });
   } catch (error) {
     next(error);
@@ -115,6 +127,7 @@ export const cancelOpinion: RequestHandler<{ id: string }> = async (req, res, ne
       (req.body as CancelOpinionBody).motivo,
       req.auth?.userId ?? null,
       new Date(),
+      await getManagerScope(req),
     );
     res.json({ parecer: { id: req.params.id, situacao: 'cancelado' } });
   } catch (error) {

@@ -109,6 +109,17 @@ export function addBusinessDays(iso: string, days: number): string {
   return current;
 }
 
+/** `days` dias úteis antes de `iso` (0 = o próprio dia, ou o útil anterior se não for). */
+export function subtractBusinessDays(iso: string, days: number): string {
+  let current = iso;
+  while (!isBusinessDay(current)) current = addDays(current, -1);
+  for (let counted = 0; counted < days;) {
+    current = addDays(current, -1);
+    if (isBusinessDay(current)) counted += 1;
+  }
+  return current;
+}
+
 /** Dias úteis de `from` (exclusive) até `to` (inclusive); zero quando `to` não é depois. */
 export function businessDaysBetween(from: string, to: string): number {
   let count = 0;

@@ -1,9 +1,12 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { fundAllowed, type ManagerScope } from '@shared/domain/managerScope';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
 import * as repository from '../repositories/cashRepository';
 import type { PaymentBatchFile } from '../repositories/cashRepository';
+import * as credits from '../repositories/creditRepository';
 import {
   cashCoverage,
   CASH_SERIES_ENGINE_VERSION,
@@ -238,22 +241,29 @@ export const paymentsIngestionService = {
   list: (limit = 30) => repository.listPaymentBatches(limit),
 
   /** As séries de recebimento e de rastro do escopo (um veículo, ou todos) e a cobertura do dado. */
-  async series(vehicle: string | null, months: number) {
-    const facts = await repository.openCashFacts();
+  async series(vehicle: string | null, months: number, scope?: ManagerScope) {
+    const all = await repository.openCashFacts();
+    // Com escopo, só os veículos dos fundos da gestora: o de fora nem aparece na lista.
+    const [allowed, vehicleRows] = scope
+      ? await Promise.all([fundIdsInScope(scope), credits.vehiclesAt(new Date())])
+      : [null, null];
+    const facts = all.filter((f) =>
+      fundAllowed(allowed, vehicleRows?.get(f.vehicleId)?.fundId ?? null),
+    );
     const known = [...new Set(facts.map((f) => f.vehicle))].sort((a, b) => a.localeCompare(b));
-    const scope =
+    const chosen =
       vehicle && known.some((v) => v.toLowerCase() === vehicle.toLowerCase())
         ? (known.find((v) => v.toLowerCase() === vehicle.toLowerCase()) as string)
         : null;
-    if (vehicle && !scope) {
+    if (vehicle && !chosen) {
       throw new AppError('Veículo sem pagamentos registrados.', 404, { code: 'VEICULO_SEM_DADO' });
     }
     return {
       version: CASH_SERIES_ENGINE_VERSION,
-      vehicle: scope,
+      vehicle: chosen,
       vehicles: known,
-      receipts: receiptSeries(facts, scope, months),
-      vintage: vintageSeries(facts, scope, months),
+      receipts: receiptSeries(facts, chosen, months),
+      vintage: vintageSeries(facts, chosen, months),
       coverage: cashCoverage(facts),
     };
   },

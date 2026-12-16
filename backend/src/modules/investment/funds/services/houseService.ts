@@ -1,4 +1,6 @@
+import { fundIdsInScope } from '@shared/database/managerScope';
 import { businessDaysBetween, dayInSaoPaulo, monthEndDates } from '@shared/domain/calendar';
+import { fundAllowed, filterByFund, type ManagerScope } from '@shared/domain/managerScope';
 import {
   PROFILE_LABELS,
   PROFILES,
@@ -42,12 +44,26 @@ const twelveMonthsFrom = (date: string): string => {
   return d.toISOString().slice(0, 10);
 };
 
+/**
+ * As entradas do quadro já no escopo por gestora: só as carteiras e o cadastro dos fundos das
+ * gestoras da pessoa (quem vê todas, vê tudo). Todo total que sai daqui (AUM, captação, taxas,
+ * concentração, datas) soma só esses fundos.
+ */
+async function scopedInputs(knownAt: Date, scope: ManagerScope) {
+  const [allPoints, allRegistry, allowed] = await Promise.all([
+    repository.points(knownAt),
+    repository.registry(),
+    fundIdsInScope(scope),
+  ]);
+  return {
+    points: filterByFund(allPoints, allowed, (p) => p.fundId),
+    registry: new Map([...allRegistry].filter(([fundId]) => fundAllowed(allowed, fundId))),
+  };
+}
+
 export const houseService = {
-  async overview(params: { date?: string; knownAt: Date; manager?: string }) {
-    const [points, registry] = await Promise.all([
-      repository.points(params.knownAt),
-      repository.registry(),
-    ]);
+  async overview(params: { date?: string; knownAt: Date; manager?: string; scope: ManagerScope }) {
+    const { points, registry } = await scopedInputs(params.knownAt, params.scope);
     if (points.length === 0) return null;
 
     // A régua de datas vem da base inteira: trocar de gestora não muda as datas.
@@ -256,11 +272,8 @@ export const houseService = {
    * A evolução do AUM bruto mês a mês até a data (a casa ou uma gestora), no total e por gestora, e
    * o crescimento de cada gestora em 12 meses. Dado contínuo: Gestão › Gestoras e o Dashboard.
    */
-  async evolution(params: { date?: string; knownAt: Date; manager?: string }) {
-    const [points, registry] = await Promise.all([
-      repository.points(params.knownAt),
-      repository.registry(),
-    ]);
+  async evolution(params: { date?: string; knownAt: Date; manager?: string; scope: ManagerScope }) {
+    const { points, registry } = await scopedInputs(params.knownAt, params.scope);
     if (points.length === 0) return null;
 
     const dates = points.map((p) => p.date).sort();

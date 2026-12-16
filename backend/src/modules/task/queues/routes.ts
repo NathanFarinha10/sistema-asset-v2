@@ -10,6 +10,7 @@ import {
 
 import {
   actOnItem,
+  cancelReminder,
   createItem,
   getDocumentFile,
   getItem,
@@ -17,6 +18,7 @@ import {
   listItems,
   listPeople,
   postDocument,
+  postReminder,
   stopRecurrence,
   syncIngestion,
   withdrawDocument,
@@ -25,10 +27,12 @@ import { registerQueueListeners } from './listeners';
 import {
   actionBodySchema,
   createItemBodySchema,
+  createReminderBodySchema,
   documentIdParamsSchema,
   itemIdParamsSchema,
   listItemsQuerySchema,
   recurrenceIdParamsSchema,
+  reminderIdParamsSchema,
   summaryQuerySchema,
   withdrawDocumentBodySchema,
 } from './schemas/queueSchemas';
@@ -105,6 +109,21 @@ queueRouter.post(
   attachManagerScope,
   validateRequest({ params: documentIdParamsSchema, body: withdrawDocumentBodySchema }),
   withdrawDocument,
+);
+/** Lembretes da tarefa (16/12/2026): a regra de quando avisar o responsável no sino. */
+queueRouter.post(
+  '/items/:id/reminders',
+  authenticate,
+  attachManagerScope,
+  validateRequest({ params: itemIdParamsSchema, body: createReminderBodySchema }),
+  postReminder,
+);
+queueRouter.post(
+  '/reminders/:reminderId/cancel',
+  authenticate,
+  attachManagerScope,
+  validateRequest({ params: reminderIdParamsSchema }),
+  cancelReminder,
 );
 queueRouter.get('/people', authenticate, listPeople);
 queueRouter.post(

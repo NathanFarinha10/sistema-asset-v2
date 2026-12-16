@@ -39,7 +39,10 @@ export async function cancelBoleta(id: string, by: string, reason: string, now: 
 }
 
 export function findBoleta(id: string) {
-  return prisma.boleta.findUnique({ where: { id }, select: { id: true, status: true } });
+  return prisma.boleta.findUnique({
+    where: { id },
+    select: { id: true, fundId: true, status: true },
+  });
 }
 
 /** A boleta inteira, com a operação da esteira que a usa, para a correção. */
@@ -123,7 +126,8 @@ export type MovementRow = Prisma.FundMovementGetPayload<{ include: typeof moveme
 const MAX_ROWS = 1000;
 
 export async function listMovements(filter: {
-  fundId?: string;
+  /** Os fundos a listar (o escopo por gestora); sem ele, todos. Lista vazia não traz nada. */
+  fundIds?: string[];
   classId?: string;
   instrumentId?: string;
   from?: string;
@@ -133,7 +137,7 @@ export async function listMovements(filter: {
 }): Promise<{ rows: MovementRow[]; truncated: boolean }> {
   const rows = await prisma.fundMovement.findMany({
     where: {
-      ...(filter.fundId ? { fundId: filter.fundId } : {}),
+      ...(filter.fundIds ? { fundId: { in: filter.fundIds } } : {}),
       ...(filter.classId ? { classId: filter.classId } : {}),
       ...(filter.instrumentId ? { instrumentId: filter.instrumentId } : {}),
       ...(filter.kind ? { kind: filter.kind } : {}),
@@ -157,7 +161,7 @@ export async function listMovements(filter: {
 export function findMovement(id: string) {
   return prisma.fundMovement.findUnique({
     where: { id },
-    select: { id: true, annulledAt: true },
+    select: { id: true, fundId: true, annulledAt: true },
   });
 }
 

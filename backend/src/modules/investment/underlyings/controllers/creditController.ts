@@ -4,6 +4,8 @@ import { env } from '@shared/config/env';
 import { pendingApprovalKeys } from '@shared/database/approvalRequests';
 import { hasCapability } from '@shared/domain/capabilities';
 
+import { getManagerScope } from '../../../../api/middlewares';
+
 import { ANALYSIS_REQUEST } from '../services/creditDecisionService';
 import type { CreditAssessment, CreditAssessmentItem } from '../utils/creditAssessment';
 import type { DelinquencyPoint } from '../utils/creditSeries';
@@ -263,7 +265,11 @@ const runOf = (run: RunRow) => ({
 
 export const listCredits: RequestHandler = async (req, res, next) => {
   try {
-    const { items, totals, run } = await creditReadService.list(knownAt(req.query as CreditQuery));
+    const { items, totals, run } = await creditReadService.list(
+      knownAt(req.query as CreditQuery),
+      undefined,
+      await getManagerScope(req),
+    );
     res.json({
       totais: totalsOf(totals),
       execucao: run ? metaOf(run) : null,
@@ -283,7 +289,12 @@ export const getCredit: RequestHandler = async (req, res, next) => {
   try {
     const { id } = req.params as unknown as CreditParams;
     const { credit, history, corrections, assessment, unconfirmed, pendencies, analysisHistory } =
-      await creditReadService.detail(id, knownAt(req.query as CreditQuery));
+      await creditReadService.detail(
+        id,
+        knownAt(req.query as CreditQuery),
+        undefined,
+        await getManagerScope(req),
+      );
     const open = await pendingApprovalKeys(ANALYSIS_REQUEST);
     const prefix = `credito:${id}:`;
     res.json({
@@ -369,7 +380,10 @@ const pointOf = (p: DelinquencyPoint) => ({
 
 export const getSeries: RequestHandler = async (req, res, next) => {
   try {
-    const { all, vehicles } = await creditReadService.series(knownAt(req.query as CreditQuery));
+    const { all, vehicles } = await creditReadService.series(
+      knownAt(req.query as CreditQuery),
+      await getManagerScope(req),
+    );
     res.json({
       carteira: all.points.map(pointOf),
       veiculos: vehicles.map((v) => ({ nome: v.vehicle, pontos: v.points.map(pointOf) })),
@@ -384,6 +398,8 @@ export const postSimulation: RequestHandler = async (req, res, next) => {
     const body = req.body as SimulationBody;
     const { methodologyLabel, simulation, scales } = await creditAssessmentService.simulate(
       body.cenarios,
+      new Date(),
+      await getManagerScope(req),
     );
     const scenarioOf = (s: Scenario | null) =>
       s
@@ -486,9 +502,12 @@ export const getMethodology: RequestHandler = async (req, res, next) => {
 export const runAssessment: RequestHandler = async (req, res, next) => {
   try {
     const body = req.body as AssessmentBody;
-    const { run, existed } = await creditAssessmentService.run(actor(req), {
-      referenceDate: body.data_referencia,
-    });
+    const { run, existed } = await creditAssessmentService.run(
+      actor(req),
+      { referenceDate: body.data_referencia },
+      new Date(),
+      await getManagerScope(req),
+    );
     res.status(existed ? 200 : 201).json({
       ja_existia: existed,
       execucao: runOf(run),
@@ -499,17 +518,18 @@ export const runAssessment: RequestHandler = async (req, res, next) => {
   }
 };
 
-export const getLatestAssessment: RequestHandler = async (_req, res, next) => {
+export const getLatestAssessment: RequestHandler = async (req, res, next) => {
   try {
-    const run = await creditAssessmentService.latest();
-    if (!run) {
+    const latest = await creditAssessmentService.latestInScope(await getManagerScope(req));
+    if (!latest) {
       res.json({ execucao: null, resumo: null, lastros: [] });
       return;
     }
     res.json({
-      execucao: runOf(run),
-      resumo: runSummaryOf(run.summary),
-      lastros: run.results.map((item) => ({
+      execucao: runOf(latest.run),
+      // O resumo soma a casa inteira: só chega a quem vê todas as gestoras.
+      resumo: latest.summary ? runSummaryOf(latest.summary) : null,
+      lastros: latest.results.map((item) => ({
         id: item.instrumentId,
         codigo: item.code,
         ...assessmentOf(item),
@@ -523,7 +543,7 @@ export const getLatestAssessment: RequestHandler = async (_req, res, next) => {
 export const listAssessments: RequestHandler = async (req, res, next) => {
   try {
     const { limite } = req.query as unknown as RunsQuery;
-    const runs = await creditAssessmentService.list(limite);
+    const runs = await creditAssessmentService.list(limite, await getManagerScope(req));
     res.json({
       execucoes: runs.map((run) => ({
         id: run.id,

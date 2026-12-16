@@ -2,6 +2,7 @@ import { logger } from '@shared/logger';
 import { AppError } from '@shared/errors';
 import { openApprovalRequest } from '@shared/database/approvalRequests';
 import type { ApprovalExecutor } from '@shared/domain/approvals';
+import type { ManagerScope } from '@shared/domain/managerScope';
 
 import * as assessments from '../repositories/creditAssessmentRepository';
 import * as decisions from '../repositories/creditDecisionRepository';
@@ -33,6 +34,7 @@ import {
 import { CREDIT_EXECUTION_STAGE_KEYS, stageLabel } from '../utils/execution';
 import { CREDIT_CORRECTABLE_FIELDS, type CreditCorrectableField } from '../utils/legacyCreditLoad';
 import { creditAssessmentService } from './creditAssessmentService';
+import { creditReadService } from './creditReadService';
 
 /**
  * O que o analista decide sobre uma CCI e a metodologia (pacote gestao-de-ccis, etapa 4). Cada
@@ -121,6 +123,20 @@ const showValue = (kind: CreditAnalysisKind, value: AnalysisValue | undefined): 
 };
 
 export const creditDecisionService = {
+  /** Confere que o marco da execução é de uma CCI do escopo (o marco inexistente segue ao 404). */
+  async assertStageEventInScope(eventId: string, scope: ManagerScope): Promise<void> {
+    if (scope.all) return;
+    const event = await decisions.findExecutionEvent(eventId);
+    if (event) await creditReadService.assertCreditInScope(event.instrumentId, scope);
+  },
+
+  /** Confere que o repasse é de uma CCI do escopo (o repasse inexistente segue ao 404). */
+  async assertTransferInScope(transferId: string, scope: ManagerScope): Promise<void> {
+    if (scope.all) return;
+    const transfer = await decisions.findTransfer(transferId);
+    if (transfer) await creditReadService.assertCreditInScope(transfer.instrumentId, scope);
+  },
+
   /**
    * Registra uma decisão de análise. DSCR e nota qualitativa entram na hora; as que mudam o que se
    * publica abrem um pedido para outra pessoa aprovar (`applied: false`). `value: null` limpa.

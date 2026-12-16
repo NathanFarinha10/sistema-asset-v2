@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 
+import { getManagerScope } from '../../../../api/middlewares';
 import type { ConstructionCurve, ProjectTimeline } from '../utils/constructionCurve';
 import type { EquityDashboard } from '../utils/dashboard';
 import type { OrganogramNode } from '../utils/organogram';
@@ -269,7 +270,11 @@ const organogramNodeOf = (n: OrganogramNode): Record<string, unknown> => ({
 export const getDashboard: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as ContextQuery;
-    const view = await equityReadService.dashboard(query.data ?? today(), knownAt(query));
+    const view = await equityReadService.dashboard(
+      query.data ?? today(),
+      knownAt(query),
+      await getManagerScope(req),
+    );
     res.json({
       ...dashboardOf(view.dashboard),
       participacao_na_carteira: view.participation.map((p) => ({
