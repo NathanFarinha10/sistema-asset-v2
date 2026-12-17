@@ -282,7 +282,9 @@ export function FundPage({
       {tab === 'governanca' && activeSub === 'agenda' ? (
         <AgendaWorkspace today={todayIso()} canManage={canManageAgenda} fundId={fund.id} />
       ) : null}
-      {tab === 'governanca' && activeSub === 'historico' ? <FundHistory fundId={fund.id} /> : null}
+      {tab === 'governanca' && activeSub === 'historico' ? (
+        <FundHistory fundId={fund.id} canManage={canManageAgenda} />
+      ) : null}
       {tab === 'resultados' && activeSub === 'demonstracoes' ? (
         <FundStatementsPanel
           classId={classId}

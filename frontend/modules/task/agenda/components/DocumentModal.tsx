@@ -18,6 +18,8 @@ export interface DocumentModalProps {
   /** Evidência de uma ocorrência: o fundo é o da obrigação e não muda. */
   evidenceOf?: { occurrenceId: string; fundId: string; label: string; suggestedType: string };
   defaultFundId?: string | null;
+  /** O fundo já está decidido (o documento é guardado na página do fundo): não pergunta. */
+  fundLocked?: boolean;
   today: string;
   onClose: () => void;
   onSaved: () => void;
@@ -31,6 +33,7 @@ export function DocumentModal({
   options,
   evidenceOf,
   defaultFundId,
+  fundLocked = false,
   today,
   onClose,
   onSaved,
@@ -99,7 +102,7 @@ export function DocumentModal({
       }
     >
       <div className="flex flex-col gap-4">
-        {evidenceOf ? null : (
+        {evidenceOf || fundLocked ? null : (
           <Field label="Fundo">
             <Select
               value={form.fundo_id}

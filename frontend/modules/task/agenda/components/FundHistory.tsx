@@ -8,11 +8,12 @@ import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
+import { todayIso } from '@/shared/lib/urlContext';
 import { saveBlob } from '@/shared/utils/file';
 import { formatDate } from '@/shared/utils/format';
 
 import type { HistoryEntry } from '../schemas/agenda.schemas';
-import { downloadDocument, getFundHistory } from '../services/agenda.service';
+import { downloadDocument, getAgendaOptions, getFundHistory } from '../services/agenda.service';
 import {
   HISTORY_FILTER_LABELS,
   HISTORY_FILTERS,
@@ -23,7 +24,11 @@ import {
   type HistoryFilter,
 } from '../utils/historyView';
 
-const loadHistory = (fundId: string) => getFundHistory(fundId);
+import { DocumentModal } from './DocumentModal';
+
+/** Chave: `fundo#versão` (a versão muda quando um documento é guardado). */
+const loadHistory = (key: string) => getFundHistory(key.split('#')[0]);
+const loadOptions = () => getAgendaOptions();
 
 const instant = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', {
@@ -79,9 +84,19 @@ function DownloadButton({ entry }: { entry: HistoryEntry }) {
  * Cadastro fica só o que vale. Entram também os vencimentos da agenda que já passaram (finalizados,
  * cancelados e atrasados) e a vida dos eventos (criado, encerrado).
  */
-export function FundHistory({ fundId }: { fundId: string }) {
+export function FundHistory({
+  fundId,
+  canManage = false,
+}: {
+  fundId: string;
+  /** Guardar documento do fundo (`gerir_agenda`). */
+  canManage?: boolean;
+}) {
   const [filter, setFilter] = useState<HistoryFilter>('todos');
-  const remote = useRemote(fundId, loadHistory);
+  const [version, setVersion] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const remote = useRemote(`${fundId}#${version}`, loadHistory);
+  const options = useRemote(canManage ? 'opcoes' : null, loadOptions);
 
   if (remote?.status === 'loading') return <LoadingSkeleton variant="table" rows={6} />;
   if (remote?.status === 'error') {
@@ -92,12 +107,23 @@ export function FundHistory({ fundId }: { fundId: string }) {
   const rows = remote.data.filter((entry) => matchesHistoryFilter(entry, filter));
   return (
     <section className="flex flex-col gap-4" aria-label="Histórico do fundo">
-      <FilterChips<HistoryFilter>
-        label="Mostrar"
-        value={filter}
-        onChange={setFilter}
-        options={HISTORY_FILTERS.map((id) => ({ id, label: HISTORY_FILTER_LABELS[id] }))}
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <FilterChips<HistoryFilter>
+          label="Mostrar"
+          value={filter}
+          onChange={setFilter}
+          options={HISTORY_FILTERS.map((id) => ({ id, label: HISTORY_FILTER_LABELS[id] }))}
+        />
+        {canManage ? (
+          <Button
+            variant="primary"
+            disabled={options?.status !== 'ready'}
+            onClick={() => setAdding(true)}
+          >
+            Guardar documento
+          </Button>
+        ) : null}
+      </div>
       {remote.data.length === 0 ? (
         <EmptyState title="Nada no histórico ainda">
           Os documentos guardados no Cadastro, os eventos da agenda e os vencimentos que já passaram
@@ -174,6 +200,19 @@ export function FundHistory({ fundId }: { fundId: string }) {
           ]}
         />
       )}
+      {adding && options?.status === 'ready' ? (
+        <DocumentModal
+          options={options.data}
+          today={todayIso()}
+          defaultFundId={fundId}
+          fundLocked
+          onClose={() => setAdding(false)}
+          onSaved={() => {
+            setAdding(false);
+            setVersion((v) => v + 1);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
