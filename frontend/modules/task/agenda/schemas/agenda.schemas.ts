@@ -24,6 +24,8 @@ const ruleSchema = z.object({
 
 export const agendaOptionsSchema = z.object({
   fundos: z.array(z.object({ id: z.string(), nome: z.string() })),
+  gestoras: z.array(z.object({ id: z.string(), nome: z.string() })),
+  ativos_com_evento: z.array(z.object({ id: z.string(), nome: z.string() })),
   areas: z.array(z.object({ area: z.string(), nome: z.string() })),
   antecedencia_padrao: z.number(),
   categorias: z.array(

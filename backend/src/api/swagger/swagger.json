@@ -23076,7 +23076,7 @@
     "/task/agenda/options": {
       "get": {
         "summary": "Opções da Agenda",
-        "description": "Fundos, áreas, categorias de obrigação (com a área padrão e o tipo de evidência) e tipos de documento. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
+        "description": "Fundos, áreas, categorias de obrigação (com a área padrão e o tipo de evidência) e tipos de documento (do fundo, da gestora e do ativo). Traz também, para o filtro da Agenda da casa, as `gestoras` do escopo da pessoa e os `ativos_com_evento` (os que já têm evento cadastrado). Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {

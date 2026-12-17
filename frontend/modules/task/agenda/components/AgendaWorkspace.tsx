@@ -14,7 +14,13 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { cn } from '@/shared/utils/cn';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
-import type { AgendaOverview, AgendaSubject, Occurrence } from '../schemas/agenda.schemas';
+import type {
+  AgendaOptions,
+  AgendaOverview,
+  AgendaSubject,
+  Occurrence,
+  SubjectKind,
+} from '../schemas/agenda.schemas';
 import { getAgendaOptions, getOverview, listSeries } from '../services/agenda.service';
 import {
   monthLabel,
@@ -25,6 +31,15 @@ import {
   WEEKDAY_LABELS,
 } from '../utils/month';
 
+import {
+  filterAgenda,
+  filterSeries,
+  KIND_FILTER_LABELS,
+  parseKind,
+  SUBJECT_ALL_LABELS,
+  SUBJECT_SINGULAR,
+} from '../utils/subjectFilter';
+
 import { DocumentModal } from './DocumentModal';
 import { NewObligationModal } from './NewObligationModal';
 import { OCCURRENCE_STATUS, OccurrencePanel } from './OccurrencePanel';
@@ -33,6 +48,16 @@ type Mode = 'lista' | 'calendario' | 'obrigacoes';
 const MODES: Mode[] = ['lista', 'calendario', 'obrigacoes'];
 
 const loadOptions = () => getAgendaOptions();
+
+/** Os itens que o seletor oferece para o tipo escolhido no filtro. */
+const choicesOf = (options: AgendaOptions | null, kind: SubjectKind) =>
+  (kind === 'fundo'
+    ? options?.fundos
+    : kind === 'gestora'
+      ? options?.gestoras
+      : options?.ativos_com_evento) ?? [];
+
+type KindFilterValue = 'todos' | SubjectKind;
 /** A chave leva o sujeito como `tipo:id` (vazio: a agenda da casa). */
 const subjectKey = (subject: AgendaSubject | null) =>
   subject ? `${subject.kind}:${subject.id}` : '';
@@ -263,9 +288,12 @@ export function AgendaWorkspace({
   const month = parseMonth(params.get('mes'), today);
   const requested = params.get('modo');
   const mode: Mode = MODES.find((m) => m === requested) ?? 'lista';
-  const fundId = params.get('fundo') ?? '';
+  // Na Agenda da casa, o filtro "Referente a": o tipo (`tipo`) e, dentro dele, um item (`sujeito`).
+  const kind = lockedSubject ? null : parseKind(params.get('tipo'));
+  const chosenId = kind ? (params.get('sujeito') ?? '') : '';
   const subject: AgendaSubject | null =
-    lockedSubject ?? (fundId ? { kind: 'fundo', id: fundId } : null);
+    lockedSubject ?? (kind && chosenId ? { kind, id: chosenId } : null);
+  const fundId = subject?.kind === 'fundo' ? subject.id : '';
   const subjectId = subjectKey(subject);
   const occurrenceId = params.get('ocorrencia');
   const [version, setVersion] = useState(0);
@@ -289,7 +317,8 @@ export function AgendaWorkspace({
   const reload = () => setVersion((v) => v + 1);
 
   const ready = options?.status === 'ready' ? options.data : null;
-  const agenda = overview?.status === 'ready' ? overview.data : null;
+  const agenda =
+    overview?.status === 'ready' ? filterAgenda(overview.data, subject ? null : kind) : null;
   const selected = agenda?.ocorrencias.find((o) => o.id === occurrenceId) ?? null;
   const evidenceType = selected
     ? (ready?.categorias.find((c) => c.codigo === selected.obrigacao.categoria)?.evidencia ?? '')
@@ -310,19 +339,38 @@ export function AgendaWorkspace({
             ]}
           />
           {lockedSubject ? null : (
-            <Field label="Fundo" className="w-64">
-              <Select
-                value={fundId}
-                onChange={(event) => go({ fundo: event.target.value || null })}
-              >
-                <option value="">Todos os fundos</option>
-                {(ready?.fundos ?? []).map((fund) => (
-                  <option key={fund.id} value={fund.id}>
-                    {fund.nome}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <>
+              <FilterChips<KindFilterValue>
+                label="Referente a"
+                value={kind ?? 'todos'}
+                onChange={(next) =>
+                  go({ tipo: next === 'todos' ? null : next, sujeito: null, ocorrencia: null })
+                }
+                options={[
+                  { id: 'todos', label: 'Tudo', count: null },
+                  ...(['fundo', 'gestora', 'ativo'] as const).map((id) => ({
+                    id,
+                    label: KIND_FILTER_LABELS[id],
+                    count: null,
+                  })),
+                ]}
+              />
+              {kind ? (
+                <Field label={SUBJECT_SINGULAR[kind]} className="w-64">
+                  <Select
+                    value={chosenId}
+                    onChange={(event) => go({ sujeito: event.target.value || null })}
+                  >
+                    <option value="">{SUBJECT_ALL_LABELS[kind]}</option>
+                    {choicesOf(ready, kind).map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nome}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : null}
+            </>
           )}
         </div>
         {canManage ? (
@@ -473,14 +521,14 @@ export function AgendaWorkspace({
             <ErrorState code={series.code}>{series.message}</ErrorState>
           ) : null}
           {series?.status === 'ready' ? (
-            series.data.length === 0 ? (
+            filterSeries(series.data, subject ? null : kind).length === 0 ? (
               <EmptyState title="Nenhum evento cadastrado">
                 Crie o evento com a regra de repetição; os vencimentos nascem dele.
               </EmptyState>
             ) : (
               <DataTable
                 caption="Eventos cadastrados"
-                rows={series.data}
+                rows={filterSeries(series.data, subject ? null : kind)}
                 getRowKey={(row) => row.id}
                 columns={[
                   {
@@ -536,7 +584,8 @@ export function AgendaWorkspace({
         <NewObligationModal
           options={ready}
           defaultFundId={fundId || null}
-          subject={lockedSubject}
+          // Com uma gestora ou um ativo escolhido no filtro, o evento novo já nasce nele.
+          subject={lockedSubject ?? (subject && subject.kind !== 'fundo' ? subject : undefined)}
           onClose={() => setDialog(null)}
           onCreated={() => {
             setDialog(null);

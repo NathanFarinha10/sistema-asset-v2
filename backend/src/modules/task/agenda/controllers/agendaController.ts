@@ -125,9 +125,16 @@ function documentOut(
 /** As opções da tela (categorias, tipos de documento, modelos), para ela não repetir listas. */
 export const getOptions: RequestHandler = async (req, res, next) => {
   try {
-    const funds = await agendaService.funds(scopeOf(req));
+    const scope = scopeOf(req);
+    const [funds, others] = await Promise.all([
+      agendaService.funds(scope),
+      agendaService.filterSubjects(scope),
+    ]);
     res.json({
       fundos: funds.map((f) => ({ id: f.fundId, nome: f.name })),
+      // Para o filtro da Agenda da casa: as gestoras e os ativos que têm evento.
+      gestoras: others.managers.map((m) => ({ id: m.id, nome: m.name })),
+      ativos_com_evento: others.assets.map((a) => ({ id: a.id, nome: a.name })),
       areas: WORK_AREAS.map((a) => ({ area: a.slug, nome: areaLabel(a.slug) })),
       versao: AGENDA_VERSION,
       antecedencia_padrao: DEFAULT_LEAD_DAYS,

@@ -242,6 +242,28 @@ export const agendaService = {
     return rows.filter((r) => allowed === null || allowed.has(r.fundId));
   },
 
+  /**
+   * Os sujeitos que a Agenda da casa deixa escolher no filtro além dos fundos: as gestoras do
+   * escopo da pessoa e os ativos que já têm evento (o ativo não tem lista própria aqui: são
+   * milhares, e só interessam os que têm agenda).
+   */
+  async filterSubjects(scope: ManagerScope) {
+    const [units, rows] = await Promise.all([
+      repository.managerUnits(),
+      repository.listSeries(null),
+    ]);
+    const byName = (a: { name: string }, b: { name: string }) =>
+      a.name.localeCompare(b.name, 'pt-BR');
+    const managers = [...units]
+      .filter(([, unit]) => managerInScope(scope, unit.cnpj))
+      .map(([id, unit]) => ({ id, name: unit.name }))
+      .sort(byName);
+    const assetIds = [...new Set(rows.flatMap((r) => (r.instrumentId ? [r.instrumentId] : [])))];
+    const names = await repository.instrumentNames(assetIds);
+    const assets = assetIds.map((id) => ({ id, name: names.get(id) ?? id })).sort(byName);
+    return { managers, assets };
+  },
+
   async createSeries(
     input: {
       subject: Subject;
