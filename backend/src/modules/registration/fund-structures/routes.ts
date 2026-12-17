@@ -69,6 +69,7 @@ import {
   extraProviderBodySchema,
   feeIdParamsSchema,
   fundDocumentBodySchema,
+  fundDocumentsQuerySchema,
   updateFeeTypeBodySchema,
   withdrawDocumentBodySchema,
 } from './schemas/fundExtrasSchemas';
@@ -273,7 +274,7 @@ fundRouter.get(
   '/:id/documents',
   authenticate,
   ofFund,
-  validateRequest({ params: fundIdParamsSchema }),
+  validateRequest({ params: fundIdParamsSchema, query: fundDocumentsQuerySchema }),
   listFundDocuments,
 );
 fundRouter.post(

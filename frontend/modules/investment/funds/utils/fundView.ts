@@ -70,6 +70,7 @@ export const FUND_TABS = [
   'analise',
   'resultados',
   'risco',
+  'governanca',
   'cadastro',
 ] as const;
 export type FundTab = (typeof FUND_TABS)[number];
@@ -85,6 +86,7 @@ export const FUND_SUB_TABS = {
   analise: ['composicao', 'vencimentos'],
   risco: ['indicadores', 'liquidez', 'enquadramento'],
   resultados: ['performance', 'demonstracoes'],
+  governanca: ['agenda', 'historico'],
 } as const satisfies Partial<Record<FundTab, readonly string[]>>;
 
 /** O rótulo de cada sub-aba com conteúdo. */
@@ -102,6 +104,8 @@ export const FUND_SUB_TAB_LABELS: Record<string, string> = {
   enquadramento: 'Enquadramento',
   performance: 'Performance',
   demonstracoes: 'Demonstrações',
+  agenda: 'Agenda',
+  historico: 'Histórico',
 };
 
 /** As sub-abas com conteúdo da aba; vazio quando a aba não as tem. */

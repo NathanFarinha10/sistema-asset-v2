@@ -192,6 +192,32 @@ export const getOverview: RequestHandler = async (req, res, next) => {
   }
 };
 
+/** Gestão › Fundos › Governança › Histórico: tudo que já aconteceu na agenda e nos documentos. */
+export const getFundHistory: RequestHandler = async (req, res, next) => {
+  try {
+    const fundId = (req.query as { fundo_id: string }).fundo_id;
+    const entries = await agendaService.fundHistory(fundId, scopeOf(req));
+    res.json({
+      historico: entries.map((e) => ({
+        id: e.id,
+        tipo: e.kind,
+        data: e.date,
+        titulo: e.title,
+        detalhe: e.detail,
+        situacao: e.status,
+        grupo: e.group,
+        responsavel: e.actor,
+        registrado_em: e.recordedAt,
+        observacao: e.note,
+        arquivo: e.hasFile ? { nome: e.fileName } : null,
+        validade: e.validUntil,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getSeries: RequestHandler = async (req, res, next) => {
   try {
     const fundId = (req.query as { fundo_id?: string }).fundo_id;

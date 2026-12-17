@@ -59,6 +59,50 @@ export async function listSeries(fundId?: string) {
   });
 }
 
+/** A vida de cada evento do fundo (criado, encerrado e por quem), para o histórico. */
+export async function seriesLifecycleOfFund(fundId: string) {
+  return prisma.obligationSeries.findMany({
+    where: { fundId },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      createdAt: true,
+      createdBy: true,
+      stoppedAt: true,
+      stoppedBy: true,
+      stopReason: true,
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
+/**
+ * Os vencimentos do fundo que já têm história: os que já passaram (cumpridos, cancelados ou
+ * atrasados) e os cumpridos adiantados. Ficam de fora os cancelados só porque o evento foi
+ * encerrado: o encerramento já conta isso.
+ */
+export async function occurrencesHistoryOfFund(fundId: string, today: string) {
+  return prisma.obligationOccurrence.findMany({
+    where: {
+      series: { fundId },
+      OR: [{ dueDate: { lte: day(today) } }, { status: 'cumprida' }],
+      NOT: { status: 'cancelada', closeNote: { startsWith: 'Série encerrada' } },
+    },
+    select: {
+      id: true,
+      dueDate: true,
+      status: true,
+      closedAt: true,
+      closedBy: true,
+      closeNote: true,
+      series: { select: { title: true, category: true } },
+    },
+    orderBy: [{ dueDate: 'desc' }],
+    take: 1000,
+  });
+}
+
 /** Os nomes de quem fez (cumpriu, cancelou, guardou o documento). */
 export async function userNames(ids: (string | null)[]) {
   const wanted = [...new Set(ids.filter((v): v is string => Boolean(v)))];

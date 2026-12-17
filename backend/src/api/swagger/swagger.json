@@ -23138,6 +23138,47 @@
         ]
       }
     },
+    "/task/agenda/history": {
+      "get": {
+        "summary": "O histórico de um fundo na Agenda",
+        "description": "Tudo que já aconteceu no fundo, do mais recente para o mais antigo, em `historico`: os **documentos** (todos, inclusive versões anteriores de regulamento e contrato, vencidos, retirados, fatos relevantes e relatórios gerenciais; cada um com a `situacao` de hoje: `vigente`, `a_vencer`, `sem_validade`, `vencido`, `substituido`, `retirado` ou `publicado`), os **vencimentos** da agenda que já passaram (`cumprida`, `cancelada` ou `atrasada`; o pendente que ainda não venceu fica na Agenda) e a vida dos **eventos** (`criado` e `encerrado`, com o motivo). O arquivo de um documento baixa-se por `/task/agenda/documents/{id}/file`. A regra de \"o que vale\" (a versão mais nova de cada tipo e, no contrato, de cada contraparte; comunicado é fato com data e nunca é substituído) é a mesma que o Cadastro usa para mostrar só os documentos vigentes. Escopo por gestora: o fundo de outra gestora responde 403 (code: FORA_DA_GESTORA).\n\n**Campos obrigatórios:** `fundo_id` (query).",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`historico`: lista de `{ id, tipo (documento, vencimento ou evento), data, titulo, detalhe, situacao, grupo (comunicado ou gestao, só no documento), responsavel, registrado_em, observacao, arquivo ({ nome } ou nulo), validade }`"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo é de uma gestora de que a pessoa não faz parte."
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "required": true,
+            "description": "O fundo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
     "/task/agenda/series": {
       "get": {
         "summary": "Lista as obrigações cadastradas",
@@ -28199,7 +28240,7 @@
     "/registration/funds/{id}/documents": {
       "get": {
         "summary": "Os documentos do fundo",
-        "description": "Vigentes e retirados, com a situação da validade (`vencido`, `a_vencer` em 30 dias, `vigente` ou `sem_validade`). É a aba Documentos da ficha.",
+        "description": "Por padrão (`exibir=vigentes`), só os documentos que **valem hoje**: a versão mais nova de cada tipo, dentro da validade (`vigente`, `a_vencer` em 30 dias ou `sem_validade`); ficam de fora as versões anteriores, os comunicados (fato relevante, ata, relatório gerencial...), os vencidos e os retirados, e `fora_de_vigencia` conta cada grupo (`vencidos`, `substituidos`, `retirados`, `comunicados`) para a tela apontar o Histórico do fundo (Gestão › Fundos › Governança › Histórico). Com `exibir=todos` traz tudo, cada documento com a `situacao` (`vigente`, `a_vencer`, `sem_validade`, `vencido`, `substituido`, `retirado` ou `publicado`). É a aba Documentos da ficha.",
         "tags": ["Cadastro › Fundos"],
         "security": [
           {
@@ -28229,12 +28270,22 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "exibir",
+            "in": "query",
+            "description": "`vigentes` (padrão) traz só o que vale hoje; `todos` traz também o que deixou de valer",
+            "schema": {
+              "type": "string",
+              "enum": ["vigentes", "todos"],
+              "default": "vigentes"
+            }
           }
         ]
       },
       "post": {
         "summary": "Guarda um documento do fundo",
-        "description": "Regulamento, contratos, atas, comunicados, políticas, laudos. O arquivo fica pelo hash (ADR 0007), até 10 MB, em PDF, imagem, Word ou Excel; o grupo (comunicado ou gestão) sai do tipo. Usa a tabela `fund_documents`, a mesma dos documentos de fundo da Agenda. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `arquivo`, `tipo`, `titulo`, `data_ref`.\n\n**Campos opcionais:** `validade` (AAAA-MM-DD, não anterior a `data_ref`).",
+        "description": "Regulamento, contratos, atas, comunicados, relatórios gerenciais, políticas, laudos. O arquivo fica pelo hash (ADR 0007), até 10 MB, em PDF, imagem, Word ou Excel; o grupo (comunicado ou gestão) sai do tipo. Usa a tabela `fund_documents`, a mesma dos documentos de fundo da Agenda. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `arquivo`, `tipo`, `titulo`, `data_ref`.\n\n**Campos opcionais:** `validade` (AAAA-MM-DD, não anterior a `data_ref`).",
         "tags": ["Cadastro › Fundos"],
         "security": [
           {

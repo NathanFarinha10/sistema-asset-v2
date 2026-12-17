@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
@@ -12,7 +13,7 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatFileSize, saveBlob } from '@/shared/utils/file';
 import { formatDate } from '@/shared/utils/format';
 
-import type { FundDocument } from '../schemas/fundExtras.schemas';
+import type { FundDocument, OutsideCurrent } from '../schemas/fundExtras.schemas';
 import {
   downloadFundDocument,
   listFundDocuments,
@@ -58,8 +59,6 @@ function DocumentRow({
     busy: false,
     error: null,
   });
-  const withdrawn = Boolean(doc.retirado_em);
-
   const download = async () => {
     setState({ busy: true, error: null });
     try {
@@ -88,11 +87,11 @@ function DocumentRow({
   return (
     <li className="flex flex-col gap-1 border-l-2 border-hairline pl-3">
       <div className="flex items-start justify-between gap-3">
-        <div className={withdrawn ? 'text-ink-mute line-through' : 'text-ink'}>
+        <div className="text-ink">
           <span className="text-body-md">{doc.titulo}</span>
           <span className="ml-2 text-caption">{DOCUMENT_TYPE_LABELS[doc.tipo] ?? doc.tipo}</span>
         </div>
-        {canEdit && !withdrawn ? (
+        {canEdit ? (
           <div className="flex gap-1">
             <Button size="sm" variant="ghost" disabled={state.busy} onClick={() => void download()}>
               Baixar
@@ -120,13 +119,6 @@ function DocumentRow({
         Guardado por {doc.enviado_por ?? 'sistema'} em{' '}
         <span className="tnum">{instant(doc.enviado_em)}</span>
       </span>
-      {withdrawn ? (
-        <span className="text-caption text-overdue">
-          Retirado por {doc.retirado_por ?? 'sistema'} em{' '}
-          <span className="tnum">{instant(doc.retirado_em ?? '')}</span>
-          {doc.motivo_retirada ? `: ${doc.motivo_retirada}` : ''}
-        </span>
-      ) : null}
       {reason !== null ? (
         <div className="flex flex-col gap-2 pt-1">
           <Field
@@ -159,10 +151,25 @@ function DocumentRow({
   );
 }
 
+/** O que o Cadastro não mostra e está no Histórico do fundo, em uma frase. */
+function outsideNote(outside: OutsideCurrent): string | null {
+  const kinds: readonly [number, string, string][] = [
+    [outside.comunicados, 'comunicado', 'comunicados'],
+    [outside.substituidos, 'versão anterior', 'versões anteriores'],
+    [outside.vencidos, 'vencido', 'vencidos'],
+    [outside.retirados, 'retirado', 'retirados'],
+  ];
+  const parts = kinds.flatMap(([count, one, many]) =>
+    count > 0 ? [`${count} ${count === 1 ? one : many}`] : []
+  );
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
 /**
- * A aba Documentos do fundo (27/11/2026, no lugar de Fontes): regulamento, contratos, atas,
- * comunicados, políticas e laudos, com validade. Vencido e a vencer ficam marcados. Retira-se com
- * motivo; nunca se apaga.
+ * A aba Documentos do fundo (27/11/2026, no lugar de Fontes): só o que vale hoje, com validade
+ * (17/12/2026): a versão mais nova de cada tipo, dentro da validade. Versões anteriores,
+ * comunicados, vencidos e retirados ficam no Histórico do fundo (Gestão › Fundos › Governança).
+ * Retira-se com motivo; nunca se apaga.
  */
 export function FundDocumentsTab({
   fundId,
@@ -178,9 +185,8 @@ export function FundDocumentsTab({
   const remote = useRemote(`${fundId}#${version}`, loadDocuments);
   const changed = () => setVersion((v) => v + 1);
 
-  const docs = remote?.status === 'ready' ? remote.data : [];
-  const active = docs.filter((d) => !d.retirado_em);
-  const withdrawn = docs.filter((d) => d.retirado_em);
+  const active = remote?.status === 'ready' ? remote.data.documentos : [];
+  const outside = remote?.status === 'ready' ? outsideNote(remote.data.fora_de_vigencia) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -190,7 +196,7 @@ export function FundDocumentsTab({
           <ErrorState code={remote.code}>{remote.message}</ErrorState>
         ) : null}
         {remote?.status === 'ready' && active.length === 0 ? (
-          <p className="text-body-md text-ink-mute">Nenhum documento guardado.</p>
+          <p className="text-body-md text-ink-mute">Nenhum documento vigente.</p>
         ) : null}
         {active.length > 0 ? (
           <ul className="flex flex-col gap-4">
@@ -207,14 +213,18 @@ export function FundDocumentsTab({
           </div>
         ) : null}
       </PanelSection>
-      {withdrawn.length > 0 ? (
-        <PanelSection title="Retirados">
-          <ul className="flex flex-col gap-4">
-            {withdrawn.map((doc) => (
-              <DocumentRow key={doc.id} doc={doc} canEdit={false} onChanged={changed} />
-            ))}
-          </ul>
-        </PanelSection>
+      {remote?.status === 'ready' ? (
+        <p className="text-caption text-ink-mute">
+          Aqui só o que vale hoje.{outside ? ` Fora daqui: ${outside}.` : ''} O histórico completo
+          está em{' '}
+          <Link
+            href={`/operacao/fundos/${fundId}/governanca/historico`}
+            className="text-primary underline underline-offset-2"
+          >
+            Gestão › Fundos › Governança › Histórico
+          </Link>
+          .
+        </p>
       ) : null}
       {adding ? (
         <FundDocumentModal

@@ -59,6 +59,7 @@ export const COMMUNICATION_TYPES = [
   'ata_assembleia',
   'aviso_cotistas',
   'informe',
+  'relatorio_gerencial',
   'outro_comunicado',
 ] as const;
 
@@ -88,6 +89,7 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   ata_assembleia: 'Ata de assembleia',
   aviso_cotistas: 'Aviso aos cotistas',
   informe: 'Informe periódico',
+  relatorio_gerencial: 'Relatório gerencial',
   outro_comunicado: 'Outro comunicado',
   regulamento: 'Regulamento',
   contrato_administracao: 'Contrato de administração',

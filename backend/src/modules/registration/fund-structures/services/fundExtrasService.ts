@@ -1,4 +1,9 @@
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import {
+  documentStandings,
+  isCurrentStanding,
+  type DocumentStanding,
+} from '@shared/domain/fundDocuments';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
@@ -223,16 +228,48 @@ export const fundExtrasService = {
 
   /* ------------------------------------ documentos ------------------------------------ */
 
-  async documents(fundId: string, now = new Date()) {
+  /**
+   * Os documentos do fundo. O Cadastro pede só os `vigentes` (o que vale hoje: a versão mais nova
+   * de cada tipo, dentro da validade, sem comunicado nem retirado); `todos` traz também o resto.
+   * O histórico completo é da Agenda do fundo (Gestão › Fundos › Governança).
+   */
+  async documents(fundId: string, show: 'vigentes' | 'todos' = 'vigentes', now = new Date()) {
     if (!(await repository.fundExists(fundId))) throw fundNotFound();
-    const documents = await repository.documentsOf(fundId);
+    const all = await repository.documentsOf(fundId);
+    const today = dayInSaoPaulo(now);
+    const standings = documentStandings(
+      all.map((d) => ({
+        id: d.id,
+        group: d.group,
+        type: d.type,
+        title: d.title,
+        counterparty: d.counterparty,
+        refDate: d.refDate.toISOString().slice(0, 10),
+        validTo: dayOf(d.validTo),
+        createdAt: d.createdAt.toISOString(),
+        withdrawn: d.withdrawnAt !== null,
+      })),
+      today,
+    );
+    const standingOf = (id: string): DocumentStanding => standings.get(id) ?? 'vigente';
+    const current = all.filter((d) => isCurrentStanding(standingOf(d.id)));
+    const documents = show === 'todos' ? all : current;
+    const outside = { vencidos: 0, substituidos: 0, retirados: 0, comunicados: 0 };
+    for (const d of all) {
+      const standing = standingOf(d.id);
+      if (standing === 'vencido') outside.vencidos += 1;
+      else if (standing === 'substituido') outside.substituidos += 1;
+      else if (standing === 'retirado') outside.retirados += 1;
+      else if (standing === 'publicado') outside.comunicados += 1;
+    }
     const people = await repository.userNames(
       documents.flatMap((d) => [d.createdBy, d.withdrawnBy]),
     );
-    const today = dayInSaoPaulo(now);
     return {
       documents,
       people,
+      outside,
+      standingOf,
       stateOf: (validTo: Date | null) => documentState(dayOf(validTo), today),
     };
   },

@@ -104,6 +104,24 @@ export const overviewSchema = z.object({
 });
 export type AgendaOverview = z.infer<typeof overviewSchema>['agenda'];
 
+/** Uma linha do histórico do fundo: documento, vencimento que já aconteceu ou vida do evento. */
+export const historyEntrySchema = z.object({
+  id: z.string(),
+  tipo: z.enum(['documento', 'vencimento', 'evento']),
+  data: z.string(),
+  titulo: z.string(),
+  detalhe: z.string().nullable(),
+  situacao: z.string(),
+  grupo: z.enum(['comunicado', 'gestao']).nullable(),
+  responsavel: z.string().nullable(),
+  registrado_em: z.string().nullable(),
+  observacao: z.string().nullable(),
+  arquivo: z.object({ nome: z.string().nullable() }).nullable(),
+  validade: z.string().nullable(),
+});
+export type HistoryEntry = z.infer<typeof historyEntrySchema>;
+export const historySchema = z.object({ historico: z.array(historyEntrySchema) });
+
 export const templatesSchema = z.object({
   perfil: z.string(),
   aviso: z.string(),

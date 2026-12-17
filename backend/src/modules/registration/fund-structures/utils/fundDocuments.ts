@@ -11,6 +11,7 @@ export const COMMUNICATION_TYPES = [
   'ata_assembleia',
   'aviso_cotistas',
   'informe',
+  'relatorio_gerencial',
   'outro_comunicado',
 ] as const;
 
@@ -60,20 +61,8 @@ export const ALLOWED_FILE_EXTENSIONS = [
 ];
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-/** Quantos dias antes da validade o documento já conta como "a vencer". */
-export const EXPIRING_DAYS = 30;
-
-export type DocumentState = 'sem_validade' | 'vigente' | 'a_vencer' | 'vencido';
-
-const addDays = (day: string, days: number): string => {
-  const date = new Date(`${day}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
-
-/** Onde está a validade do documento hoje: vencido, a vencer (30 dias), vigente ou sem validade. */
-export function documentState(validTo: string | null, today: string): DocumentState {
-  if (!validTo) return 'sem_validade';
-  if (validTo < today) return 'vencido';
-  return validTo <= addDays(today, EXPIRING_DAYS) ? 'a_vencer' : 'vigente';
-}
+export {
+  EXPIRING_DAYS,
+  validityOf as documentState,
+  type DocumentValidity as DocumentState,
+} from '@shared/domain/fundDocuments';

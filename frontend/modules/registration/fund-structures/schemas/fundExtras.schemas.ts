@@ -61,7 +61,19 @@ export const fundDocumentSchema = z.object({
   motivo_retirada: z.string().nullable(),
 });
 export type FundDocument = z.infer<typeof fundDocumentSchema>;
-export const fundDocumentsResponseSchema = z.object({ documentos: z.array(fundDocumentSchema) });
+/** O que o Cadastro não mostra (está no Histórico do fundo): a contagem vem pronta da API. */
+export const outsideCurrentSchema = z.object({
+  vencidos: z.number(),
+  substituidos: z.number(),
+  retirados: z.number(),
+  comunicados: z.number(),
+});
+export type OutsideCurrent = z.infer<typeof outsideCurrentSchema>;
+export const fundDocumentsResponseSchema = z.object({
+  documentos: z.array(fundDocumentSchema),
+  fora_de_vigencia: outsideCurrentSchema,
+});
+export type FundDocumentList = z.infer<typeof fundDocumentsResponseSchema>;
 
 export const extraProviderSchema = z.object({
   id: z.string(),

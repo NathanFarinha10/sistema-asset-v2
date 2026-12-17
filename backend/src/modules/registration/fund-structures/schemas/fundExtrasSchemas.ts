@@ -70,6 +70,12 @@ export const extraProviderBodySchema = z.object({
 });
 export type ExtraProviderBody = z.output<typeof extraProviderBodySchema>;
 
+/** `vigentes` (o padrão) é o que o Cadastro mostra; `todos` traz também o que deixou de valer. */
+export const fundDocumentsQuerySchema = z.object({
+  exibir: z.enum(['vigentes', 'todos']).default('vigentes'),
+});
+export type FundDocumentsQuery = z.output<typeof fundDocumentsQuerySchema>;
+
 export const fundDocumentBodySchema = z.object({
   tipo: z.enum(FUND_DOCUMENT_TYPES, { message: 'Tipo de documento inválido' }),
   titulo: z.string().trim().min(1, 'Dê um título').max(200),

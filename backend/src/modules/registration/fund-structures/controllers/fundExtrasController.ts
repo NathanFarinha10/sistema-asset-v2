@@ -5,6 +5,7 @@ import type {
   EndFeeBody,
   ExtraProviderBody,
   FundDocumentBody,
+  FundDocumentsQuery,
 } from '../schemas/fundExtrasSchemas';
 import { fundExtrasService } from '../services/fundExtrasService';
 import { describeSchedule } from '../utils/fundFees';
@@ -180,11 +181,15 @@ export const postEndExtraProvider: RequestHandler<{ id: string }> = async (req, 
 
 export const listFundDocuments: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const d = await fundExtrasService.documents(req.params.id);
+    const q = req.query as unknown as FundDocumentsQuery;
+    const d = await fundExtrasService.documents(req.params.id, q.exibir);
     res.json({
+      fora_de_vigencia: d.outside,
       documentos: d.documents.map((doc) => ({
         id: doc.id,
         tipo: doc.type,
+        grupo: doc.group,
+        situacao: d.standingOf(doc.id),
         titulo: doc.title,
         data_ref: day(doc.refDate),
         validade: day(doc.validTo),

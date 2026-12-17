@@ -1,5 +1,6 @@
 import { fundIdsInScope, managerCnpjOfFund } from '@shared/database/managerScope';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { documentStandings } from '@shared/domain/fundDocuments';
 import {
   managerInScope,
   OUT_OF_SCOPE_MESSAGE,
@@ -10,6 +11,7 @@ import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
 import * as repository from '../repositories/agendaRepository';
+import { buildFundHistory } from '../utils/fundHistory';
 import {
   ALLOWED_FILE_TYPES,
   groupOfType,
@@ -263,6 +265,61 @@ export const agendaService = {
         existing.filter((s) => !s.stoppedAt),
       ),
     };
+  },
+
+  /**
+   * O histórico do fundo: documentos (todos, com a situação de cada um), vencimentos que já
+   * aconteceram e a vida dos eventos, do mais recente para o mais antigo.
+   */
+  async fundHistory(fundId: string, scope: ManagerScope, now = new Date()) {
+    if (!(await repository.fundExists(fundId))) throw notFound('Fundo');
+    await assertFundInScope(scope, fundId);
+    const today = dayInSaoPaulo(now);
+    const [documents, occurrences, series] = await Promise.all([
+      repository.documents({ fundId, includeWithdrawn: true }),
+      repository.occurrencesHistoryOfFund(fundId, today),
+      repository.seriesLifecycleOfFund(fundId),
+    ]);
+    const standings = documentStandings(
+      documents.map((d) => ({
+        id: d.id,
+        group: d.group,
+        type: d.type,
+        title: d.title,
+        counterparty: d.counterparty,
+        refDate: iso(d.refDate),
+        validTo: d.validTo ? iso(d.validTo) : null,
+        createdAt: d.createdAt.toISOString(),
+        withdrawn: d.withdrawnAt !== null,
+      })),
+      today,
+    );
+    const people = await repository.userNames([
+      ...documents.map((d) => d.createdBy),
+      ...occurrences.map((o) => o.closedBy),
+      ...series.flatMap((s) => [s.createdBy, s.stoppedBy]),
+    ]);
+    return buildFundHistory({
+      documents: documents.map((d) => ({
+        ...d,
+        refDate: iso(d.refDate),
+        validTo: d.validTo ? iso(d.validTo) : null,
+      })),
+      standings,
+      occurrences: occurrences.map((o) => ({
+        id: o.id,
+        dueDate: iso(o.dueDate),
+        status: o.status,
+        closedAt: o.closedAt,
+        closedBy: o.closedBy,
+        closeNote: o.closeNote,
+        seriesTitle: o.series.title,
+        seriesCategory: o.series.category,
+      })),
+      series,
+      people,
+      today,
+    });
   },
 
   /* ------------------------------------ documentos ------------------------------------ */

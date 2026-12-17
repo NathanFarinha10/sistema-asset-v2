@@ -11,6 +11,7 @@ import {
 import {
   getDocumentFile,
   getDocuments,
+  getFundHistory,
   getOptions,
   getOverview,
   getSeries,
@@ -55,6 +56,13 @@ agendaRouter.get(
   attachManagerScope,
   validateRequest({ query: overviewQuerySchema }),
   getOverview,
+);
+agendaRouter.get(
+  '/history',
+  authenticate,
+  attachManagerScope,
+  validateRequest({ query: fundQuerySchema }),
+  getFundHistory,
 );
 agendaRouter.get(
   '/series',

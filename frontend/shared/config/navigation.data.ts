@@ -510,6 +510,7 @@ export const NAVIGATION_DATA: NavigationData = {
         analise: ['Composição', 'Vencimentos', 'Look-through'],
         resultados: ['Performance', 'Demonstrações'],
         risco: ['Indicadores', 'Liquidez', 'Enquadramento', 'Subordinação e covenants (FIDC)'],
+        governanca: ['Agenda', 'Histórico'],
       },
     },
     {

@@ -25,6 +25,8 @@ const loadTemplates = (fundId: string) => getTemplates(fundId);
 export interface NewObligationModalProps {
   options: AgendaOptions;
   defaultFundId: string | null;
+  /** O fundo já está decidido (a agenda é de um fundo só): o formulário não pergunta. */
+  fundLocked?: boolean;
   onClose: () => void;
   onCreated: () => void;
 }
@@ -36,6 +38,7 @@ export interface NewObligationModalProps {
 export function NewObligationModal({
   options,
   defaultFundId,
+  fundLocked = false,
   onClose,
   onCreated,
 }: NewObligationModalProps) {
@@ -114,19 +117,21 @@ export function NewObligationModal({
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Fundo">
-          <Select
-            value={form.fundo_id}
-            onChange={(event) => set({ fundo_id: event.target.value, modelo: '' })}
-          >
-            <option value="">Escolha o fundo</option>
-            {options.fundos.map((fund) => (
-              <option key={fund.id} value={fund.id}>
-                {fund.nome}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {fundLocked ? null : (
+          <Field label="Fundo">
+            <Select
+              value={form.fundo_id}
+              onChange={(event) => set({ fundo_id: event.target.value, modelo: '' })}
+            >
+              <option value="">Escolha o fundo</option>
+              {options.fundos.map((fund) => (
+                <option key={fund.id} value={fund.id}>
+                  {fund.nome}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         {suggestions && suggestions.modelos.length > 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-caption text-ink-mute">

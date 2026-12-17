@@ -3,11 +3,13 @@ import type { RecurrenceValue } from '@/shared/components/ui/RecurrenceFields';
 
 import {
   agendaOptionsSchema,
+  historySchema,
   overviewSchema,
   seriesListSchema,
   templatesSchema,
   type AgendaOptions,
   type AgendaOverview,
+  type HistoryEntry,
   type NewDocumentForm,
   type NewObligationForm,
   type ObligationTemplates,
@@ -34,6 +36,14 @@ export async function getOverview(query: {
     fallbackError: 'Não foi possível carregar a agenda.',
   });
   return overviewSchema.parse(body).agenda;
+}
+
+/** O histórico do fundo: documentos, vencimentos que já aconteceram e a vida dos eventos. */
+export async function getFundHistory(fundId: string): Promise<HistoryEntry[]> {
+  const body = await apiFetch<unknown>(`${BASE}/history?fundo_id=${encodeURIComponent(fundId)}`, {
+    fallbackError: 'Não foi possível carregar o histórico do fundo.',
+  });
+  return historySchema.parse(body).historico;
 }
 
 export async function listSeries(fundId: string | null): Promise<SeriesRow[]> {

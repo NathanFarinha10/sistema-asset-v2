@@ -9,7 +9,7 @@ import {
   usersResponseSchema,
   type ExtraProvider,
   type FeeType,
-  type FundDocument,
+  type FundDocumentList,
   type FundDocumentForm,
   type FundFee,
   type FundUser,
@@ -303,11 +303,12 @@ export async function endExtraProvider(providerId: string): Promise<void> {
   await send('POST', `/providers/${providerId}/end`, {}, 'Não foi possível encerrar o prestador.');
 }
 
-export async function listFundDocuments(fundId: string): Promise<FundDocument[]> {
-  const body = await apiFetch<unknown>(`${BASE}/${fundId}/documents`, {
+/** Os documentos que valem hoje; o resto (versões antigas, comunicados) é do Histórico do fundo. */
+export async function listFundDocuments(fundId: string): Promise<FundDocumentList> {
+  const body = await apiFetch<unknown>(`${BASE}/${fundId}/documents?exibir=vigentes`, {
     fallbackError: 'Não foi possível carregar os documentos do fundo.',
   });
-  return fundDocumentsResponseSchema.parse(body).documentos;
+  return fundDocumentsResponseSchema.parse(body);
 }
 
 export async function addFundDocument(

@@ -490,7 +490,8 @@
           "Liquidez",
           "Enquadramento",
           "Subordinação e covenants (FIDC)"
-        ]
+        ],
+        "governanca": ["Agenda", "Histórico"]
       }
     },
     {

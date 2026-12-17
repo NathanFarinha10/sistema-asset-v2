@@ -58,10 +58,12 @@ function OccurrenceTable({
   rows,
   selectedId,
   onOpen,
+  showFund,
 }: {
   rows: Occurrence[];
   selectedId: string | null;
   onOpen: (id: string) => void;
+  showFund: boolean;
 }) {
   return (
     <DataTable
@@ -86,8 +88,16 @@ function OccurrenceTable({
           header: 'Evento',
           render: (row) => <span className="text-ink">{row.obrigacao.titulo}</span>,
         },
-        // O fundo do evento é coluna própria (27/11/2026); antes ficava sob o título.
-        { key: 'fundo', header: 'Fundo', render: (row) => row.obrigacao.fundo_nome },
+        // O fundo do evento é coluna própria (27/11/2026); na agenda de um fundo só ela some.
+        ...(showFund
+          ? [
+              {
+                key: 'fundo',
+                header: 'Fundo',
+                render: (row: Occurrence) => row.obrigacao.fundo_nome,
+              },
+            ]
+          : []),
         { key: 'categoria', header: 'Categoria', render: (row) => row.obrigacao.categoria_nome },
         { key: 'area', header: 'Área dona', render: (row) => row.obrigacao.area_nome },
         { key: 'regra', header: 'Repetição', render: (row) => row.obrigacao.regra.descricao },
@@ -222,6 +232,11 @@ export interface AgendaWorkspaceProps {
   today: string;
   /** Criar e encerrar evento, finalizar, cancelar e anexar evidência (`gerir_agenda`). */
   canManage: boolean;
+  /**
+   * A agenda de um fundo só (Gestão › Fundos › Governança › Agenda): sem o seletor de fundo, só
+   * com os eventos dele, e o evento novo já nasce nele. Sem isto, é a Agenda da casa.
+   */
+  fundId?: string;
 }
 
 /**
@@ -229,14 +244,14 @@ export interface AgendaWorkspaceProps {
  * liquidações do livro), em lista ou calendário; e as obrigações cadastradas. Documentos
  * deixaram de ter visão própria (27/11/2026): anexam-se às tarefas; aqui só a evidência do vencimento.
  */
-export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
+export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: AgendaWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const month = parseMonth(params.get('mes'), today);
   const requested = params.get('modo');
   const mode: Mode = MODES.find((m) => m === requested) ?? 'lista';
-  const fundId = params.get('fundo') ?? '';
+  const fundId = lockedFundId ?? params.get('fundo') ?? '';
   const occurrenceId = params.get('ocorrencia');
   const [version, setVersion] = useState(0);
   const [dialog, setDialog] = useState<'obrigacao' | 'evidencia' | null>(null);
@@ -279,16 +294,21 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
               { id: 'obrigacoes', label: 'Eventos', count: null },
             ]}
           />
-          <Field label="Fundo" className="w-64">
-            <Select value={fundId} onChange={(event) => go({ fundo: event.target.value || null })}>
-              <option value="">Todos os fundos</option>
-              {(ready?.fundos ?? []).map((fund) => (
-                <option key={fund.id} value={fund.id}>
-                  {fund.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {lockedFundId ? null : (
+            <Field label="Fundo" className="w-64">
+              <Select
+                value={fundId}
+                onChange={(event) => go({ fundo: event.target.value || null })}
+              >
+                <option value="">Todos os fundos</option>
+                {(ready?.fundos ?? []).map((fund) => (
+                  <option key={fund.id} value={fund.id}>
+                    {fund.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
         {canManage ? (
           <Button variant="primary" disabled={!ready} onClick={() => setDialog('obrigacao')}>
@@ -343,6 +363,7 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
               rows={agenda.ocorrencias}
               selectedId={occurrenceId}
               onOpen={(id) => go({ ocorrencia: id })}
+              showFund={!lockedFundId}
             />
           )}
           {agenda.contratos.length > 0 ? (
@@ -498,6 +519,7 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
         <NewObligationModal
           options={ready}
           defaultFundId={fundId || null}
+          fundLocked={Boolean(lockedFundId)}
           onClose={() => setDialog(null)}
           onCreated={() => {
             setDialog(null);

@@ -40,6 +40,7 @@ export default async function Page({
         canEditCostAnchors={canDo(role, 'informar_preco_medio')}
         canEditBenchmark={canDo(role, 'editar_cadastro')}
         canManageStatements={canDo(role, 'gerir_demonstracoes')}
+        canManageAgenda={canDo(role, 'gerir_agenda')}
       />
     </Suspense>
   );

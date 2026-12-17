@@ -7,6 +7,7 @@ import { FundLiquidityPanel } from '@/modules/investment/liquidity';
 import { FundPerformancePanel } from '@/modules/investment/performance';
 import { FundRiskPanel } from '@/modules/investment/risk';
 import { FundStatementsPanel } from '@/modules/investment/statements';
+import { AgendaWorkspace, FundHistory } from '@/modules/task/agenda';
 import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { EntityHeader } from '@/shared/components/ui/EntityHeader';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
@@ -15,7 +16,7 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { SubTabs, Tabs } from '@/shared/components/ui/Tabs';
 import { entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
-import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
+import { parseUrlContext, toSearchParams, todayIso } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import {
   formatCnpj,
@@ -71,13 +72,15 @@ export interface FundPageProps {
   canEditBenchmark?: boolean;
   /** Gerir os modelos e as apurações das demonstrações da subclasse (gerir_demonstracoes). */
   canManageStatements?: boolean;
+  /** Criar e encerrar evento da agenda do fundo, finalizar e anexar evidência (`gerir_agenda`). */
+  canManageAgenda?: boolean;
   /** Corrigir o valor das taxas de um mês do histórico da Previsão de Taxas (editar_cadastro). */
 }
 
 /**
  * A página do fundo (arquitetura de páginas › Página de entidade): caminho, cabeçalho,
- * números-chave e as abas que já têm conteúdo (Panorama, Carteira, Resultados, Risco,
- * Cadastro). As outras entram quando houver o que mostrar.
+ * números-chave e as abas que já têm conteúdo (Panorama, Carteira, Análise, Resultados, Risco,
+ * Governança, Cadastro). As outras entram quando houver o que mostrar.
  */
 export function FundPage({
   id,
@@ -93,6 +96,7 @@ export function FundPage({
   canEditCostAnchors = false,
   canEditBenchmark = false,
   canManageStatements = false,
+  canManageAgenda = false,
 }: FundPageProps) {
   const params = useSearchParams();
   const router = useRouter();
@@ -275,6 +279,10 @@ export function FundPage({
           canEdit={canEditBenchmark}
         />
       ) : null}
+      {tab === 'governanca' && activeSub === 'agenda' ? (
+        <AgendaWorkspace today={todayIso()} canManage={canManageAgenda} fundId={fund.id} />
+      ) : null}
+      {tab === 'governanca' && activeSub === 'historico' ? <FundHistory fundId={fund.id} /> : null}
       {tab === 'resultados' && activeSub === 'demonstracoes' ? (
         <FundStatementsPanel
           classId={classId}

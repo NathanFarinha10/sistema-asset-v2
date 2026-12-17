@@ -65,7 +65,15 @@ describe('estado do dado dos fundos', () => {
     expect(isFundTab('carteira')).toBe(true);
     expect(isFundTab('risco')).toBe(true);
     expect(isFundTab('resultados')).toBe(true);
-    expect(isFundTab('governanca')).toBe(false);
+    expect(isFundTab('governanca')).toBe(true);
+    expect(isFundTab('inexistente')).toBe(false);
+  });
+
+  it('a Governança tem a Agenda do fundo e o Histórico', () => {
+    expect(fundSubTabs('governanca')).toEqual(['agenda', 'historico']);
+    expect(defaultFundSubTab('governanca')).toBe('agenda');
+    expect(isFundSubTab('governanca', 'historico')).toBe(true);
+    expect(isFundSubTab('governanca', 'documentos')).toBe(false);
   });
 
   it('só as sub-abas com conteúdo existem, e a padrão é a primeira', () => {
