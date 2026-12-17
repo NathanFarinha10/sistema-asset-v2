@@ -166,6 +166,7 @@ model Instrument {
   manualPrices      ManualPrice[]
   profiles          InstrumentProfile[]
   documents         InstrumentDocument[]
+  obligationSeries  ObligationSeries[]
   realEstateEvents  RealEstateEvent[]
   ownerships        InstrumentOwnership[]
   equityFlowRows    EquityFlowRow[]
@@ -241,24 +242,28 @@ model InstrumentProfile {
 /// Documentos do instrumento (termo de securitização, escritura, rating…). O arquivo fica no
 /// armazenamento de objetos pelo hash (ADR 0007); retirar não apaga (regra de dado 5).
 model InstrumentDocument {
-  id             String     @id @default(uuid())
-  instrumentId   String     @map("instrument_id")
-  instrument     Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  id             String                @id @default(uuid())
+  instrumentId   String                @map("instrument_id")
+  instrument     Instrument            @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
   type           String
   title          String
-  refDate        DateTime   @map("ref_date") @db.Date
-  validTo        DateTime?  @map("valid_to") @db.Date
-  fileName       String     @map("file_name")
-  fileSha256     String     @map("file_sha256") @db.Char(64)
-  fileSize       Int        @map("file_size")
-  fileType       String     @map("file_type")
-  createdBy      String?    @map("created_by")
-  createdAt      DateTime   @default(now()) @map("created_at")
-  withdrawnAt    DateTime?  @map("withdrawn_at")
-  withdrawnBy    String?    @map("withdrawn_by")
-  withdrawReason String?    @map("withdraw_reason")
+  refDate        DateTime              @map("ref_date") @db.Date
+  validTo        DateTime?             @map("valid_to") @db.Date
+  /// A ocorrência da obrigação que este documento comprova (17/12/2026).
+  occurrenceId   String?               @map("occurrence_id")
+  occurrence     ObligationOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
+  fileName       String                @map("file_name")
+  fileSha256     String                @map("file_sha256") @db.Char(64)
+  fileSize       Int                   @map("file_size")
+  fileType       String                @map("file_type")
+  createdBy      String?               @map("created_by")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  withdrawnAt    DateTime?             @map("withdrawn_at")
+  withdrawnBy    String?               @map("withdrawn_by")
+  withdrawReason String?               @map("withdraw_reason")
 
   @@index([instrumentId])
+  @@index([occurrenceId])
   @@map("instrument_documents")
 }
 
@@ -1570,6 +1575,7 @@ model OrgUnit {
   managerProfiles   ManagerProfileVersion[]
   managerOfficers   ManagerOfficer[]
   managerDocuments  ManagerDocument[]
+  obligationSeries  ObligationSeries[]
 
   @@index([kind])
   @@map("org_units")
@@ -2304,42 +2310,51 @@ model DashboardPanelCard {
 // de antecedência abre o item na fila. Nada aqui se apaga.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Uma obrigação do fundo (ou de uma classe) e a regra que dá os vencimentos.
+/// Uma obrigação do fundo (ou de uma classe), da gestora ou do ativo, e a regra que dá os
+/// vencimentos. Exatamente um dos três (fundo, gestora, ativo) é o sujeito (17/12/2026); a
+/// classe só vale com o fundo. A regra é garantida por uma CHECK na migration.
 model ObligationSeries {
-  id          String     @id @default(uuid())
-  fundId      String     @map("fund_id")
-  fund        Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId     String?    @map("class_id")
-  fundClass   FundClass? @relation(fields: [classId], references: [id], onDelete: SetNull)
-  title       String
+  id            String      @id @default(uuid())
+  fundId        String?     @map("fund_id")
+  fund          Fund?       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  /// A gestora (a unidade de organização do tipo `gestora`).
+  managerUnitId String?     @map("manager_unit_id")
+  managerUnit   OrgUnit?    @relation(fields: [managerUnitId], references: [id], onDelete: Restrict)
+  instrumentId  String?     @map("instrument_id")
+  instrument    Instrument? @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  classId       String?     @map("class_id")
+  fundClass     FundClass?  @relation(fields: [classId], references: [id], onDelete: SetNull)
+  title         String
   /// `auditoria`, `assembleia`, `regulatorio`, `analise`, `contratual`, `operacional`,
   /// `financeiro` ou `outro`.
-  category    String
+  category      String
   /// A área dona (`shared/domain/areas.ts`): recebe o item na fila.
-  areaSlug    String     @map("area_slug")
+  areaSlug      String      @map("area_slug")
   /// A regra (`shared/domain/recurrence.ts`): unidade, intervalo, âncora e ajuste ao dia útil.
-  rule        Json
+  rule          Json
   /// A primeira data devida da série.
-  startsOn    DateTime   @map("starts_on") @db.Date
+  startsOn      DateTime    @map("starts_on") @db.Date
   /// O fim da série; nulo = sem fim.
-  endsOn      DateTime?  @map("ends_on") @db.Date
+  endsOn        DateTime?   @map("ends_on") @db.Date
   /// Quantos dias úteis antes do vencimento o item abre na fila.
-  leadDays    Int        @default(10) @map("lead_days")
-  notes       String?
+  leadDays      Int         @default(10) @map("lead_days")
+  notes         String?
   /// O modelo de onde veio (sugestão a confirmar pelo compliance).
-  templateKey String?    @map("template_key")
+  templateKey   String?     @map("template_key")
   /// Obrigação do sistema anterior: o registro original.
-  legacyRef   Json?      @map("legacy_ref")
-  createdBy   String?    @map("created_by")
-  createdAt   DateTime   @default(now()) @map("created_at")
+  legacyRef     Json?       @map("legacy_ref")
+  createdBy     String?     @map("created_by")
+  createdAt     DateTime    @default(now()) @map("created_at")
   /// Série encerrada: não gera ocorrência depois desta data.
-  stoppedAt   DateTime?  @map("stopped_at")
-  stoppedBy   String?    @map("stopped_by")
-  stopReason  String?    @map("stop_reason")
+  stoppedAt     DateTime?   @map("stopped_at")
+  stoppedBy     String?     @map("stopped_by")
+  stopReason    String?     @map("stop_reason")
 
   occurrences ObligationOccurrence[]
 
   @@index([fundId])
+  @@index([managerUnitId])
+  @@index([instrumentId])
   @@index([areaSlug])
   @@map("obligation_series")
 }
@@ -2359,7 +2374,9 @@ model ObligationOccurrence {
   queueItemId String?          @map("queue_item_id")
   createdAt   DateTime         @default(now()) @map("created_at")
 
-  evidence FundDocument[]
+  evidence           FundDocument[]
+  managerEvidence    ManagerDocument[]
+  instrumentEvidence InstrumentDocument[]
 
   @@unique([seriesId, dueDate])
   @@index([dueDate, status])
@@ -2703,24 +2720,28 @@ model ManagerOfficer {
 /// Documento da gestora (contrato social, ato declaratório da CVM, adesão à ANBIMA, formulário de
 /// referência, políticas). O arquivo fica no armazenamento de bruto pela chave do hash.
 model ManagerDocument {
-  id             String    @id @default(uuid())
-  unitId         String    @map("unit_id")
-  unit           OrgUnit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  id             String                @id @default(uuid())
+  unitId         String                @map("unit_id")
+  unit           OrgUnit               @relation(fields: [unitId], references: [id], onDelete: Restrict)
   type           String
   title          String
-  refDate        DateTime  @map("ref_date") @db.Date
-  validTo        DateTime? @map("valid_to") @db.Date
-  fileName       String    @map("file_name")
-  fileSha256     String    @map("file_sha256") @db.Char(64)
-  fileSize       Int       @map("file_size")
-  fileType       String    @map("file_type")
-  createdBy      String?   @map("created_by")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  withdrawnAt    DateTime? @map("withdrawn_at")
-  withdrawnBy    String?   @map("withdrawn_by")
-  withdrawReason String?   @map("withdraw_reason")
+  refDate        DateTime              @map("ref_date") @db.Date
+  validTo        DateTime?             @map("valid_to") @db.Date
+  /// A ocorrência da obrigação que este documento comprova (17/12/2026).
+  occurrenceId   String?               @map("occurrence_id")
+  occurrence     ObligationOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
+  fileName       String                @map("file_name")
+  fileSha256     String                @map("file_sha256") @db.Char(64)
+  fileSize       Int                   @map("file_size")
+  fileType       String                @map("file_type")
+  createdBy      String?               @map("created_by")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  withdrawnAt    DateTime?             @map("withdrawn_at")
+  withdrawnBy    String?               @map("withdrawn_by")
+  withdrawReason String?               @map("withdraw_reason")
 
   @@index([unitId])
+  @@index([occurrenceId])
   @@map("manager_documents")
 }
 

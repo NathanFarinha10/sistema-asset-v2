@@ -1,2 +1,3 @@
 export { AgendaWorkspace } from './components/AgendaWorkspace';
-export { FundHistory } from './components/FundHistory';
+export { SubjectHistory } from './components/SubjectHistory';
+export type { AgendaSubject, SubjectKind } from './schemas/agenda.schemas';

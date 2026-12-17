@@ -4,6 +4,8 @@ import type { HistoryEntry } from '../../schemas/agenda.schemas';
 import {
   HISTORY_FILTERS,
   HISTORY_STATUS_LABELS,
+  historyFilterLabel,
+  historyFiltersOf,
   historyStatusTone,
   matchesHistoryFilter,
 } from '../../utils/historyView';
@@ -24,7 +26,7 @@ const entry = (over: Partial<HistoryEntry>): HistoryEntry => ({
   ...over,
 });
 
-describe('filtros do histórico do fundo', () => {
+describe('filtros do histórico', () => {
   const regulation = entry({});
   const notice = entry({ grupo: 'comunicado', situacao: 'publicado' });
   const due = entry({ tipo: 'vencimento', grupo: null, situacao: 'cumprida' });
@@ -46,6 +48,23 @@ describe('filtros do histórico do fundo', () => {
     expect(all.filter((e) => matchesHistoryFilter(e, 'documentos'))).toEqual([regulation]);
     expect(all.filter((e) => matchesHistoryFilter(e, 'comunicados'))).toEqual([notice]);
     expect(all.filter((e) => matchesHistoryFilter(e, 'agenda'))).toEqual([due, created]);
+  });
+});
+
+describe('filtros por sujeito', () => {
+  it('a gestora não tem o filtro de comunicados; fundo e ativo têm os quatro', () => {
+    expect(historyFiltersOf('gestora')).toEqual(['todos', 'documentos', 'agenda']);
+    expect(historyFiltersOf('fundo')).toEqual(HISTORY_FILTERS);
+    expect(historyFiltersOf('ativo')).toEqual(HISTORY_FILTERS);
+  });
+
+  it('o rótulo acompanha o vocabulário do sujeito', () => {
+    expect(historyFilterLabel('fundo', 'documentos')).toBe('Regulamentos e contratos');
+    expect(historyFilterLabel('gestora', 'documentos')).toBe('Documentos');
+    expect(historyFilterLabel('ativo', 'comunicados')).toBe('Atas e relatórios');
+    for (const kind of ['fundo', 'gestora', 'ativo'] as const) {
+      expect(historyFilterLabel(kind, 'agenda')).toBe('Eventos da agenda');
+    }
   });
 });
 

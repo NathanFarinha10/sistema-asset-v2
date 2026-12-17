@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { DocumentStanding } from '@shared/domain/fundDocuments';
 
 import {
-  buildFundHistory,
+  buildHistory,
   type HistoryDocument,
   type HistoryOccurrence,
   type HistorySeries,
 } from '../../utils/fundHistory';
+import { documentTypeLabel } from '../../utils/subjectDocuments';
 
 const TODAY = '2026-12-17';
 const PEOPLE = new Map([
@@ -60,7 +61,8 @@ const build = (input: {
   series?: HistorySeries[];
   standings?: Map<string, DocumentStanding>;
 }) =>
-  buildFundHistory({
+  buildHistory({
+    typeLabel: (type) => documentTypeLabel('fundo', type),
     documents: input.documents ?? [],
     standings: input.standings ?? new Map(),
     occurrences: input.occurrences ?? [],

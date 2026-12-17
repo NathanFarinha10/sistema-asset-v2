@@ -109,7 +109,8 @@ export async function openItemsOf(userId: string, until: string, scope: ManagerS
 
 /**
  * Vencimentos pendentes, até `until`, de eventos da Agenda criados pela pessoa (série ativa). A série
- * é sempre de um fundo: só entram os dos fundos que o escopo alcança (`fundIds` nulo = todos).
+ * é de um fundo, de uma gestora ou de um ativo: dos fundos entram só os que o escopo alcança
+ * (`fundIds` nulo = todos); o evento da gestora e do ativo (sem fundo) é sempre de quem o criou.
  */
 export async function pendingOccurrencesOf(
   userId: string,
@@ -123,7 +124,7 @@ export async function pendingOccurrencesOf(
       series: {
         createdBy: userId,
         stoppedAt: null,
-        ...(fundIds === null ? {} : { fundId: { in: [...fundIds] } }),
+        ...(fundIds === null ? {} : { OR: [{ fundId: { in: [...fundIds] } }, { fundId: null }] }),
       },
     },
     select: {

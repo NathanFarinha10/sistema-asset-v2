@@ -9,6 +9,7 @@ import {
   templatesSchema,
   type AgendaOptions,
   type AgendaOverview,
+  type AgendaSubject,
   type HistoryEntry,
   type NewDocumentForm,
   type NewObligationForm,
@@ -17,6 +18,13 @@ import {
 } from '../schemas/agenda.schemas';
 
 const BASE = '/task/agenda';
+
+/** O parâmetro de query/corpo do sujeito: `fundo_id`, `gestora_id` ou `ativo_id`. */
+export const SUBJECT_PARAM: Record<AgendaSubject['kind'], string> = {
+  fundo: 'fundo_id',
+  gestora: 'gestora_id',
+  ativo: 'ativo_id',
+};
 
 export async function getAgendaOptions(): Promise<AgendaOptions> {
   const body = await apiFetch<unknown>(`${BASE}/options`, {
@@ -28,26 +36,27 @@ export async function getAgendaOptions(): Promise<AgendaOptions> {
 export async function getOverview(query: {
   from: string;
   to: string;
-  fundId: string | null;
+  subject: AgendaSubject | null;
 }): Promise<AgendaOverview> {
   const params = new URLSearchParams({ de: query.from, ate: query.to });
-  if (query.fundId) params.set('fundo_id', query.fundId);
+  if (query.subject) params.set(SUBJECT_PARAM[query.subject.kind], query.subject.id);
   const body = await apiFetch<unknown>(`${BASE}/overview?${params.toString()}`, {
     fallbackError: 'Não foi possível carregar a agenda.',
   });
   return overviewSchema.parse(body).agenda;
 }
 
-/** O histórico do fundo: documentos, vencimentos que já aconteceram e a vida dos eventos. */
-export async function getFundHistory(fundId: string): Promise<HistoryEntry[]> {
-  const body = await apiFetch<unknown>(`${BASE}/history?fundo_id=${encodeURIComponent(fundId)}`, {
-    fallbackError: 'Não foi possível carregar o histórico do fundo.',
-  });
+/** O histórico do sujeito: documentos, vencimentos que já aconteceram e a vida dos eventos. */
+export async function getHistory(subject: AgendaSubject): Promise<HistoryEntry[]> {
+  const body = await apiFetch<unknown>(
+    `${BASE}/history?${SUBJECT_PARAM[subject.kind]}=${encodeURIComponent(subject.id)}`,
+    { fallbackError: 'Não foi possível carregar o histórico.' }
+  );
   return historySchema.parse(body).historico;
 }
 
-export async function listSeries(fundId: string | null): Promise<SeriesRow[]> {
-  const suffix = fundId ? `?fundo_id=${fundId}` : '';
+export async function listSeries(subject: AgendaSubject | null): Promise<SeriesRow[]> {
+  const suffix = subject ? `?${SUBJECT_PARAM[subject.kind]}=${encodeURIComponent(subject.id)}` : '';
   const body = await apiFetch<unknown>(`${BASE}/series${suffix}`, {
     fallbackError: 'Não foi possível carregar os eventos.',
   });
@@ -61,11 +70,15 @@ export async function getTemplates(fundId: string): Promise<ObligationTemplates>
   return templatesSchema.parse(body);
 }
 
-export async function createSeries(form: NewObligationForm, rule: RecurrenceValue): Promise<void> {
+export async function createSeries(
+  subject: AgendaSubject,
+  form: NewObligationForm,
+  rule: RecurrenceValue
+): Promise<void> {
   await apiFetch<unknown>(`${BASE}/series`, {
     method: 'POST',
     body: JSON.stringify({
-      fundo_id: form.fundo_id,
+      [SUBJECT_PARAM[subject.kind]]: subject.id,
       titulo: form.titulo,
       categoria: form.categoria,
       area: form.area,
@@ -102,12 +115,13 @@ export async function closeOccurrence(
 
 /** Guarda a evidência do vencimento (o documento ligado à ocorrência, com o arquivo, se houver). */
 export async function createDocument(
+  subject: AgendaSubject,
   form: NewDocumentForm,
   file: File | null,
   occurrenceId: string | null
 ): Promise<void> {
   const data = new FormData();
-  data.set('fundo_id', form.fundo_id);
+  data.set(SUBJECT_PARAM[subject.kind], subject.id);
   data.set('tipo', form.tipo);
   data.set('titulo', form.titulo);
   data.set('data_ref', form.data_ref);

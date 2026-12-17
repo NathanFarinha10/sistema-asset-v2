@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { PanelSection } from '@/shared/components/ui/FactList';
 import { Field, TextInput } from '@/shared/components/ui/Field';
 import { Pill } from '@/shared/components/ui/Pill';
+import { outsideNote } from '@/shared/utils/documentStanding';
 import { formatDate } from '@/shared/utils/format';
 import { formatFileSize, saveBlob } from '@/shared/utils/file';
 
@@ -136,13 +138,15 @@ export function DocumentsTab({
   onAdd: () => void;
   onChanged: () => void;
 }) {
-  const active = manager.documentos.filter((d) => !d.retirado_em);
-  const withdrawn = manager.documentos.filter((d) => d.retirado_em);
+  // O Cadastro mostra só o que vale hoje; o resto (versões anteriores, vencidos, retirados) está
+  // no Histórico da Governança da gestora.
+  const active = manager.documentos;
+  const outside = outsideNote(manager.fora_de_vigencia);
   return (
     <div className="flex flex-col gap-6">
       <PanelSection title="Documentos">
         {active.length === 0 ? (
-          <p className="text-body-md text-ink-mute">Nenhum documento guardado.</p>
+          <p className="text-body-md text-ink-mute">Nenhum documento vigente.</p>
         ) : (
           <ul className="flex flex-col gap-4">
             {active.map((doc) => (
@@ -158,15 +162,22 @@ export function DocumentsTab({
           </div>
         ) : null}
       </PanelSection>
-      {withdrawn.length > 0 ? (
-        <PanelSection title="Retirados">
-          <ul className="flex flex-col gap-4">
-            {withdrawn.map((doc) => (
-              <DocumentRow key={doc.id} doc={doc} canEdit={false} onChanged={onChanged} />
-            ))}
-          </ul>
-        </PanelSection>
-      ) : null}
+      <p className="text-caption text-ink-mute">
+        Aqui só o que vale hoje.{outside ? ` Fora daqui: ${outside}.` : ''}
+        {manager.gestora.cnpj ? (
+          <>
+            {' '}
+            O histórico completo está em{' '}
+            <Link
+              href={`/operacao/gestoras/${manager.gestora.cnpj}/governanca/historico`}
+              className="text-primary underline underline-offset-2"
+            >
+              Gestão › Gestoras › Governança › Histórico
+            </Link>
+            .
+          </>
+        ) : null}
+      </p>
     </div>
   );
 }

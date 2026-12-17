@@ -1,16 +1,11 @@
 import type { DocumentStanding } from '@shared/domain/fundDocuments';
 
-import {
-  DOCUMENT_TYPE_LABELS,
-  OBLIGATION_CATEGORY_LABELS,
-  type DocumentType,
-  type ObligationCategory,
-} from './governance';
+import { OBLIGATION_CATEGORY_LABELS, type ObligationCategory } from './governance';
 
 /**
- * O histórico do fundo (Gestão › Fundos › Governança › Histórico): tudo que já aconteceu na agenda
- * e nos documentos dele, do mais recente para o mais antigo. Função pura: o que for futuro e
- * pendente é da Agenda, não do histórico.
+ * O histórico do fundo, da gestora ou do ativo (Governança › Histórico): tudo que já aconteceu na
+ * agenda e nos documentos dele, do mais recente para o mais antigo. Função pura: o que for futuro
+ * e pendente é da Agenda, não do histórico.
  *
  * Três tipos de linha:
  * - `documento`: regulamento, contrato, comunicado, relatório... com a situação dele hoje (vigente,
@@ -86,13 +81,15 @@ const day = (value: Date) => value.toISOString().slice(0, 10);
 
 const KIND_ORDER: Record<HistoryKind, number> = { documento: 0, vencimento: 1, evento: 2 };
 
-export function buildFundHistory(input: {
+export function buildHistory(input: {
   documents: readonly HistoryDocument[];
   standings: ReadonlyMap<string, DocumentStanding>;
   occurrences: readonly HistoryOccurrence[];
   series: readonly HistorySeries[];
   people: ReadonlyMap<string, string>;
   today: string;
+  /** O nome do tipo de documento no vocabulário do sujeito (fundo, gestora ou ativo). */
+  typeLabel: (type: string) => string;
 }): HistoryEntry[] {
   const who = (id: string | null) => (id ? (input.people.get(id) ?? null) : null);
   const entries: HistoryEntry[] = [];
@@ -103,7 +100,7 @@ export function buildFundHistory(input: {
       kind: 'documento',
       date: d.refDate,
       title: d.title,
-      detail: DOCUMENT_TYPE_LABELS[d.type as DocumentType] ?? d.type,
+      detail: input.typeLabel(d.type),
       status: input.standings.get(d.id) ?? 'vigente',
       group: d.group,
       actor: who(d.createdBy),

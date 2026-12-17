@@ -1,4 +1,12 @@
 import { planRecordFact } from '@shared/database/bitemporal';
+import { dayInSaoPaulo } from '@shared/domain/calendar';
+import {
+  countOutside,
+  documentStandings,
+  isCurrentStanding,
+  type DocumentStanding,
+} from '@shared/domain/fundDocuments';
+import { instrumentDocumentGroup } from '@shared/domain/subjectDocuments';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
@@ -209,18 +217,44 @@ export const instrumentProfileService = {
 
   /* ------------------------------------ documentos ------------------------------------ */
 
-  async documents(instrumentId: string) {
-    const rows = await repository.listDocuments(instrumentId);
+  /**
+   * Os documentos do ativo. O Cadastro pede só os `vigentes` (o que vale hoje: a versão mais nova
+   * de cada tipo, dentro da validade; ata, relatório do agente e IPTU são fatos e ficam só no
+   * histórico); `todos` traz também o resto. O histórico completo é da Governança do ativo.
+   */
+  async documents(instrumentId: string, show: 'vigentes' | 'todos' = 'vigentes', now = new Date()) {
+    const all = await repository.listDocuments(instrumentId);
+    const today = dayInSaoPaulo(now);
+    const standings = documentStandings(
+      all.map((d) => ({
+        id: d.id,
+        group: instrumentDocumentGroup(d.type),
+        type: d.type,
+        title: d.title,
+        counterparty: null,
+        refDate: d.refDate.toISOString().slice(0, 10),
+        validTo: d.validTo ? d.validTo.toISOString().slice(0, 10) : null,
+        createdAt: d.createdAt.toISOString(),
+        withdrawn: d.withdrawnAt !== null,
+      })),
+      today,
+    );
+    const standingOf = (id: string): DocumentStanding => standings.get(id) ?? 'vigente';
+    const rows = show === 'todos' ? all : all.filter((d) => isCurrentStanding(standingOf(d.id)));
     const names = await repository.userNames(
       [...new Set(rows.flatMap((r) => [r.createdBy, r.withdrawnBy]))].filter(
         (id): id is string => id !== null,
       ),
     );
-    return rows.map((row) => ({
-      ...row,
-      createdByName: row.createdBy ? (names.get(row.createdBy) ?? null) : null,
-      withdrawnByName: row.withdrawnBy ? (names.get(row.withdrawnBy) ?? null) : null,
-    }));
+    return {
+      outside: countOutside(all.map((d) => standingOf(d.id))),
+      documents: rows.map((row) => ({
+        ...row,
+        standing: standingOf(row.id),
+        createdByName: row.createdBy ? (names.get(row.createdBy) ?? null) : null,
+        withdrawnByName: row.withdrawnBy ? (names.get(row.withdrawnBy) ?? null) : null,
+      })),
+    };
   },
 
   async addDocument(

@@ -7,7 +7,7 @@ import { FundLiquidityPanel } from '@/modules/investment/liquidity';
 import { FundPerformancePanel } from '@/modules/investment/performance';
 import { FundRiskPanel } from '@/modules/investment/risk';
 import { FundStatementsPanel } from '@/modules/investment/statements';
-import { AgendaWorkspace, FundHistory } from '@/modules/task/agenda';
+import { AgendaWorkspace, SubjectHistory } from '@/modules/task/agenda';
 import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { EntityHeader } from '@/shared/components/ui/EntityHeader';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
@@ -279,10 +279,14 @@ export function FundPage({
         />
       ) : null}
       {tab === 'governanca' && activeSub === 'agenda' ? (
-        <AgendaWorkspace today={todayIso()} canManage={canManageAgenda} fundId={fund.id} />
+        <AgendaWorkspace
+          today={todayIso()}
+          canManage={canManageAgenda}
+          subject={{ kind: 'fundo', id: fund.id }}
+        />
       ) : null}
       {tab === 'governanca' && activeSub === 'historico' ? (
-        <FundHistory fundId={fund.id} canManage={canManageAgenda} />
+        <SubjectHistory subject={{ kind: 'fundo', id: fund.id }} canManage={canManageAgenda} />
       ) : null}
       {tab === 'resultados' && activeSub === 'demonstracoes' ? (
         <FundStatementsPanel

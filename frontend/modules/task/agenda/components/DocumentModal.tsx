@@ -9,37 +9,47 @@ import { Modal } from '@/shared/components/ui/Modal';
 import {
   newDocumentSchema,
   type AgendaOptions,
+  type AgendaSubject,
   type NewDocumentForm,
 } from '../schemas/agenda.schemas';
 import { createDocument } from '../services/agenda.service';
 
 export interface DocumentModalProps {
   options: AgendaOptions;
-  /** Evidência de uma ocorrência: o fundo é o da obrigação e não muda. */
-  evidenceOf?: { occurrenceId: string; fundId: string; label: string; suggestedType: string };
+  /** Evidência de uma ocorrência: o sujeito é o do evento e não muda. */
+  evidenceOf?: {
+    occurrenceId: string;
+    subject: AgendaSubject;
+    label: string;
+    suggestedType: string;
+  };
+  /** Sem sujeito decidido (Atividades › Agenda), pergunta o fundo; com ele, só guarda nele. */
+  subject?: AgendaSubject | null;
   defaultFundId?: string | null;
-  /** O fundo já está decidido (o documento é guardado na página do fundo): não pergunta. */
-  fundLocked?: boolean;
   today: string;
   onClose: () => void;
   onSaved: () => void;
 }
 
 /**
- * Guarda um documento do fundo. Ligado a uma ocorrência, ele é a evidência do cumprimento.
- * O arquivo é guardado pelo hash do conteúdo; sem arquivo, vale o protocolo ou o resumo.
+ * Guarda um documento do fundo, da gestora ou do ativo. Ligado a uma ocorrência, ele é a
+ * evidência do cumprimento. O arquivo é guardado pelo hash do conteúdo. No fundo, sem arquivo vale
+ * o protocolo ou o resumo; na gestora e no ativo o arquivo é obrigatório.
  */
 export function DocumentModal({
   options,
   evidenceOf,
+  subject: lockedSubject,
   defaultFundId,
-  fundLocked = false,
   today,
   onClose,
   onSaved,
 }: DocumentModalProps) {
+  const fixed = evidenceOf?.subject ?? lockedSubject ?? null;
+  const [fundId, setFundId] = useState(defaultFundId ?? '');
+  const subject: AgendaSubject | null = fixed ?? (fundId ? { kind: 'fundo', id: fundId } : null);
+  const kind = subject?.kind ?? 'fundo';
   const [form, setForm] = useState<NewDocumentForm>({
-    fundo_id: evidenceOf?.fundId ?? defaultFundId ?? '',
     tipo: evidenceOf?.suggestedType ?? '',
     titulo: '',
     data_ref: today,
@@ -56,25 +66,45 @@ export function DocumentModal({
   });
   const set = (change: Partial<NewDocumentForm>) =>
     setForm((current) => ({ ...current, ...change }));
-  const contract = options.tipos_documento.find((t) => t.codigo === form.tipo)?.contrato ?? false;
+  const types: { codigo: string; nome: string }[] =
+    kind === 'gestora'
+      ? options.tipos_documento_gestora
+      : kind === 'ativo'
+        ? options.tipos_documento_ativo
+        : options.tipos_documento;
+  // No fundo só o contrato tem vigência; na gestora e no ativo qualquer documento pode ter validade.
+  const contract =
+    kind === 'fundo' &&
+    (options.tipos_documento.find((t) => t.codigo === form.tipo)?.contrato ?? false);
+  const onlyExpiry = kind !== 'fundo';
 
   const submit = async () => {
+    if (!subject) {
+      setState({ busy: false, error: 'Escolha o fundo' });
+      return;
+    }
     const parsed = newDocumentSchema.safeParse(form);
     if (!parsed.success) {
       setState({ busy: false, error: parsed.error.issues[0]?.message ?? 'Confira os campos.' });
       return;
     }
-    if (!file && !parsed.data.protocolo && !parsed.data.resumo) {
-      setState({ busy: false, error: 'Anexe o arquivo ou informe o protocolo ou o resumo.' });
+    if (!file && (onlyExpiry || (!parsed.data.protocolo && !parsed.data.resumo))) {
+      setState({
+        busy: false,
+        error: onlyExpiry
+          ? 'Anexe o arquivo do documento.'
+          : 'Anexe o arquivo ou informe o protocolo ou o resumo.',
+      });
       return;
     }
     setState({ busy: true, error: null });
     try {
-      await createDocument(
-        contract ? parsed.data : { ...parsed.data, vigencia_inicio: '', vigencia_fim: '' },
-        file,
-        evidenceOf?.occurrenceId ?? null
-      );
+      const data = onlyExpiry
+        ? { ...parsed.data, contraparte: '', vigencia_inicio: '', protocolo: '', resumo: '' }
+        : contract
+          ? parsed.data
+          : { ...parsed.data, vigencia_inicio: '', vigencia_fim: '' };
+      await createDocument(subject, data, file, evidenceOf?.occurrenceId ?? null);
       onSaved();
     } catch (error) {
       setState({
@@ -102,12 +132,9 @@ export function DocumentModal({
       }
     >
       <div className="flex flex-col gap-4">
-        {evidenceOf || fundLocked ? null : (
+        {fixed ? null : (
           <Field label="Fundo">
-            <Select
-              value={form.fundo_id}
-              onChange={(event) => set({ fundo_id: event.target.value })}
-            >
+            <Select value={fundId} onChange={(event) => setFundId(event.target.value)}>
               <option value="">Escolha o fundo</option>
               {options.fundos.map((fund) => (
                 <option key={fund.id} value={fund.id}>
@@ -121,7 +148,7 @@ export function DocumentModal({
           <Field label="Tipo">
             <Select value={form.tipo} onChange={(event) => set({ tipo: event.target.value })}>
               <option value="">Escolha o tipo</option>
-              {options.tipos_documento.map((type) => (
+              {types.map((type) => (
                 <option key={type.codigo} value={type.codigo}>
                   {type.nome}
                 </option>
@@ -141,6 +168,14 @@ export function DocumentModal({
             onChange={(event) => set({ titulo: event.target.value })}
           />
         </Field>
+        {onlyExpiry ? (
+          <Field label="Validade" hint="Em branco, o documento não vence.">
+            <DateInput
+              value={form.vigencia_fim}
+              onChange={(event) => set({ vigencia_fim: event.target.value })}
+            />
+          </Field>
+        ) : null}
         {contract ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Contraparte">
@@ -163,7 +198,14 @@ export function DocumentModal({
             </Field>
           </div>
         ) : null}
-        <Field label="Arquivo" hint="PDF, imagem ou documento do Office, até 10 MB.">
+        <Field
+          label="Arquivo"
+          hint={
+            onlyExpiry
+              ? 'Obrigatório. PDF, imagem ou documento do Office, até 10 MB.'
+              : 'PDF, imagem ou documento do Office, até 10 MB.'
+          }
+        >
           <input
             type="file"
             accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.pptx"
@@ -171,20 +213,24 @@ export function DocumentModal({
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
         </Field>
-        <Field label="Protocolo" hint="Número do envio ao regulador ou ao administrador.">
-          <TextInput
-            className="tnum"
-            value={form.protocolo}
-            onChange={(event) => set({ protocolo: event.target.value })}
-          />
-        </Field>
-        <Field label="Resumo">
-          <TextArea
-            rows={2}
-            value={form.resumo}
-            onChange={(event) => set({ resumo: event.target.value })}
-          />
-        </Field>
+        {onlyExpiry ? null : (
+          <>
+            <Field label="Protocolo" hint="Número do envio ao regulador ou ao administrador.">
+              <TextInput
+                className="tnum"
+                value={form.protocolo}
+                onChange={(event) => set({ protocolo: event.target.value })}
+              />
+            </Field>
+            <Field label="Resumo">
+              <TextArea
+                rows={2}
+                value={form.resumo}
+                onChange={(event) => set({ resumo: event.target.value })}
+              />
+            </Field>
+          </>
+        )}
         {state.error ? (
           <p role="alert" className="text-body-md text-destructive">
             {state.error}

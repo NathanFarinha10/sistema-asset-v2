@@ -490,7 +490,9 @@ export const NAVIGATION_DATA: NavigationData = {
       label: 'Gestora',
       route: '/operacao/gestoras/:id/:aba',
       tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
-      subTabs: {},
+      subTabs: {
+        governanca: ['Agenda', 'Histórico'],
+      },
     },
     {
       id: 'fundo',
@@ -528,6 +530,7 @@ export const NAVIGATION_DATA: NavigationData = {
       tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
       subTabs: {
         carteira: ['Detido por', 'Lastros', 'Negociações'],
+        governanca: ['Agenda', 'Histórico'],
       },
     },
     {

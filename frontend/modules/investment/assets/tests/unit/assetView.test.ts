@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { assetListResponseSchema } from '../../schemas/assets.schemas';
-import { ASSET_TAB_LABELS, isAssetTab, newestFirst, totalChange } from '../../utils/assetView';
+import {
+  ASSET_TAB_LABELS,
+  assetSubTabs,
+  defaultAssetSubTab,
+  isAssetSubTab,
+  isAssetTab,
+  newestFirst,
+  totalChange,
+} from '../../utils/assetView';
 
 describe('ativos na tela', () => {
   it('a série abre no mês mais recente e a variação total vai do primeiro ao último ponto', () => {
@@ -24,8 +32,19 @@ describe('ativos na tela', () => {
   it('só as abas com conteúdo existem', () => {
     expect(isAssetTab('carteira')).toBe(true);
     expect(isAssetTab('governanca')).toBe(true);
-    expect(ASSET_TAB_LABELS.governanca).toBe('Documentos');
+    // A Governança leva o nome do modelo de abas; só a Carteira vira "Posições".
+    expect(ASSET_TAB_LABELS.governanca).toBeUndefined();
+    expect(ASSET_TAB_LABELS.carteira).toBe('Posições');
     expect(isAssetTab('risco')).toBe(false);
+  });
+
+  it('a Governança do ativo tem a Agenda e o Histórico, e abre na Agenda', () => {
+    expect(assetSubTabs('governanca')).toEqual(['agenda', 'historico']);
+    expect(defaultAssetSubTab('governanca')).toBe('agenda');
+    expect(isAssetSubTab('governanca', 'historico')).toBe(true);
+    expect(isAssetSubTab('governanca', 'documentos')).toBe(false);
+    expect(isAssetSubTab('panorama', 'agenda')).toBe(false);
+    expect(defaultAssetSubTab('panorama')).toBeUndefined();
   });
 
   it('a resposta da lista é validada na borda: quantidade pode faltar, valor não', () => {

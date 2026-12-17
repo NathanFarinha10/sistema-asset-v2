@@ -17,7 +17,7 @@ import {
 import {
   documentsResponseSchema,
   profileResponseSchema,
-  type InstrumentDocument,
+  type InstrumentDocumentList,
   type InstrumentProfile,
 } from '../schemas/profile.schemas';
 
@@ -156,11 +156,11 @@ export async function updateInstrumentProfile(
   });
 }
 
-export async function listInstrumentDocuments(id: string): Promise<InstrumentDocument[]> {
+export async function listInstrumentDocuments(id: string): Promise<InstrumentDocumentList> {
   const body = await apiFetch<unknown>(`${BASE}/${id}/documents`, {
     fallbackError: 'Não foi possível carregar os documentos.',
   });
-  return documentsResponseSchema.parse(body).documentos;
+  return documentsResponseSchema.parse(body);
 }
 
 export async function addInstrumentDocument(

@@ -11,9 +11,10 @@ import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { todayIso } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatFileSize, saveBlob } from '@/shared/utils/file';
+import { outsideNote } from '@/shared/utils/documentStanding';
 import { formatDate } from '@/shared/utils/format';
 
-import type { FundDocument, OutsideCurrent } from '../schemas/fundExtras.schemas';
+import type { FundDocument } from '../schemas/fundExtras.schemas';
 import {
   downloadFundDocument,
   listFundDocuments,
@@ -152,19 +153,6 @@ function DocumentRow({
 }
 
 /** O que o Cadastro não mostra e está no Histórico do fundo, em uma frase. */
-function outsideNote(outside: OutsideCurrent): string | null {
-  const kinds: readonly [number, string, string][] = [
-    [outside.comunicados, 'comunicado', 'comunicados'],
-    [outside.substituidos, 'versão anterior', 'versões anteriores'],
-    [outside.vencidos, 'vencido', 'vencidos'],
-    [outside.retirados, 'retirado', 'retirados'],
-  ];
-  const parts = kinds.flatMap(([count, one, many]) =>
-    count > 0 ? [`${count} ${count === 1 ? one : many}`] : []
-  );
-  return parts.length > 0 ? parts.join(', ') : null;
-}
-
 /**
  * A aba Documentos do fundo (27/11/2026, no lugar de Fontes): só o que vale hoje, com validade
  * (17/12/2026): a versão mais nova de cada tipo, dentro da validade. Versões anteriores,

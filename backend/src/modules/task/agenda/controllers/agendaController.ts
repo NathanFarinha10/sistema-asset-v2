@@ -1,11 +1,14 @@
 import type { RequestHandler } from 'express';
 
+import { env } from '@shared/config/env';
 import { areaLabel, WORK_AREAS } from '@shared/domain/areas';
+import { CAPABILITY_LABELS, hasCapability } from '@shared/domain/capabilities';
+import { AppError } from '@shared/errors';
 import type { ManagerScope } from '@shared/domain/managerScope';
 import { ruleOut, type RecurrenceRule } from '@shared/domain/recurrence';
 
 import type { CreateDocumentBody, CreateSeriesBody, OverviewQuery } from '../schemas/agendaSchemas';
-import { agendaService } from '../services/agendaService';
+import { agendaService, subjectName, type SubjectNames } from '../services/agendaService';
 import {
   AGENDA_VERSION,
   DOCUMENT_TYPE_LABELS,
@@ -20,20 +23,36 @@ import {
   type DocumentType,
   type ObligationCategory,
 } from '../utils/governance';
+import { subjectOf, subjectOfSeries, type Subject, type SubjectIds } from '../utils/subject';
+import { DOCUMENT_TYPES_BY_SUBJECT, documentTypeLabel } from '../utils/subjectDocuments';
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+/** Baixar o arquivo da gestora: `editar_cadastro` (como no Cadastro) ou `gerir_agenda`. */
+const mayOpenManagerFiles = (req: Parameters<RequestHandler>[0]) =>
+  env.authDisabled ||
+  (['editar_cadastro', 'gerir_agenda'] as const).some((capability) =>
+    hasCapability(req.auth?.permissions ?? [], capability, req.auth?.userId),
+  );
+
+/** O sujeito do corpo (a borda já garantiu exatamente um). */
+function bodySubject(b: SubjectIds): Subject {
+  const subject = subjectOf(b);
+  if (!subject) throw new AppError('Informe o fundo, a gestora ou o ativo.', 400);
+  return subject;
+}
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 
 /** Sem o middleware `attachManagerScope`, o escopo é vazio: não enxerga gestora nenhuma. */
 const scopeOf = (req: Parameters<RequestHandler>[0]): ManagerScope =>
   req.managerScope ?? { userId: req.auth?.userId ?? '', all: false, managerCnpjs: [] };
 
-type FundNames = Map<string, { name: string }>;
-
 function seriesOut(
   s: {
     id: string;
-    fundId: string;
+    fundId: string | null;
+    managerUnitId: string | null;
+    instrumentId: string | null;
     classId: string | null;
     title: string;
     category: string;
@@ -47,12 +66,14 @@ function seriesOut(
     legacyRef: unknown;
     stoppedAt: Date | null;
   },
-  names: FundNames,
+  names: SubjectNames,
 ) {
+  const subject = subjectOfSeries(s);
   return {
     id: s.id,
+    sujeito: { tipo: subject.kind, id: subject.id, nome: subjectName(names, s) },
     fundo_id: s.fundId,
-    fundo_nome: names.get(s.fundId)?.name ?? null,
+    fundo_nome: s.fundId ? (names.funds.get(s.fundId)?.name ?? null) : null,
     classe_id: s.classId,
     titulo: s.title,
     categoria: s.category,
@@ -72,7 +93,7 @@ function seriesOut(
 
 function documentOut(
   d: Awaited<ReturnType<typeof agendaService.documents>>['rows'][number],
-  names: FundNames,
+  names: Map<string, { name: string }>,
   people: Map<string, string>,
 ) {
   return {
@@ -121,6 +142,15 @@ export const getOptions: RequestHandler = async (req, res, next) => {
         nome: DOCUMENT_TYPE_LABELS[t],
         contrato: t.startsWith('contrato_'),
       })),
+      // Gestora e ativo: sem contrato (a validade vale para qualquer tipo) e sempre com arquivo.
+      tipos_documento_gestora: DOCUMENT_TYPES_BY_SUBJECT.gestora.map((t) => ({
+        codigo: t,
+        nome: documentTypeLabel('gestora', t),
+      })),
+      tipos_documento_ativo: DOCUMENT_TYPES_BY_SUBJECT.ativo.map((t) => ({
+        codigo: t,
+        nome: documentTypeLabel('ativo', t),
+      })),
       modelos: OBLIGATION_TEMPLATES.length,
     });
   } catch (error) {
@@ -135,7 +165,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
     const o = await agendaService.overview({
       from: q.de,
       to: q.ate,
-      fundId: q.fundo_id,
+      subject: subjectOf(q),
       now: new Date(),
       scope: scopeOf(req),
     });
@@ -157,7 +187,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
             fechada_em: x.closedAt?.toISOString() ?? null,
             fechada_por: x.closedBy ? (people.get(x.closedBy) ?? null) : null,
             observacao: x.closeNote,
-            evidencias: x.evidence.map((e) => ({
+            evidencias: [...x.evidence, ...x.managerEvidence, ...x.instrumentEvidence].map((e) => ({
               id: e.id,
               titulo: e.title,
               tipo: e.type,
@@ -169,7 +199,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
         contratos: o.contracts.map((c) => ({
           id: c.id,
           fundo_id: c.fundId,
-          fundo_nome: o.names.get(c.fundId)?.name ?? null,
+          fundo_nome: o.names.funds.get(c.fundId)?.name ?? null,
           titulo: c.title,
           tipo_nome: DOCUMENT_TYPE_LABELS[c.type as DocumentType] ?? c.type,
           contraparte: c.counterparty,
@@ -180,7 +210,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
         liquidacoes: o.settlements.map((s) => ({
           id: s.id,
           fundo_id: s.fundId,
-          fundo_nome: s.fundId ? (o.names.get(s.fundId)?.name ?? null) : null,
+          fundo_nome: s.fundId ? (o.names.funds.get(s.fundId)?.name ?? null) : null,
           tipo: s.kind,
           data: s.date,
           descricao: s.description,
@@ -192,11 +222,12 @@ export const getOverview: RequestHandler = async (req, res, next) => {
   }
 };
 
-/** Gestão › Fundos › Governança › Histórico: tudo que já aconteceu na agenda e nos documentos. */
-export const getFundHistory: RequestHandler = async (req, res, next) => {
+/** Governança › Histórico (fundo, gestora ou ativo): tudo que já aconteceu na agenda e nos documentos. */
+export const getHistory: RequestHandler = async (req, res, next) => {
   try {
-    const fundId = (req.query as { fundo_id: string }).fundo_id;
-    const entries = await agendaService.fundHistory(fundId, scopeOf(req));
+    const subject = subjectOf(req.query as SubjectIds);
+    if (!subject) throw new AppError('Informe o fundo, a gestora ou o ativo.', 400);
+    const entries = await agendaService.history(subject, scopeOf(req));
     res.json({
       historico: entries.map((e) => ({
         id: e.id,
@@ -220,8 +251,10 @@ export const getFundHistory: RequestHandler = async (req, res, next) => {
 
 export const getSeries: RequestHandler = async (req, res, next) => {
   try {
-    const fundId = (req.query as { fundo_id?: string }).fundo_id;
-    const { rows, names } = await agendaService.series(fundId, scopeOf(req));
+    const { rows, names } = await agendaService.series(
+      subjectOf(req.query as SubjectIds),
+      scopeOf(req),
+    );
     res.json({
       obrigacoes: rows.map((s) => ({ ...seriesOut(s, names), pendentes: s._count.occurrences })),
     });
@@ -235,7 +268,7 @@ export const postSeries: RequestHandler = async (req, res, next) => {
     const b = req.body as CreateSeriesBody;
     const s = await agendaService.createSeries(
       {
-        fundId: b.fundo_id,
+        subject: bodySubject(b),
         classId: b.classe_id,
         title: b.titulo,
         category: b.categoria,
@@ -336,7 +369,7 @@ export const postDocument: RequestHandler = async (req, res, next) => {
       : null;
     const d = await agendaService.createDocument(
       {
-        fundId: b.fundo_id,
+        subject: bodySubject(b),
         classId: b.classe_id,
         type: b.tipo,
         title: b.titulo,
@@ -361,6 +394,14 @@ export const postDocument: RequestHandler = async (req, res, next) => {
 export const getDocumentFile: RequestHandler = async (req, res, next) => {
   try {
     const f = await agendaService.documentFile(String(req.params.id), scopeOf(req));
+    // O arquivo da gestora segue a regra do Cadastro: só quem edita o cadastro ou gere a agenda.
+    if (f.kind === 'gestora' && !mayOpenManagerFiles(req)) {
+      throw new AppError(
+        `Seu papel não permite ${CAPABILITY_LABELS.editar_cadastro}. Fale com o Administrador.`,
+        403,
+        { code: 'SEM_PERMISSAO' },
+      );
+    }
     res.setHeader('Content-Type', f.type);
     res.setHeader(
       'Content-Disposition',

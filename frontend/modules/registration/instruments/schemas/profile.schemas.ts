@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { outsideCurrentSchema } from '@/shared/utils/documentStanding';
+
 /**
  * A ficha por tipo do instrumento (`GET /registration/instruments/:id/profile`) e os documentos
  * (`GET /registration/instruments/:id/documents`). O catálogo de campos vem da API: a tela só
@@ -77,10 +79,13 @@ export const documentsResponseSchema = z.object({
       retirado_em: z.string().nullable(),
       retirado_por: z.string().nullable(),
       motivo_retirada: z.string().nullable(),
+      situacao: z.string(),
     })
   ),
+  fora_de_vigencia: outsideCurrentSchema,
 });
-export type InstrumentDocument = z.infer<typeof documentsResponseSchema>['documentos'][number];
+export type InstrumentDocumentList = z.infer<typeof documentsResponseSchema>;
+export type InstrumentDocument = InstrumentDocumentList['documentos'][number];
 
 export const INSTRUMENT_DOCUMENT_TYPES = [
   'termo_securitizacao',

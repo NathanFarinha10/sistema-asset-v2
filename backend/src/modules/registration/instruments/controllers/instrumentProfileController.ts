@@ -1,6 +1,10 @@
 import type { RequestHandler } from 'express';
 
-import type { InstrumentDocumentBody, UpdateProfileBody } from '../schemas/instrumentSchemas';
+import type {
+  InstrumentDocumentBody,
+  InstrumentDocumentsQuery,
+  UpdateProfileBody,
+} from '../schemas/instrumentSchemas';
 import { instrumentProfileService } from '../services/instrumentProfileService';
 import { INSTRUMENT_DOCUMENT_TYPE_LABELS } from '../types/instrument.types';
 import { rangeOf } from '../utils/profileFields';
@@ -64,9 +68,15 @@ export const updateProfile: RequestHandler<{ id: string }> = async (req, res, ne
 
 export const listDocuments: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const rows = await instrumentProfileService.documents(req.params.id);
+    const show = (req.query as unknown as InstrumentDocumentsQuery).exibir;
+    const { documents: rows, outside } = await instrumentProfileService.documents(
+      req.params.id,
+      show,
+    );
     res.json({
+      fora_de_vigencia: outside,
       documentos: rows.map((d) => ({
+        situacao: d.standing,
         id: d.id,
         tipo: d.type,
         tipo_nome:

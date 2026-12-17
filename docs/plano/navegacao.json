@@ -458,7 +458,8 @@
         "risco",
         "governanca",
         "cadastro"
-      ]
+      ],
+      "subAbas": { "governanca": ["Agenda", "Histórico"] }
     },
     {
       "id": "fundo",
@@ -513,7 +514,10 @@
         "governanca",
         "cadastro"
       ],
-      "subAbas": { "carteira": ["Detido por", "Lastros", "Negociações"] }
+      "subAbas": {
+        "carteira": ["Detido por", "Lastros", "Negociações"],
+        "governanca": ["Agenda", "Histórico"]
+      }
     },
     {
       "id": "lastro",

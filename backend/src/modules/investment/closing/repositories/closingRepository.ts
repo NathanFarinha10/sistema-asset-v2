@@ -217,11 +217,12 @@ export async function settlements(date: string) {
 /**
  * Os eventos agendados dos fundos até `to`: as ocorrências pendentes da agenda do fundo
  * (assembleia, auditoria, obrigação regulatória…), lidas da tabela de Atividades › Agenda. A
- * pendente que já venceu entra também: ela continua por fazer.
+ * pendente que já venceu entra também: ela continua por fazer. O evento da gestora ou do ativo
+ * (sem fundo) não é do fundo e fica de fora.
  */
 export async function fundAgenda(to: string) {
   const rows = await prisma.obligationOccurrence.findMany({
-    where: { status: 'pendente', dueDate: { lte: day(to) } },
+    where: { status: 'pendente', dueDate: { lte: day(to) }, series: { fundId: { not: null } } },
     orderBy: { dueDate: 'asc' },
     select: {
       id: true,
@@ -229,14 +230,20 @@ export async function fundAgenda(to: string) {
       series: { select: { title: true, category: true, fundId: true, classId: true } },
     },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    date: iso(r.dueDate),
-    title: r.series.title,
-    category: r.series.category,
-    fundId: r.series.fundId,
-    classId: r.series.classId,
-  }));
+  return rows.flatMap((r) =>
+    r.series.fundId === null
+      ? []
+      : [
+          {
+            id: r.id,
+            date: iso(r.dueDate),
+            title: r.series.title,
+            category: r.series.category,
+            fundId: r.series.fundId,
+            classId: r.series.classId,
+          },
+        ],
+  );
 }
 
 /**

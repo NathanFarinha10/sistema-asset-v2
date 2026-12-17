@@ -31,6 +31,12 @@ const optionalDay = z
 
 export const managerIdParamsSchema = z.object({ id: z.uuid('Informe um id válido') });
 
+/** A ficha da gestora: o Cadastro pede só os documentos `vigentes`; `todos` traz o resto. */
+export const managerDetailQuerySchema = z.object({
+  exibir: z.enum(['vigentes', 'todos']).default('vigentes'),
+});
+export type ManagerDetailQuery = z.output<typeof managerDetailQuerySchema>;
+
 export const listManagersQuerySchema = z.object({
   busca: z.string().trim().max(120, 'A busca tem no máximo 120 caracteres').optional(),
   situacao: z.enum(MANAGER_STATUSES, { message: 'Situação inválida' }).optional(),

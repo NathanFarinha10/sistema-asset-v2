@@ -1,17 +1,44 @@
 import type { PillTone } from '@/shared/components/ui/Pill';
 
-import type { HistoryEntry } from '../schemas/agenda.schemas';
+import type { HistoryEntry, SubjectKind } from '../schemas/agenda.schemas';
 
-/** Os filtros do histórico do fundo. */
+/** Os filtros do histórico. */
 export const HISTORY_FILTERS = ['todos', 'documentos', 'comunicados', 'agenda'] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
-export const HISTORY_FILTER_LABELS: Record<HistoryFilter, string> = {
-  todos: 'Tudo',
-  documentos: 'Regulamentos e contratos',
-  comunicados: 'Comunicados e relatórios',
-  agenda: 'Eventos da agenda',
+/** O nome de cada filtro muda com o sujeito: o que é "documento" e "comunicado" difere. */
+const HISTORY_FILTER_LABELS: Record<SubjectKind, Record<HistoryFilter, string>> = {
+  fundo: {
+    todos: 'Tudo',
+    documentos: 'Regulamentos e contratos',
+    comunicados: 'Comunicados e relatórios',
+    agenda: 'Eventos da agenda',
+  },
+  gestora: {
+    todos: 'Tudo',
+    documentos: 'Documentos',
+    comunicados: 'Comunicados',
+    agenda: 'Eventos da agenda',
+  },
+  ativo: {
+    todos: 'Tudo',
+    documentos: 'Contratos, laudos e garantias',
+    comunicados: 'Atas e relatórios',
+    agenda: 'Eventos da agenda',
+  },
 };
+
+export const historyFilterLabel = (kind: SubjectKind, filter: HistoryFilter): string =>
+  HISTORY_FILTER_LABELS[kind][filter];
+
+/**
+ * Os filtros que o sujeito usa: o documento da gestora é todo de gestão, então não há o filtro de
+ * comunicados.
+ */
+export const historyFiltersOf = (kind: SubjectKind): readonly HistoryFilter[] =>
+  kind === 'gestora'
+    ? HISTORY_FILTERS.filter((filter) => filter !== 'comunicados')
+    : HISTORY_FILTERS;
 
 /** A linha entra neste filtro? "Tudo" aceita qualquer uma. */
 export function matchesHistoryFilter(entry: HistoryEntry, filter: HistoryFilter): boolean {

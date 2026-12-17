@@ -1,11 +1,12 @@
 /**
- * Onde cada documento do fundo está hoje: vigente, a vencer, vencido, substituído por uma versão
- * mais nova, retirado ou, no caso dos comunicados, só publicado. Função pura (sem banco), usada
- * pelo Cadastro (que mostra só o que vale) e pela Agenda do fundo (que guarda todo o histórico).
+ * Onde cada documento do fundo, da gestora ou do ativo está hoje: vigente, a vencer, vencido,
+ * substituído por uma versão mais nova, retirado ou, no caso dos comunicados, só publicado. Função
+ * pura (sem banco), usada pelo Cadastro (que mostra só o que vale) e pela Governança (que guarda
+ * todo o histórico).
  *
  * A regra de "o que vale" (decisão de 17/12/2026):
- * - comunicado (fato relevante, ata, relatório gerencial...) é um fato com data, não uma versão:
- *   fica só no histórico;
+ * - comunicado (fato relevante, ata, relatório gerencial, relatório do agente fiduciário...) é um
+ *   fato com data, não uma versão: fica só no histórico (`group` = `comunicado`);
  * - regulamento, contrato, política, parecer e laudo têm versões: vale a mais nova de cada tipo
  *   (e da mesma contraparte, no contrato); a anterior vira "substituído";
  * - o que tem validade e já passou é "vencido"; o que foi retirado com motivo é "retirado".
@@ -43,8 +44,25 @@ export interface StandingDocument {
   withdrawn: boolean;
 }
 
-/** Tipos que não têm "a versão mais nova": cada título é um documento à parte. */
-const ONE_PER_TITLE = new Set(['contrato_outro', 'outro_documento']);
+/**
+ * Tipos que não têm "a versão mais nova": cada título é um documento à parte (o contrato de outro
+ * tipo, o seguro, a certidão, a matrícula de cada imóvel, a garantia de cada operação...). Só a
+ * versão de mesmo título e mesma contraparte substitui a anterior.
+ */
+const ONE_PER_TITLE = new Set([
+  // Fundo.
+  'contrato_outro',
+  'outro_documento',
+  // Gestora e ativo (17/12/2026).
+  'outro',
+  'seguro',
+  'certidao',
+  'certidao_onus',
+  'matricula_imovel',
+  'contrato_garantia',
+  'contrato_cessao',
+  'contrato_imovel',
+]);
 
 const norm = (value: string | null) => (value ?? '').trim().toLowerCase();
 
@@ -82,3 +100,22 @@ export function documentStandings(
 /** O documento ainda vale (aparece no Cadastro). */
 export const isCurrentStanding = (standing: DocumentStanding): boolean =>
   standing === 'vigente' || standing === 'a_vencer' || standing === 'sem_validade';
+
+/** Quantos documentos ficaram fora do que vale hoje, por motivo (o aviso do Cadastro). */
+export interface OutsideCounts {
+  vencidos: number;
+  substituidos: number;
+  retirados: number;
+  comunicados: number;
+}
+
+export function countOutside(standings: Iterable<DocumentStanding>): OutsideCounts {
+  const outside: OutsideCounts = { vencidos: 0, substituidos: 0, retirados: 0, comunicados: 0 };
+  for (const standing of standings) {
+    if (standing === 'vencido') outside.vencidos += 1;
+    else if (standing === 'substituido') outside.substituidos += 1;
+    else if (standing === 'retirado') outside.retirados += 1;
+    else if (standing === 'publicado') outside.comunicados += 1;
+  }
+  return outside;
+}

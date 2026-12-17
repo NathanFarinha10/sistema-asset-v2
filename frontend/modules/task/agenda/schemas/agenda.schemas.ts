@@ -2,6 +2,17 @@ import { z } from 'zod';
 
 /** Respostas de `/task/agenda`, validadas na borda. */
 
+/**
+ * De quem é a agenda: de um fundo, de uma gestora (id da unidade da organização) ou de um ativo
+ * (id do instrumento).
+ */
+export const SUBJECT_KINDS = ['fundo', 'gestora', 'ativo'] as const;
+export type SubjectKind = (typeof SUBJECT_KINDS)[number];
+export interface AgendaSubject {
+  kind: SubjectKind;
+  id: string;
+}
+
 const ruleSchema = z.object({
   unidade: z.enum(['dia', 'semana', 'mes', 'ano']).nullable(),
   intervalo: z.number(),
@@ -26,13 +37,17 @@ export const agendaOptionsSchema = z.object({
   tipos_documento: z.array(
     z.object({ codigo: z.string(), nome: z.string(), contrato: z.boolean() })
   ),
+  tipos_documento_gestora: z.array(z.object({ codigo: z.string(), nome: z.string() })),
+  tipos_documento_ativo: z.array(z.object({ codigo: z.string(), nome: z.string() })),
 });
 export type AgendaOptions = z.infer<typeof agendaOptionsSchema>;
 
 export const seriesSchema = z.object({
   id: z.string(),
-  fundo_id: z.string(),
+  fundo_id: z.string().nullable(),
   fundo_nome: z.string().nullable(),
+  /** Quem tem o evento: o fundo, a gestora ou o ativo. */
+  sujeito: z.object({ tipo: z.enum(SUBJECT_KINDS), id: z.string(), nome: z.string().nullable() }),
   titulo: z.string(),
   categoria: z.string(),
   categoria_nome: z.string(),
@@ -104,7 +119,7 @@ export const overviewSchema = z.object({
 });
 export type AgendaOverview = z.infer<typeof overviewSchema>['agenda'];
 
-/** Uma linha do histórico do fundo: documento, vencimento que já aconteceu ou vida do evento. */
+/** Uma linha do histórico do sujeito: documento, vencimento que já aconteceu ou vida do evento. */
 export const historyEntrySchema = z.object({
   id: z.string(),
   tipo: z.enum(['documento', 'vencimento', 'evento']),
@@ -142,7 +157,6 @@ export type ObligationTemplates = z.infer<typeof templatesSchema>;
 /** O formulário da nova obrigação (a regra vai à parte, do componente de recorrência). */
 export const newObligationSchema = z
   .object({
-    fundo_id: z.string().min(1, 'Escolha o fundo'),
     titulo: z.string().trim().min(3, 'Dê um título'),
     categoria: z.string().min(1, 'Escolha a categoria'),
     area: z.string().min(1, 'Escolha a área'),
@@ -161,7 +175,6 @@ export type NewObligationForm = z.infer<typeof newObligationSchema>;
 /** O formulário do documento (a evidência é um documento ligado à ocorrência). */
 export const newDocumentSchema = z
   .object({
-    fundo_id: z.string().min(1, 'Escolha o fundo'),
     tipo: z.string().min(1, 'Escolha o tipo'),
     titulo: z.string().trim().min(1, 'Dê um título'),
     data_ref: z.string().min(1, 'Informe a data do documento'),

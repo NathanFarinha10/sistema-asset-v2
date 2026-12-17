@@ -72,19 +72,8 @@ export function resolveOfficerRole(
 /** O diretor é um só por cargo, vigente; o cargo digitado em "outro" pode se repetir. */
 export const SINGLE_OFFICER_ROLES: readonly string[] = DIRECTOR_ROLES;
 
-export const MANAGER_DOCUMENT_TYPES = [
-  'contrato_social',
-  'ato_declaratorio_cvm',
-  'adesao_anbima',
-  'formulario_referencia',
-  'politica_risco',
-  'politica_compliance',
-  'codigo_etica',
-  'seguro',
-  'certidao',
-  'outro',
-] as const;
-export type ManagerDocumentType = (typeof MANAGER_DOCUMENT_TYPES)[number];
+// Os tipos moram em `shared` (o Cadastro e a Governança leem a mesma lista).
+export { MANAGER_DOCUMENT_TYPES, type ManagerDocumentType } from '@shared/domain/subjectDocuments';
 
 export const MANAGER_ISSUES = [
   'sem_codigo_cvm',

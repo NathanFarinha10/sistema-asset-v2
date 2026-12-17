@@ -14,7 +14,7 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { cn } from '@/shared/utils/cn';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
-import type { AgendaOverview, Occurrence } from '../schemas/agenda.schemas';
+import type { AgendaOverview, AgendaSubject, Occurrence } from '../schemas/agenda.schemas';
 import { getAgendaOptions, getOverview, listSeries } from '../services/agenda.service';
 import {
   monthLabel,
@@ -33,12 +33,19 @@ type Mode = 'lista' | 'calendario' | 'obrigacoes';
 const MODES: Mode[] = ['lista', 'calendario', 'obrigacoes'];
 
 const loadOptions = () => getAgendaOptions();
-/** Chave: `de|ate|fundo#versão`. */
-const loadOverview = (key: string) => {
-  const [from, to, fundId] = key.split('#')[0].split('|');
-  return getOverview({ from, to, fundId: fundId || null });
+/** A chave leva o sujeito como `tipo:id` (vazio: a agenda da casa). */
+const subjectKey = (subject: AgendaSubject | null) =>
+  subject ? `${subject.kind}:${subject.id}` : '';
+const subjectFromKey = (key: string): AgendaSubject | null => {
+  const [kind, id] = key.split(':');
+  return kind && id ? { kind: kind as AgendaSubject['kind'], id } : null;
 };
-const loadSeries = (key: string) => listSeries(key.split('#')[0] || null);
+/** Chave: `de|ate|sujeito#versão`. */
+const loadOverview = (key: string) => {
+  const [from, to, subject] = key.split('#')[0].split('|');
+  return getOverview({ from, to, subject: subjectFromKey(subject) });
+};
+const loadSeries = (key: string) => listSeries(subjectFromKey(key.split('#')[0]));
 
 const SETTLEMENT_LABELS: Record<string, string> = {
   compra: 'Compra',
@@ -58,12 +65,12 @@ function OccurrenceTable({
   rows,
   selectedId,
   onOpen,
-  showFund,
+  showSubject,
 }: {
   rows: Occurrence[];
   selectedId: string | null;
   onOpen: (id: string) => void;
-  showFund: boolean;
+  showSubject: boolean;
 }) {
   return (
     <DataTable
@@ -88,13 +95,13 @@ function OccurrenceTable({
           header: 'Evento',
           render: (row) => <span className="text-ink">{row.obrigacao.titulo}</span>,
         },
-        // O fundo do evento é coluna própria (27/11/2026); na agenda de um fundo só ela some.
-        ...(showFund
+        // De quem é o evento (fundo, gestora ou ativo) é coluna própria; na agenda de um só, some.
+        ...(showSubject
           ? [
               {
-                key: 'fundo',
-                header: 'Fundo',
-                render: (row: Occurrence) => row.obrigacao.fundo_nome,
+                key: 'sujeito',
+                header: 'Referente a',
+                render: (row: Occurrence) => row.obrigacao.sujeito.nome,
               },
             ]
           : []),
@@ -195,7 +202,7 @@ function MonthGrid({
                               key={o.id}
                               type="button"
                               onClick={() => onOpen(o.id)}
-                              title={`${o.obrigacao.titulo} — ${o.obrigacao.fundo_nome ?? ''}`}
+                              title={`${o.obrigacao.titulo} — ${o.obrigacao.sujeito.nome ?? ''}`}
                               className={cn(
                                 'truncate rounded px-1.5 py-0.5 text-left text-caption hover:opacity-80',
                                 o.atrasada
@@ -233,10 +240,11 @@ export interface AgendaWorkspaceProps {
   /** Criar e encerrar evento, finalizar, cancelar e anexar evidência (`gerir_agenda`). */
   canManage: boolean;
   /**
-   * A agenda de um fundo só (Gestão › Fundos › Governança › Agenda): sem o seletor de fundo, só
-   * com os eventos dele, e o evento novo já nasce nele. Sem isto, é a Agenda da casa.
+   * A agenda de um sujeito só (Governança › Agenda do fundo, da gestora ou do ativo): sem o seletor
+   * de fundo, só com os eventos dele, e o evento novo já nasce nele. Sem isto, é a Agenda da casa,
+   * que reúne os três e mostra a quem cada evento se refere.
    */
-  fundId?: string;
+  subject?: AgendaSubject;
 }
 
 /**
@@ -244,14 +252,21 @@ export interface AgendaWorkspaceProps {
  * liquidações do livro), em lista ou calendário; e as obrigações cadastradas. Documentos
  * deixaram de ter visão própria (27/11/2026): anexam-se às tarefas; aqui só a evidência do vencimento.
  */
-export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: AgendaWorkspaceProps) {
+export function AgendaWorkspace({
+  today,
+  canManage,
+  subject: lockedSubject,
+}: AgendaWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const month = parseMonth(params.get('mes'), today);
   const requested = params.get('modo');
   const mode: Mode = MODES.find((m) => m === requested) ?? 'lista';
-  const fundId = lockedFundId ?? params.get('fundo') ?? '';
+  const fundId = params.get('fundo') ?? '';
+  const subject: AgendaSubject | null =
+    lockedSubject ?? (fundId ? { kind: 'fundo', id: fundId } : null);
+  const subjectId = subjectKey(subject);
   const occurrenceId = params.get('ocorrencia');
   const [version, setVersion] = useState(0);
   const [dialog, setDialog] = useState<'obrigacao' | 'evidencia' | null>(null);
@@ -259,8 +274,8 @@ export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: Agen
   const range = monthRange(month);
   const byMonth = mode === 'lista' || mode === 'calendario';
   const options = useRemote('opcoes', loadOptions);
-  const overview = useRemote(`${range.from}|${range.to}|${fundId}#${version}`, loadOverview);
-  const series = useRemote(mode === 'obrigacoes' ? `${fundId}#${version}` : null, loadSeries);
+  const overview = useRemote(`${range.from}|${range.to}|${subjectId}#${version}`, loadOverview);
+  const series = useRemote(mode === 'obrigacoes' ? `${subjectId}#${version}` : null, loadSeries);
 
   const go = (change: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -294,7 +309,7 @@ export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: Agen
               { id: 'obrigacoes', label: 'Eventos', count: null },
             ]}
           />
-          {lockedFundId ? null : (
+          {lockedSubject ? null : (
             <Field label="Fundo" className="w-64">
               <Select
                 value={fundId}
@@ -363,7 +378,7 @@ export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: Agen
               rows={agenda.ocorrencias}
               selectedId={occurrenceId}
               onOpen={(id) => go({ ocorrencia: id })}
-              showFund={!lockedFundId}
+              showSubject={!lockedSubject}
             />
           )}
           {agenda.contratos.length > 0 ? (
@@ -460,7 +475,7 @@ export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: Agen
           {series?.status === 'ready' ? (
             series.data.length === 0 ? (
               <EmptyState title="Nenhum evento cadastrado">
-                Crie o evento do fundo com a regra de repetição; os vencimentos nascem dele.
+                Crie o evento com a regra de repetição; os vencimentos nascem dele.
               </EmptyState>
             ) : (
               <DataTable
@@ -474,7 +489,9 @@ export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: Agen
                     render: (row) => (
                       <span className="flex flex-col">
                         <span className="text-ink">{row.titulo}</span>
-                        <span className="text-caption text-ink-mute">{row.fundo_nome}</span>
+                        {lockedSubject ? null : (
+                          <span className="text-caption text-ink-mute">{row.sujeito.nome}</span>
+                        )}
                       </span>
                     ),
                   },
@@ -519,7 +536,7 @@ export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: Agen
         <NewObligationModal
           options={ready}
           defaultFundId={fundId || null}
-          fundLocked={Boolean(lockedFundId)}
+          subject={lockedSubject}
           onClose={() => setDialog(null)}
           onCreated={() => {
             setDialog(null);
@@ -534,9 +551,10 @@ export function AgendaWorkspace({ today, canManage, fundId: lockedFundId }: Agen
           defaultFundId={fundId || null}
           evidenceOf={{
             occurrenceId: selected.id,
-            fundId: selected.obrigacao.fundo_id,
+            subject: { kind: selected.obrigacao.sujeito.tipo, id: selected.obrigacao.sujeito.id },
             label: `${selected.obrigacao.titulo} · vence em ${formatDate(selected.vencimento)}`,
-            suggestedType: evidenceType,
+            // As categorias sugerem tipos de documento do fundo; gestora e ativo têm os seus.
+            suggestedType: selected.obrigacao.sujeito.tipo === 'fundo' ? evidenceType : '',
           }}
           onClose={() => setDialog(null)}
           onSaved={() => {

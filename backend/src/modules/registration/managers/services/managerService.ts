@@ -1,5 +1,12 @@
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import {
+  countOutside,
+  documentStandings,
+  isCurrentStanding,
+  type DocumentStanding,
+} from '@shared/domain/fundDocuments';
 import type { ManagerScope } from '@shared/domain/managerScope';
+import { MANAGER_DOCUMENT_GROUP } from '@shared/domain/subjectDocuments';
 import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
@@ -124,17 +131,42 @@ export const managerService = {
     };
   },
 
-  async detail(id: string, now = new Date()) {
+  /**
+   * A gestora com a ficha, os responsáveis e os documentos. O Cadastro pede só os `vigentes` (o que
+   * vale hoje); `todos` traz também a versão anterior, o vencido e o retirado. O histórico completo
+   * é da Governança da gestora (Gestão › Gestoras).
+   */
+  async detail(id: string, now = new Date(), show: 'vigentes' | 'todos' = 'vigentes') {
     const unit = await repository.findManagerUnit(id);
     if (!unit) throw notFound();
     const today = dayInSaoPaulo(now);
     const known = await repository.knownVersions(id);
     const valid = versionAt(known, now) ?? known.at(-1);
-    const [officers, documents, funds] = await Promise.all([
+    const [officers, allDocuments, funds] = await Promise.all([
       repository.officersOf(id),
       repository.documentsOf(id),
       repository.fundsOfManagers(unit.cnpj ? [unit.cnpj] : []),
     ]);
+    const standings = documentStandings(
+      allDocuments.map((d) => ({
+        id: d.id,
+        group: MANAGER_DOCUMENT_GROUP,
+        type: d.type,
+        title: d.title,
+        counterparty: null,
+        refDate: dayOf(d.refDate) ?? '',
+        validTo: dayOf(d.validTo),
+        createdAt: d.createdAt.toISOString(),
+        withdrawn: d.withdrawnAt !== null,
+      })),
+      today,
+    );
+    const standingOf = (docId: string): DocumentStanding => standings.get(docId) ?? 'vigente';
+    const documents =
+      show === 'todos'
+        ? allDocuments
+        : allDocuments.filter((d) => isCurrentStanding(standingOf(d.id)));
+    const outside = countOutside(allDocuments.map((d) => standingOf(d.id)));
     const people = await repository.userNames(
       documents.flatMap((d) => [d.createdBy, d.withdrawnBy]),
     );
@@ -146,6 +178,8 @@ export const managerService = {
       hasProfile: valid !== undefined,
       officers,
       documents,
+      outside,
+      standingOf,
       funds,
       people,
       issues: managerIssues(
@@ -153,8 +187,9 @@ export const managerService = {
           status: fields.status,
           cvmCode: fields.cvmCode,
           openRoles: officers.filter((o) => o.validTo === null).map((o) => o.role),
-          documentValidities: documents
-            .filter((d) => d.withdrawnAt === null)
+          // Só o que vale conta: a versão substituída não gera pendência de validade.
+          documentValidities: allDocuments
+            .filter((d) => isCurrentStanding(standingOf(d.id)) || standingOf(d.id) === 'vencido')
             .map((d) => dayOf(d.validTo)),
         },
         today,

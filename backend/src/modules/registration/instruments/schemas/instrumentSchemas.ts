@@ -181,6 +181,12 @@ export const instrumentDocumentBodySchema = z.object({
 });
 export type InstrumentDocumentBody = z.output<typeof instrumentDocumentBodySchema>;
 
+/** Os documentos do ativo: o Cadastro pede só os `vigentes`; `todos` traz o resto. */
+export const instrumentDocumentsQuerySchema = z.object({
+  exibir: z.enum(['vigentes', 'todos']).default('vigentes'),
+});
+export type InstrumentDocumentsQuery = z.output<typeof instrumentDocumentsQuerySchema>;
+
 export const documentIdParamsSchema = z.object({
   id: z.uuid('Informe um id de documento válido'),
 });

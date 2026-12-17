@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { outsideCurrentSchema } from '@/shared/utils/documentStanding';
+
 import { DOCUMENT_TYPES, FEE_BASES } from '../types/fund.types';
 
 /** Respostas do cronograma de taxas, dos documentos e dos usuários do fundo, validadas na borda. */
@@ -62,13 +64,6 @@ export const fundDocumentSchema = z.object({
 });
 export type FundDocument = z.infer<typeof fundDocumentSchema>;
 /** O que o Cadastro não mostra (está no Histórico do fundo): a contagem vem pronta da API. */
-export const outsideCurrentSchema = z.object({
-  vencidos: z.number(),
-  substituidos: z.number(),
-  retirados: z.number(),
-  comunicados: z.number(),
-});
-export type OutsideCurrent = z.infer<typeof outsideCurrentSchema>;
 export const fundDocumentsResponseSchema = z.object({
   documentos: z.array(fundDocumentSchema),
   fora_de_vigencia: outsideCurrentSchema,

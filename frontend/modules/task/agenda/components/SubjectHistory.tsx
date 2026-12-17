@@ -12,13 +12,13 @@ import { todayIso } from '@/shared/lib/urlContext';
 import { saveBlob } from '@/shared/utils/file';
 import { formatDate } from '@/shared/utils/format';
 
-import type { HistoryEntry } from '../schemas/agenda.schemas';
-import { downloadDocument, getAgendaOptions, getFundHistory } from '../services/agenda.service';
+import type { AgendaSubject, HistoryEntry } from '../schemas/agenda.schemas';
+import { downloadDocument, getAgendaOptions, getHistory } from '../services/agenda.service';
 import {
-  HISTORY_FILTER_LABELS,
-  HISTORY_FILTERS,
   HISTORY_KIND_LABELS,
   HISTORY_STATUS_LABELS,
+  historyFilterLabel,
+  historyFiltersOf,
   historyStatusTone,
   matchesHistoryFilter,
   type HistoryFilter,
@@ -26,8 +26,20 @@ import {
 
 import { DocumentModal } from './DocumentModal';
 
-/** Chave: `fundo#versão` (a versão muda quando um documento é guardado). */
-const loadHistory = (key: string) => getFundHistory(key.split('#')[0]);
+/** Chave: `tipo|id#versão` (a versão muda quando um documento é guardado). */
+const loadHistory = (key: string) => {
+  const [kind, id] = key.split('#')[0].split('|');
+  return getHistory({ kind: kind as AgendaSubject['kind'], id });
+};
+
+const EMPTY_TEXT: Record<AgendaSubject['kind'], string> = {
+  fundo:
+    'Os documentos guardados no Cadastro, os eventos da agenda e os vencimentos que já passaram aparecem aqui.',
+  gestora:
+    'Os documentos da gestora, os eventos da agenda e os vencimentos que já passaram aparecem aqui.',
+  ativo:
+    'Os documentos do ativo, os eventos da agenda e os vencimentos que já passaram aparecem aqui.',
+};
 const loadOptions = () => getAgendaOptions();
 
 const instant = (iso: string) =>
@@ -78,24 +90,24 @@ function DownloadButton({ entry }: { entry: HistoryEntry }) {
 }
 
 /**
- * Gestão › Fundos › Governança › Histórico: tudo que já aconteceu no fundo, do mais recente para o
- * mais antigo. Os documentos aparecem todos (regulamentos de todas as versões, contratos vencidos,
- * fatos relevantes, relatórios gerenciais, os retirados), cada um com a situação de hoje; no
- * Cadastro fica só o que vale. Entram também os vencimentos da agenda que já passaram (finalizados,
- * cancelados e atrasados) e a vida dos eventos (criado, encerrado).
+ * Governança › Histórico do fundo, da gestora ou do ativo: tudo que já aconteceu, do mais recente
+ * para o mais antigo. Os documentos aparecem todos (todas as versões, contratos vencidos, fatos
+ * relevantes, relatórios, os retirados), cada um com a situação de hoje; no Cadastro fica só o que
+ * vale. Entram também os vencimentos da agenda que já passaram (finalizados, cancelados e
+ * atrasados) e a vida dos eventos (criado, encerrado).
  */
-export function FundHistory({
-  fundId,
+export function SubjectHistory({
+  subject,
   canManage = false,
 }: {
-  fundId: string;
-  /** Guardar documento do fundo (`gerir_agenda`). */
+  subject: AgendaSubject;
+  /** Guardar documento (`gerir_agenda`). */
   canManage?: boolean;
 }) {
   const [filter, setFilter] = useState<HistoryFilter>('todos');
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
-  const remote = useRemote(`${fundId}#${version}`, loadHistory);
+  const remote = useRemote(`${subject.kind}|${subject.id}#${version}`, loadHistory);
   const options = useRemote(canManage ? 'opcoes' : null, loadOptions);
 
   if (remote?.status === 'loading') return <LoadingSkeleton variant="table" rows={6} />;
@@ -106,13 +118,16 @@ export function FundHistory({
 
   const rows = remote.data.filter((entry) => matchesHistoryFilter(entry, filter));
   return (
-    <section className="flex flex-col gap-4" aria-label="Histórico do fundo">
+    <section className="flex flex-col gap-4" aria-label="Histórico">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <FilterChips<HistoryFilter>
           label="Mostrar"
           value={filter}
           onChange={setFilter}
-          options={HISTORY_FILTERS.map((id) => ({ id, label: HISTORY_FILTER_LABELS[id] }))}
+          options={historyFiltersOf(subject.kind).map((id) => ({
+            id,
+            label: historyFilterLabel(subject.kind, id),
+          }))}
         />
         {canManage ? (
           <Button
@@ -125,13 +140,10 @@ export function FundHistory({
         ) : null}
       </div>
       {remote.data.length === 0 ? (
-        <EmptyState title="Nada no histórico ainda">
-          Os documentos guardados no Cadastro, os eventos da agenda e os vencimentos que já passaram
-          aparecem aqui.
-        </EmptyState>
+        <EmptyState title="Nada no histórico ainda">{EMPTY_TEXT[subject.kind]}</EmptyState>
       ) : (
         <DataTable
-          caption="Histórico do fundo"
+          caption="Histórico"
           rows={rows}
           getRowKey={(row) => row.id}
           maxHeight="none"
@@ -204,8 +216,7 @@ export function FundHistory({
         <DocumentModal
           options={options.data}
           today={todayIso()}
-          defaultFundId={fundId}
-          fundLocked
+          subject={subject}
           onClose={() => setAdding(false)}
           onSaved={() => {
             setAdding(false);

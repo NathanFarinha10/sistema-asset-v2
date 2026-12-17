@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
@@ -7,6 +8,7 @@ import { DateInput, Field, Select, TextInput } from '@/shared/components/ui/Fiel
 import { Modal } from '@/shared/components/ui/Modal';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
+import { outsideNote } from '@/shared/utils/documentStanding';
 import { formatDate } from '@/shared/utils/format';
 
 import {
@@ -268,8 +270,9 @@ function DocumentModal({
 
 /**
  * Aba Documentos da ficha do instrumento (pedido do usuário de 16/11/2026): termo de
- * securitização, escrituras, contratos, laudos, rating. Os vigentes primeiro; o retirado fica
- * listado, riscado, com quem retirou e por quê.
+ * securitização, escrituras, contratos, laudos, rating. Só o que vale hoje (17/12/2026): a versão
+ * mais nova de cada tipo, dentro da validade. Versões anteriores, atas e relatórios (fatos),
+ * vencidos e retirados ficam no Histórico da Governança do ativo.
  */
 export function InstrumentDocumentsSection({
   instrumentId,
@@ -289,9 +292,8 @@ export function InstrumentDocumentsSection({
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="table" rows={3} />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
-  const docs = [...remote.data].sort(
-    (a, b) => Number(Boolean(a.retirado_em)) - Number(Boolean(b.retirado_em))
-  );
+  const docs = remote.data.documentos;
+  const outside = outsideNote(remote.data.fora_de_vigencia);
   return (
     <div className="flex flex-col gap-4">
       {canEdit ? (
@@ -302,7 +304,7 @@ export function InstrumentDocumentsSection({
         </div>
       ) : null}
       {docs.length === 0 ? (
-        <EmptyState title="Nenhum documento">{emptyHint}</EmptyState>
+        <EmptyState title="Nenhum documento vigente">{emptyHint}</EmptyState>
       ) : (
         <ul className="flex flex-col gap-4">
           {docs.map((doc) => (
@@ -315,6 +317,17 @@ export function InstrumentDocumentsSection({
           ))}
         </ul>
       )}
+      <p className="text-caption text-ink-mute">
+        Aqui só o que vale hoje.{outside ? ` Fora daqui: ${outside}.` : ''} O histórico completo
+        está em{' '}
+        <Link
+          href={`/operacao/ativos/${instrumentId}/governanca/historico`}
+          className="text-primary underline underline-offset-2"
+        >
+          Gestão › Ativos › Governança › Histórico
+        </Link>
+        .
+      </p>
       {adding ? (
         <DocumentModal
           instrumentId={instrumentId}

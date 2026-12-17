@@ -9,7 +9,7 @@ import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { Tabs } from '@/shared/components/ui/Tabs';
+import { SubTabs, Tabs } from '@/shared/components/ui/Tabs';
 import {
   CATEGORY_LABELS,
   IDENTIFIER_KIND_LABELS,
@@ -17,7 +17,7 @@ import {
   vocabularyLabel,
 } from '@/shared/config/instruments';
 import { entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
-import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
+import { parseUrlContext, todayIso, toSearchParams } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import {
   formatCnpj,
@@ -29,9 +29,18 @@ import {
 
 import type { AssetDetail, AssetHolder } from '../schemas/assets.schemas';
 import { getAsset, getInstrumentRegistry } from '../services/assets.service';
-import { ASSET_TAB_LABELS, isAssetTab, SOURCE_LABELS, type AssetTab } from '../utils/assetView';
+import {
+  ASSET_SUB_TAB_LABELS,
+  ASSET_TAB_LABELS,
+  assetSubTabs,
+  defaultAssetSubTab,
+  isAssetSubTab,
+  isAssetTab,
+  SOURCE_LABELS,
+  type AssetTab,
+} from '../utils/assetView';
 
-import { InstrumentDocumentsSection } from '@/modules/registration/instruments';
+import { AgendaWorkspace, SubjectHistory } from '@/modules/task/agenda';
 
 import { AssetPanorama } from './AssetPanorama';
 
@@ -185,12 +194,15 @@ function Registry({ id, query }: { id: string; query: string }) {
 export function AssetPage({
   id,
   tab,
-  canEditRegistry = false,
+  subTab,
+  canManageAgenda = false,
 }: {
   id: string;
   tab: AssetTab;
-  /** Anexar e retirar documentos do ativo (editar_cadastro). */
-  canEditRegistry?: boolean;
+  /** A sub-aba (`governanca/historico`); sem ela, a padrão da aba. */
+  subTab?: string;
+  /** Criar evento, finalizar e guardar documento na Governança (`gerir_agenda`). */
+  canManageAgenda?: boolean;
 }) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
@@ -218,6 +230,8 @@ export function AssetPage({
       href: `${entityHref({ entityType: 'ativo', id: asset.id, tab: item.id })}${suffix}`,
     }));
   const activeLabel = tabs.find((item) => item.id === tab)?.label;
+  const subTabIds = assetSubTabs(tab);
+  const activeSub = subTab && isAssetSubTab(tab, subTab) ? subTab : defaultAssetSubTab(tab);
 
   const figures: Figure[] = [
     {
@@ -265,15 +279,30 @@ export function AssetPage({
       />
       <FiguresBand figures={figures} />
       <Tabs items={tabs} activeId={tab} label={`Abas de ${asset.nome ?? 'ativo'}`} />
-      <h2 className="text-heading-lg text-ink-heading">{activeLabel}</h2>
+      {subTabIds.length > 0 ? (
+        <SubTabs
+          label={`Sub-abas de ${activeLabel ?? ''}`}
+          activeId={activeSub ?? ''}
+          items={subTabIds.map((subId) => ({
+            id: subId,
+            label: ASSET_SUB_TAB_LABELS[subId] ?? subId,
+            href: `${entityHref({ entityType: 'ativo', id: asset.id, tab })}/${subId}${suffix}`,
+          }))}
+        />
+      ) : (
+        <h2 className="text-heading-lg text-ink-heading">{activeLabel}</h2>
+      )}
       {tab === 'panorama' ? <AssetPanorama asset={asset} query={contextQuery} /> : null}
       {tab === 'carteira' ? <Holders asset={asset} /> : null}
-      {tab === 'governanca' ? (
-        <InstrumentDocumentsSection
-          instrumentId={asset.id}
-          instrumentName={asset.nome ?? asset.id}
-          canEdit={canEditRegistry}
+      {tab === 'governanca' && activeSub === 'agenda' ? (
+        <AgendaWorkspace
+          today={todayIso()}
+          canManage={canManageAgenda}
+          subject={{ kind: 'ativo', id: asset.id }}
         />
+      ) : null}
+      {tab === 'governanca' && activeSub === 'historico' ? (
+        <SubjectHistory subject={{ kind: 'ativo', id: asset.id }} canManage={canManageAgenda} />
       ) : null}
       {tab === 'cadastro' ? <Registry id={asset.id} query={contextQuery} /> : null}
       {summary?.tem_intra_fundo ? (

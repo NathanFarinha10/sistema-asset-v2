@@ -6,14 +6,22 @@ export type AssetTab = (typeof ASSET_TABS)[number];
 export const isAssetTab = (tab: string): tab is AssetTab =>
   (ASSET_TABS as readonly string[]).includes(tab);
 
-/**
- * Na página do ativo, a Carteira são as "Posições" (o ativo não tem carteira, tem posições) e a
- * Governança são os "Documentos" (os do Cadastro do instrumento).
- */
+/** Na página do ativo, a Carteira são as "Posições" (o ativo não tem carteira, tem posições). */
 export const ASSET_TAB_LABELS: Partial<Record<AssetTab, string>> = {
   carteira: 'Posições',
-  governanca: 'Documentos',
 };
+
+/** As sub-abas da Governança do ativo: o que vem a vencer e o que já aconteceu. */
+export const ASSET_SUB_TABS = { governanca: ['agenda', 'historico'] } as const;
+export const ASSET_SUB_TAB_LABELS: Record<string, string> = {
+  agenda: 'Agenda',
+  historico: 'Histórico',
+};
+export const assetSubTabs = (tab: string): readonly string[] =>
+  (ASSET_SUB_TABS as Record<string, readonly string[]>)[tab] ?? [];
+export const defaultAssetSubTab = (tab: string): string | undefined => assetSubTabs(tab)[0];
+export const isAssetSubTab = (tab: string, sub: string | undefined): boolean =>
+  sub !== undefined && assetSubTabs(tab).includes(sub);
 
 export const SOURCE_LABELS: Record<string, string> = {
   xml_anbima: 'XML do administrador',

@@ -1,5 +1,6 @@
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import {
+  countOutside,
   documentStandings,
   isCurrentStanding,
   type DocumentStanding,
@@ -254,14 +255,7 @@ export const fundExtrasService = {
     const standingOf = (id: string): DocumentStanding => standings.get(id) ?? 'vigente';
     const current = all.filter((d) => isCurrentStanding(standingOf(d.id)));
     const documents = show === 'todos' ? all : current;
-    const outside = { vencidos: 0, substituidos: 0, retirados: 0, comunicados: 0 };
-    for (const d of all) {
-      const standing = standingOf(d.id);
-      if (standing === 'vencido') outside.vencidos += 1;
-      else if (standing === 'substituido') outside.substituidos += 1;
-      else if (standing === 'retirado') outside.retirados += 1;
-      else if (standing === 'publicado') outside.comunicados += 1;
-    }
+    const outside = countOutside(all.map((d) => standingOf(d.id)));
     const people = await repository.userNames(
       documents.flatMap((d) => [d.createdBy, d.withdrawnBy]),
     );

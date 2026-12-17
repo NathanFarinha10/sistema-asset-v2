@@ -11,7 +11,7 @@ import {
 import {
   getDocumentFile,
   getDocuments,
-  getFundHistory,
+  getHistory,
   getOptions,
   getOverview,
   getSeries,
@@ -30,8 +30,10 @@ import {
   fundQuerySchema,
   idParamsSchema,
   optionalFundQuerySchema,
+  optionalSubjectQuerySchema,
   overviewQuerySchema,
   reasonSchema,
+  subjectQuerySchema,
 } from './schemas/agendaSchemas';
 import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from './utils/governance';
 
@@ -61,14 +63,14 @@ agendaRouter.get(
   '/history',
   authenticate,
   attachManagerScope,
-  validateRequest({ query: fundQuerySchema }),
-  getFundHistory,
+  validateRequest({ query: subjectQuerySchema }),
+  getHistory,
 );
 agendaRouter.get(
   '/series',
   authenticate,
   attachManagerScope,
-  validateRequest({ query: optionalFundQuerySchema }),
+  validateRequest({ query: optionalSubjectQuerySchema }),
   getSeries,
 );
 agendaRouter.post(

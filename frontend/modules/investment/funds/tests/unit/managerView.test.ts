@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  defaultManagerSubTab,
   isManagerKey,
+  isManagerSubTab,
   isManagerTab,
   MANAGER_TAB_LABELS,
   managerShare,
+  managerSubTabs,
   tabsOfManager,
 } from '../../utils/managerView';
 
@@ -41,9 +44,25 @@ describe('abas da gestora', () => {
 });
 
 describe('nomes das abas', () => {
-  it('a Carteira são os Fundos Geridos e a Governança são os Documentos', () => {
+  it('a Carteira são os Fundos Geridos; a Governança leva o nome do modelo de abas', () => {
     expect(MANAGER_TAB_LABELS.carteira).toBe('Fundos Geridos');
-    expect(MANAGER_TAB_LABELS.governanca).toBe('Documentos');
+    expect(MANAGER_TAB_LABELS.governanca).toBeUndefined();
+  });
+});
+
+describe('sub-abas da gestora', () => {
+  it('a Governança tem a Agenda e o Histórico, e abre na Agenda', () => {
+    expect(managerSubTabs('governanca')).toEqual(['agenda', 'historico']);
+    expect(defaultManagerSubTab('governanca')).toBe('agenda');
+    expect(isManagerSubTab('governanca', 'historico')).toBe(true);
+    expect(isManagerSubTab('governanca', 'documentos')).toBe(false);
+  });
+
+  it('as outras abas não têm sub-abas', () => {
+    expect(managerSubTabs('panorama')).toEqual([]);
+    expect(defaultManagerSubTab('carteira')).toBeUndefined();
+    expect(isManagerSubTab('cadastro', 'agenda')).toBe(false);
+    expect(isManagerSubTab('governanca', undefined)).toBe(false);
   });
 });
 

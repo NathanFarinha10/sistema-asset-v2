@@ -39,6 +39,7 @@ import {
   documentIdParamsSchema,
   identifierBodySchema,
   instrumentDocumentBodySchema,
+  instrumentDocumentsQuerySchema,
   identifierParamsSchema,
   idParamsSchema,
   instrumentDetailQuerySchema,
@@ -167,7 +168,7 @@ instrumentRouter.put(
 instrumentRouter.get(
   '/:id/documents',
   authenticate,
-  validateRequest({ params: instrumentIdParamsSchema }),
+  validateRequest({ params: instrumentIdParamsSchema, query: instrumentDocumentsQuerySchema }),
   listDocuments,
 );
 instrumentRouter.post(

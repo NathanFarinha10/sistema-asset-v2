@@ -15,6 +15,7 @@ import { useRemote } from '@/shared/lib/useRemote';
 import {
   newObligationSchema,
   type AgendaOptions,
+  type AgendaSubject,
   type NewObligationForm,
   type ObligationTemplates,
 } from '../schemas/agenda.schemas';
@@ -25,25 +26,31 @@ const loadTemplates = (fundId: string) => getTemplates(fundId);
 export interface NewObligationModalProps {
   options: AgendaOptions;
   defaultFundId: string | null;
-  /** O fundo já está decidido (a agenda é de um fundo só): o formulário não pergunta. */
-  fundLocked?: boolean;
+  /**
+   * De quem é a agenda (a página do fundo, da gestora ou do ativo): o evento nasce nele e o
+   * formulário não pergunta. Sem isto (Atividades › Agenda), escolhe-se o fundo.
+   */
+  subject?: AgendaSubject | null;
   onClose: () => void;
   onCreated: () => void;
 }
 
 /**
- * Nova obrigação: o fundo, o que é, de quanto em quanto vence e qual área recebe a atividade
- * quando o vencimento chega perto. Os modelos são sugestão, a confirmar pelo compliance.
+ * Novo evento: de quem é, o que é, de quanto em quanto vence e qual área recebe a atividade
+ * quando o vencimento chega perto. Os modelos (só do fundo) são sugestão, a confirmar pelo
+ * compliance; na gestora e no ativo o evento é livre.
  */
 export function NewObligationModal({
   options,
   defaultFundId,
-  fundLocked = false,
+  subject: lockedSubject,
   onClose,
   onCreated,
 }: NewObligationModalProps) {
+  const [fundId, setFundId] = useState(defaultFundId ?? '');
+  const subject: AgendaSubject | null =
+    lockedSubject ?? (fundId ? { kind: 'fundo', id: fundId } : null);
   const [form, setForm] = useState<NewObligationForm>({
-    fundo_id: defaultFundId ?? '',
     titulo: '',
     categoria: '',
     area: '',
@@ -58,7 +65,7 @@ export function NewObligationModal({
     busy: false,
     error: null,
   });
-  const templates = useRemote(form.fundo_id || null, loadTemplates);
+  const templates = useRemote(subject?.kind === 'fundo' ? subject.id : null, loadTemplates);
   const set = (change: Partial<NewObligationForm>) =>
     setForm((current) => ({ ...current, ...change }));
 
@@ -80,6 +87,10 @@ export function NewObligationModal({
   };
 
   const submit = async () => {
+    if (!subject) {
+      setState({ busy: false, error: 'Escolha o fundo' });
+      return;
+    }
     const parsed = newObligationSchema.safeParse(form);
     if (!parsed.success) {
       setState({ busy: false, error: parsed.error.issues[0]?.message ?? 'Confira os campos.' });
@@ -87,7 +98,7 @@ export function NewObligationModal({
     }
     setState({ busy: true, error: null });
     try {
-      await createSeries(parsed.data, rule);
+      await createSeries(subject, parsed.data, rule);
       onCreated();
     } catch (error) {
       setState({
@@ -117,11 +128,14 @@ export function NewObligationModal({
       }
     >
       <div className="flex flex-col gap-4">
-        {fundLocked ? null : (
+        {lockedSubject ? null : (
           <Field label="Fundo">
             <Select
-              value={form.fundo_id}
-              onChange={(event) => set({ fundo_id: event.target.value, modelo: '' })}
+              value={fundId}
+              onChange={(event) => {
+                setFundId(event.target.value);
+                set({ modelo: '' });
+              }}
             >
               <option value="">Escolha o fundo</option>
               {options.fundos.map((fund) => (

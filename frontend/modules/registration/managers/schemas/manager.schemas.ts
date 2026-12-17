@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { outsideCurrentSchema } from '@/shared/utils/documentStanding';
+
 /** Respostas de `/registration/managers`, validadas na borda. */
 
 export const MANAGER_STATUSES = ['ativa', 'suspensa', 'encerrada'] as const;
@@ -120,6 +122,7 @@ export const managerDocumentSchema = z.object({
   data_ref: isoDay,
   validade: isoDay.nullable(),
   validade_situacao: z.enum(['sem_validade', 'vigente', 'a_vencer', 'vencido']).nullable(),
+  situacao: z.string(),
   arquivo: z.string(),
   tamanho: z.number(),
   enviado_por: z.string().nullable(),
@@ -144,7 +147,9 @@ export const managerDetailSchema = z.object({
   pendencias: z.array(z.enum(MANAGER_ISSUES)),
   responsaveis: z.array(officerSchema),
   fundos: z.array(managedFundSchema),
+  /** Só o que vale hoje; o resto está no Histórico da Governança da gestora. */
   documentos: z.array(managerDocumentSchema),
+  fora_de_vigencia: outsideCurrentSchema,
 });
 export type ManagerDetail = z.infer<typeof managerDetailSchema>;
 

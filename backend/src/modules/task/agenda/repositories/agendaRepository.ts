@@ -2,10 +2,14 @@ import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
 import { closeWorkItems, openWorkItem, type WorkItemDraft } from '@shared/database/workQueue';
+import { instrumentDocumentGroup, MANAGER_DOCUMENT_GROUP } from '@shared/domain/subjectDocuments';
+
+import type { Subject } from '../utils/subject';
 
 /**
- * As obrigações, as ocorrências e os documentos do fundo. Lê o cadastro e as boletas sem importar
- * esses módulos. A ocorrência e o item de fila mudam juntos, na mesma transação.
+ * As obrigações, as ocorrências e os documentos do fundo, da gestora e do ativo. Lê o cadastro e
+ * as boletas sem importar esses módulos. A ocorrência e o item de fila mudam juntos, na mesma
+ * transação.
  */
 
 export const QUEUE_ORIGIN = 'agenda';
@@ -16,6 +20,8 @@ const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 const seriesSelect = {
   id: true,
   fundId: true,
+  managerUnitId: true,
+  instrumentId: true,
   classId: true,
   title: true,
   category: true,
@@ -31,6 +37,14 @@ const seriesSelect = {
 } satisfies Prisma.ObligationSeriesSelect;
 
 export type SeriesRow = Prisma.ObligationSeriesGetPayload<{ select: typeof seriesSelect }>;
+
+/** O filtro de série do sujeito: o fundo, a gestora ou o ativo (sem sujeito, todas). */
+export function seriesWhere(subject?: Subject | null): Prisma.ObligationSeriesWhereInput {
+  if (!subject) return {};
+  if (subject.kind === 'fundo') return { fundId: subject.id };
+  if (subject.kind === 'gestora') return { managerUnitId: subject.id };
+  return { instrumentId: subject.id };
+}
 
 export async function activeSeries() {
   return prisma.obligationSeries.findMany({ where: { stoppedAt: null }, select: seriesSelect });
@@ -48,9 +62,9 @@ export async function seriesOfFund(fundId: string) {
   });
 }
 
-export async function listSeries(fundId?: string) {
+export async function listSeries(subject?: Subject | null) {
   return prisma.obligationSeries.findMany({
-    where: fundId ? { fundId } : {},
+    where: seriesWhere(subject),
     select: {
       ...seriesSelect,
       _count: { select: { occurrences: { where: { status: 'pendente' } } } },
@@ -59,10 +73,10 @@ export async function listSeries(fundId?: string) {
   });
 }
 
-/** A vida de cada evento do fundo (criado, encerrado e por quem), para o histórico. */
-export async function seriesLifecycleOfFund(fundId: string) {
+/** A vida de cada evento do sujeito (criado, encerrado e por quem), para o histórico. */
+export async function seriesLifecycleOf(subject: Subject) {
   return prisma.obligationSeries.findMany({
-    where: { fundId },
+    where: seriesWhere(subject),
     select: {
       id: true,
       title: true,
@@ -78,14 +92,14 @@ export async function seriesLifecycleOfFund(fundId: string) {
 }
 
 /**
- * Os vencimentos do fundo que já têm história: os que já passaram (cumpridos, cancelados ou
+ * Os vencimentos do sujeito que já têm história: os que já passaram (cumpridos, cancelados ou
  * atrasados) e os cumpridos adiantados. Ficam de fora os cancelados só porque o evento foi
  * encerrado: o encerramento já conta isso.
  */
-export async function occurrencesHistoryOfFund(fundId: string, today: string) {
+export async function occurrencesHistoryOf(subject: Subject, today: string) {
   return prisma.obligationOccurrence.findMany({
     where: {
-      series: { fundId },
+      series: seriesWhere(subject),
       OR: [{ dueDate: { lte: day(today) } }, { status: 'cumprida' }],
       NOT: { status: 'cancelada', closeNote: { startsWith: 'Série encerrada' } },
     },
@@ -162,23 +176,27 @@ export async function insertOccurrences(seriesId: string, dates: string[]) {
   return r.count;
 }
 
+const evidenceSelect = {
+  where: { withdrawnAt: null },
+  select: { id: true, title: true, type: true, fileName: true },
+} as const;
+
 const occurrenceInclude = {
   series: { select: seriesSelect },
-  evidence: {
-    where: { withdrawnAt: null },
-    select: { id: true, title: true, type: true, fileName: true },
-  },
+  evidence: evidenceSelect,
+  managerEvidence: evidenceSelect,
+  instrumentEvidence: evidenceSelect,
 } satisfies Prisma.ObligationOccurrenceInclude;
 
 export type OccurrenceRow = Prisma.ObligationOccurrenceGetPayload<{
   include: typeof occurrenceInclude;
 }>;
 
-export async function occurrencesBetween(from: string, to: string, fundId?: string) {
+export async function occurrencesBetween(from: string, to: string, subject?: Subject | null) {
   return prisma.obligationOccurrence.findMany({
     where: {
       dueDate: { gte: day(from), lte: day(to) },
-      ...(fundId ? { series: { fundId } } : {}),
+      ...(subject ? { series: seriesWhere(subject) } : {}),
     },
     include: occurrenceInclude,
     orderBy: [{ dueDate: 'asc' }],
@@ -186,12 +204,12 @@ export async function occurrencesBetween(from: string, to: string, fundId?: stri
 }
 
 /** As pendentes vencidas antes de `from` (ficam na lista até alguém cumprir ou cancelar). */
-export async function overdueBefore(from: string, fundId?: string) {
+export async function overdueBefore(from: string, subject?: Subject | null) {
   return prisma.obligationOccurrence.findMany({
     where: {
       status: 'pendente',
       dueDate: { lt: day(from) },
-      ...(fundId ? { series: { fundId } } : {}),
+      ...(subject ? { series: seriesWhere(subject) } : {}),
     },
     include: occurrenceInclude,
     orderBy: [{ dueDate: 'asc' }],
@@ -273,6 +291,49 @@ export async function fundExists(fundId: string) {
   return (await prisma.fund.count({ where: { id: fundId } })) > 0;
 }
 
+/** O nome e o CNPJ de hoje de cada gestora (unidade do tipo `gestora`), pelo id da unidade. */
+export async function managerUnits(ids?: readonly string[]) {
+  const units = await prisma.orgUnit.findMany({
+    where: { kind: 'gestora', ...(ids ? { id: { in: [...ids] } } : {}) },
+    select: {
+      id: true,
+      versions: {
+        where: { knownTo: null, validTo: null },
+        orderBy: { validFrom: 'desc' },
+        take: 1,
+        select: { name: true, cnpj: true },
+      },
+    },
+  });
+  return new Map(
+    units.map((u) => [
+      u.id,
+      { name: u.versions[0]?.name ?? u.id, cnpj: u.versions[0]?.cnpj ?? null },
+    ]),
+  );
+}
+
+/** O nome de hoje de cada ativo (instrumento), pelo id. */
+export async function instrumentNames(ids: readonly string[]) {
+  if (ids.length === 0) return new Map<string, string>();
+  const rows = await prisma.instrumentVersion.findMany({
+    where: { instrumentId: { in: [...ids] }, knownTo: null, validTo: null },
+    orderBy: { validFrom: 'desc' },
+    select: { instrumentId: true, name: true },
+  });
+  const names = new Map<string, string>();
+  for (const row of rows) if (!names.has(row.instrumentId)) names.set(row.instrumentId, row.name);
+  return names;
+}
+
+export async function managerExists(unitId: string) {
+  return (await prisma.orgUnit.count({ where: { id: unitId, kind: 'gestora' } })) > 0;
+}
+
+export async function instrumentExists(instrumentId: string) {
+  return (await prisma.instrument.count({ where: { id: instrumentId } })) > 0;
+}
+
 export async function classBelongsTo(classId: string, fundId: string) {
   return (await prisma.fundClass.count({ where: { id: classId, fundId } })) > 0;
 }
@@ -342,6 +403,173 @@ export async function withdrawDocument(id: string, by: string | null, reason: st
     where: { id },
     data: { withdrawnAt: now, withdrawnBy: by, withdrawReason: reason },
   });
+}
+
+/* -------------------------- documentos da gestora e do ativo -------------------------- */
+
+/** O documento de qualquer sujeito, no mesmo formato (o que a regra do vigente e o histórico leem). */
+export interface SubjectDocumentRow {
+  id: string;
+  group: string;
+  type: string;
+  title: string;
+  refDate: Date;
+  summary: string | null;
+  counterparty: string | null;
+  validTo: Date | null;
+  fileName: string | null;
+  fileSha256: string | null;
+  createdBy: string | null;
+  createdAt: Date;
+  withdrawnAt: Date | null;
+  withdrawReason: string | null;
+}
+
+const slimDocumentSelect = {
+  id: true,
+  type: true,
+  title: true,
+  refDate: true,
+  validTo: true,
+  fileName: true,
+  fileSha256: true,
+  createdBy: true,
+  createdAt: true,
+  withdrawnAt: true,
+  withdrawReason: true,
+} as const;
+
+/** Todos os documentos do sujeito (inclusive os retirados), do mais novo para o mais antigo. */
+export async function documentsOfSubject(subject: Subject): Promise<SubjectDocumentRow[]> {
+  const order = [{ refDate: 'desc' as const }, { createdAt: 'desc' as const }];
+  if (subject.kind === 'fundo') {
+    return prisma.fundDocument.findMany({
+      where: { fundId: subject.id },
+      select: documentSelect,
+      orderBy: order,
+      take: 500,
+    });
+  }
+  if (subject.kind === 'gestora') {
+    const rows = await prisma.managerDocument.findMany({
+      where: { unitId: subject.id },
+      select: slimDocumentSelect,
+      orderBy: order,
+      take: 500,
+    });
+    return rows.map((r) => ({
+      ...r,
+      group: MANAGER_DOCUMENT_GROUP,
+      summary: null,
+      counterparty: null,
+    }));
+  }
+  const rows = await prisma.instrumentDocument.findMany({
+    where: { instrumentId: subject.id },
+    select: slimDocumentSelect,
+    orderBy: order,
+    take: 500,
+  });
+  return rows.map((r) => ({
+    ...r,
+    group: instrumentDocumentGroup(r.type),
+    summary: null,
+    counterparty: null,
+  }));
+}
+
+export interface NewSubjectDocument {
+  type: string;
+  title: string;
+  refDate: Date;
+  validTo: Date | null;
+  occurrenceId: string | null;
+  fileName: string;
+  fileSha256: string;
+  fileSize: number;
+  fileType: string;
+  createdBy: string | null;
+}
+
+export async function createManagerDocument(unitId: string, data: NewSubjectDocument) {
+  return prisma.managerDocument.create({ data: { unitId, ...data }, select: { id: true } });
+}
+
+export async function createInstrumentDocument(instrumentId: string, data: NewSubjectDocument) {
+  return prisma.instrumentDocument.create({
+    data: { instrumentId, ...data },
+    select: { id: true },
+  });
+}
+
+export type FoundDocument =
+  | {
+      kind: 'fundo';
+      fundId: string;
+      fileSha256: string | null;
+      fileName: string | null;
+      fileType: string | null;
+      withdrawnAt: Date | null;
+    }
+  | {
+      kind: 'gestora';
+      unitId: string;
+      fileSha256: string | null;
+      fileName: string | null;
+      fileType: string | null;
+      withdrawnAt: Date | null;
+    }
+  | {
+      kind: 'ativo';
+      instrumentId: string;
+      fileSha256: string | null;
+      fileName: string | null;
+      fileType: string | null;
+      withdrawnAt: Date | null;
+    };
+
+/** Acha o documento pelo id, em qualquer das três tabelas (os ids são UUIDs de tabelas distintas). */
+export async function findAnyDocument(id: string): Promise<FoundDocument | null> {
+  const fund = await prisma.fundDocument.findUnique({ where: { id }, select: documentSelect });
+  if (fund) return { kind: 'fundo', ...fund };
+  const manager = await prisma.managerDocument.findUnique({
+    where: { id },
+    select: { unitId: true, fileSha256: true, fileName: true, fileType: true, withdrawnAt: true },
+  });
+  if (manager) return { kind: 'gestora', ...manager };
+  const instrument = await prisma.instrumentDocument.findUnique({
+    where: { id },
+    select: {
+      instrumentId: true,
+      fileSha256: true,
+      fileName: true,
+      fileType: true,
+      withdrawnAt: true,
+    },
+  });
+  return instrument ? { kind: 'ativo', ...instrument } : null;
+}
+
+export async function withdrawSubjectDocument(
+  kind: Subject['kind'],
+  id: string,
+  by: string | null,
+  reason: string,
+  now: Date,
+) {
+  const data = { withdrawnAt: now, withdrawnBy: by, withdrawReason: reason };
+  if (kind === 'fundo') return prisma.fundDocument.update({ where: { id }, data });
+  if (kind === 'gestora') return prisma.managerDocument.update({ where: { id }, data });
+  return prisma.instrumentDocument.update({ where: { id }, data });
+}
+
+/** O sujeito da ocorrência: confere se a evidência é do mesmo sujeito do evento. */
+export async function occurrenceSubject(occurrenceId: string) {
+  const row = await prisma.obligationOccurrence.findUnique({
+    where: { id: occurrenceId },
+    select: { series: { select: { fundId: true, managerUnitId: true, instrumentId: true } } },
+  });
+  return row?.series ?? null;
 }
 
 /** Os contratos vigentes que vencem até `until` ou já venceram (regras 8 e 9). */

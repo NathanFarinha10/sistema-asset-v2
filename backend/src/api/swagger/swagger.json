@@ -5640,7 +5640,7 @@
     "/registration/instruments/{id}/documents": {
       "get": {
         "summary": "Documentos do instrumento",
-        "description": "Os documentos, inclusive os retirados (com quem retirou e por quê).",
+        "description": "Os documentos do instrumento. Por padrão (`exibir=vigentes`) só o que vale hoje: a versão mais nova de cada tipo, dentro da validade (ata de assembleia, relatório do agente fiduciário e IPTU são fatos e ficam só no histórico); `fora_de_vigencia` conta o que ficou de fora (`vencidos`, `substituidos`, `retirados`, `comunicados`) e `exibir=todos` traz tudo, inclusive os retirados (com quem retirou e por quê). Cada documento tem a `situacao`. O histórico completo é da Governança do ativo (`/task/agenda/history?ativo_id=`).",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -5657,6 +5657,16 @@
               "format": "uuid"
             },
             "description": "Id do instrumento."
+          },
+          {
+            "name": "exibir",
+            "in": "query",
+            "description": "`vigentes` (padrão) mostra só os documentos que valem hoje; `todos` traz também versões anteriores, vencidos e retirados",
+            "schema": {
+              "type": "string",
+              "enum": ["vigentes", "todos"],
+              "default": "vigentes"
+            }
           }
         ],
         "responses": {
@@ -23089,7 +23099,7 @@
     "/task/agenda/overview": {
       "get": {
         "summary": "O que vence ou acontece no intervalo",
-        "description": "Vencimentos do intervalo (com os atrasados de antes na frente), contratos vencidos ou a vencer em 60 dias e liquidações de boletas. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
+        "description": "Vencimentos do intervalo (com os atrasados de antes na frente), contratos vencidos ou a vencer em 60 dias e liquidações de boletas. Os vencimentos são de fundos, gestoras e ativos; `fundo_id`, `gestora_id` ou `ativo_id` (no máximo um) restringe ao sujeito, e só o fundo tem contratos e liquidações. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23134,14 +23144,32 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "gestora_id",
+            "in": "query",
+            "description": "Filtra por gestora (o id da unidade da organização)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ativo_id",
+            "in": "query",
+            "description": "Filtra por ativo (o id do instrumento)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       }
     },
     "/task/agenda/history": {
       "get": {
-        "summary": "O histórico de um fundo na Agenda",
-        "description": "Tudo que já aconteceu no fundo, do mais recente para o mais antigo, em `historico`: os **documentos** (todos, inclusive versões anteriores de regulamento e contrato, vencidos, retirados, fatos relevantes e relatórios gerenciais; cada um com a `situacao` de hoje: `vigente`, `a_vencer`, `sem_validade`, `vencido`, `substituido`, `retirado` ou `publicado`), os **vencimentos** da agenda que já passaram (`cumprida`, `cancelada` ou `atrasada`; o pendente que ainda não venceu fica na Agenda) e a vida dos **eventos** (`criado` e `encerrado`, com o motivo). O arquivo de um documento baixa-se por `/task/agenda/documents/{id}/file`. A regra de \"o que vale\" (a versão mais nova de cada tipo e, no contrato, de cada contraparte; comunicado é fato com data e nunca é substituído) é a mesma que o Cadastro usa para mostrar só os documentos vigentes. Escopo por gestora: o fundo de outra gestora responde 403 (code: FORA_DA_GESTORA).\n\n**Campos obrigatórios:** `fundo_id` (query).",
+        "summary": "O histórico de um fundo, gestora ou ativo na Agenda",
+        "description": "Tudo que já aconteceu no fundo, na gestora ou no ativo (um só por consulta), do mais recente para o mais antigo, em `historico`: os **documentos** (todos, inclusive versões anteriores de regulamento e contrato, vencidos, retirados, fatos relevantes e relatórios gerenciais; cada um com a `situacao` de hoje: `vigente`, `a_vencer`, `sem_validade`, `vencido`, `substituido`, `retirado` ou `publicado`), os **vencimentos** da agenda que já passaram (`cumprida`, `cancelada` ou `atrasada`; o pendente que ainda não venceu fica na Agenda) e a vida dos **eventos** (`criado` e `encerrado`, com o motivo). O arquivo de um documento baixa-se por `/task/agenda/documents/{id}/file`. A regra de \"o que vale\" (a versão mais nova de cada tipo e, no contrato, de cada contraparte; comunicado é fato com data e nunca é substituído) é a mesma que o Cadastro usa para mostrar só os documentos vigentes. Na gestora, todo documento é de gestão e a versão mais nova de cada tipo vale; no ativo, ata de assembleia, relatório do agente fiduciário e IPTU são fatos (`publicado`). O ativo não tem escopo por gestora. Escopo por gestora: o fundo ou a gestora de outra gestora responde 403 (code: FORA_DA_GESTORA).\n\n**Campos obrigatórios:** exatamente um entre `fundo_id`, `gestora_id` e `ativo_id` (query).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23159,18 +23187,35 @@
             "description": "Não autenticado"
           },
           "403": {
-            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo é de uma gestora de que a pessoa não faz parte."
+            "description": "Fora da gestora (código FORA_DA_GESTORA): o fundo ou a gestora é de uma gestora de que a pessoa não faz parte."
           },
           "404": {
-            "description": "Fundo não encontrado"
+            "description": "Fundo, gestora ou ativo não encontrado"
           }
         },
         "parameters": [
           {
             "name": "fundo_id",
             "in": "query",
-            "required": true,
-            "description": "O fundo",
+            "description": "O fundo (informe só um entre fundo_id, gestora_id e ativo_id)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gestora_id",
+            "in": "query",
+            "description": "A gestora (o id da unidade da organização)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ativo_id",
+            "in": "query",
+            "description": "O ativo (o id do instrumento)",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -23182,7 +23227,7 @@
     "/task/agenda/series": {
       "get": {
         "summary": "Lista as obrigações cadastradas",
-        "description": "As séries, com a regra descrita e quantos vencimentos pendentes cada uma tem. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
+        "description": "As séries (eventos de fundos, gestoras e ativos), com a regra descrita, o `sujeito` ({ tipo, id, nome }) e quantos vencimentos pendentes cada uma tem. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23209,12 +23254,30 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "gestora_id",
+            "in": "query",
+            "description": "Filtra por gestora (o id da unidade da organização)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ativo_id",
+            "in": "query",
+            "description": "Filtra por ativo (o id do instrumento)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       },
       "post": {
         "summary": "Cria uma obrigação",
-        "description": "Cria a série e os vencimentos até o horizonte de 400 dias; o que já entrou na janela de antecedência abre na fila da área. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `titulo`, `categoria`, `area`, `regra`, `inicio`.\n\n**Campos opcionais:** `classe_id`, `fim`, `antecedencia_dias_uteis` (padrão 10), `observacoes`, `modelo`. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
+        "description": "Cria a série e os vencimentos até o horizonte de 400 dias; o que já entrou na janela de antecedência abre na fila da área. Requer `gerir_agenda`.\n\nO evento é de um fundo, de uma gestora ou de um ativo. Na gestora e no ativo não há modelos: o evento é livre.\n\n**Campos obrigatórios:** exatamente um entre `fundo_id`, `gestora_id` e `ativo_id`; e `titulo`, `categoria`, `area`, `regra`, `inicio`.\n\n**Campos opcionais:** `classe_id` (só com `fundo_id`), `fim`, `antecedencia_dias_uteis` (padrão 10), `observacoes`, `modelo`. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23232,7 +23295,7 @@
             "description": "Sem permissão"
           },
           "404": {
-            "description": "Fundo não encontrado"
+            "description": "Fundo, gestora ou ativo não encontrado"
           }
         },
         "requestBody": {
@@ -23241,11 +23304,22 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["fundo_id", "titulo", "categoria", "area", "regra", "inicio"],
+                "required": ["titulo", "categoria", "area", "regra", "inicio"],
                 "properties": {
                   "fundo_id": {
                     "type": "string",
-                    "format": "uuid"
+                    "format": "uuid",
+                    "description": "O fundo (exatamente um entre fundo_id, gestora_id e ativo_id)"
+                  },
+                  "gestora_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "A gestora (o id da unidade da organização)"
+                  },
+                  "ativo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "O ativo (o id do instrumento)"
                   },
                   "classe_id": {
                     "type": "string",
@@ -23525,7 +23599,7 @@
       },
       "post": {
         "summary": "Guarda um documento",
-        "description": "Envio em `multipart/form-data`. O arquivo (PDF, imagem ou Office, até 10 MB) é guardado pelo SHA-256 do conteúdo (ADR 0007). Com `ocorrencia_id`, o documento é a evidência do vencimento e tem de ser do mesmo fundo. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `tipo`, `titulo`, `data_ref`, e ao menos um entre `arquivo`, `protocolo` e `resumo`.\n\n**Campos opcionais:** `classe_id`, `contraparte`, `vigencia_inicio` e `vigencia_fim` (só contrato), `ocorrencia_id`. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
+        "description": "Envio em `multipart/form-data`. O arquivo (PDF, imagem ou Office, até 10 MB) é guardado pelo SHA-256 do conteúdo (ADR 0007). Com `ocorrencia_id`, o documento é a evidência do vencimento e tem de ser do mesmo sujeito (fundo, gestora ou ativo). O documento de gestora e de ativo exige o arquivo e aceita só `validade` (`vigencia_fim`); o `tipo` vem da lista do sujeito (`tipos_documento_gestora` e `tipos_documento_ativo` das opções). Baixar o arquivo da gestora pede `editar_cadastro` ou `gerir_agenda`. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** exatamente um entre `fundo_id`, `gestora_id` e `ativo_id`; `tipo`, `titulo`, `data_ref`, e no fundo ao menos um entre `arquivo`, `protocolo` e `resumo` (na gestora e no ativo, `arquivo`).\n\n**Campos opcionais:** `classe_id`, `contraparte`, `vigencia_inicio` e `vigencia_fim` (no fundo, só contrato; na gestora e no ativo, `vigencia_fim` é a validade), `ocorrencia_id`. Escopo por gestora: só alcança tarefas e fundos das gestoras de que a pessoa é membro (ou de todas, para quem tem o acesso a todas as gestoras); fora disso, a leitura omite o item e a ação responde 403 (code: FORA_DA_GESTORA).",
         "tags": ["Atividades › Agenda"],
         "security": [
           {
@@ -23549,11 +23623,22 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["fundo_id", "tipo", "titulo", "data_ref"],
+                "required": ["tipo", "titulo", "data_ref"],
                 "properties": {
                   "fundo_id": {
                     "type": "string",
-                    "format": "uuid"
+                    "format": "uuid",
+                    "description": "O fundo (exatamente um entre fundo_id, gestora_id e ativo_id)"
+                  },
+                  "gestora_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "A gestora (o id da unidade da organização)"
+                  },
+                  "ativo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "O ativo (o id do instrumento)"
                   },
                   "classe_id": {
                     "type": "string",
@@ -27029,7 +27114,7 @@
     "/registration/managers/{id}": {
       "get": {
         "summary": "A ficha da gestora",
-        "description": "O cadastro vigente (com a fonte de cada campo), as pendências, os responsáveis (vigentes e encerrados), os fundos geridos (com as subclasses ativas) e os documentos, vigentes e retirados, com a situação da validade. O nome e o CNPJ vêm da organização.",
+        "description": "O cadastro vigente (com a fonte de cada campo), as pendências, os responsáveis (vigentes e encerrados), os fundos geridos (com as subclasses ativas) e os documentos. Por padrão (`exibir=vigentes`) só o que vale hoje: a versão mais nova de cada tipo, dentro da validade; `fora_de_vigencia` conta o que ficou de fora (`vencidos`, `substituidos`, `retirados`, `comunicados`) e `exibir=todos` traz tudo. Cada documento tem a `situacao` e a `validade_situacao`. O histórico completo é da Governança da gestora (`/task/agenda/history?gestora_id=`). O nome e o CNPJ vêm da organização.",
         "tags": ["Cadastro › Gestoras"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
@@ -27045,6 +27130,12 @@
             "in": "path",
             "required": true,
             "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "exibir",
+            "in": "query",
+            "description": "`vigentes` (padrão) mostra só os documentos que valem hoje; `todos` traz também versões anteriores, vencidos e retirados",
+            "schema": { "type": "string", "enum": ["vigentes", "todos"], "default": "vigentes" }
           }
         ]
       },

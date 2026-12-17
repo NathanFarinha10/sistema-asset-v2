@@ -5,6 +5,7 @@ import type {
   DocumentBody,
   EndOfficerBody,
   ListManagersQuery,
+  ManagerDetailQuery,
   OfficerBody,
   UpdateManagerBody,
 } from '../schemas/managerSchemas';
@@ -97,7 +98,8 @@ export const listManagers: RequestHandler = async (req, res, next) => {
 
 export const getManager: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const d = await managerService.detail(req.params.id);
+    const show = (req.query as unknown as ManagerDetailQuery).exibir;
+    const d = await managerService.detail(req.params.id, new Date(), show);
     // A fonte de cada campo, com o nome do contrato (a base guarda o nome interno).
     const contractName: Record<string, string> = CONTRACT_NAME;
     res.json({
@@ -131,6 +133,7 @@ export const getManager: RequestHandler<{ id: string }> = async (req, res, next)
         tipo_anbima: f.anbimaTypeCode,
         classes_ativas: f.activeClasses,
       })),
+      fora_de_vigencia: d.outside,
       documentos: d.documents.map((doc) => ({
         id: doc.id,
         tipo: doc.type,
@@ -138,6 +141,7 @@ export const getManager: RequestHandler<{ id: string }> = async (req, res, next)
         data_ref: day(doc.refDate),
         validade: day(doc.validTo),
         validade_situacao: doc.withdrawnAt ? null : d.documentState(doc.validTo),
+        situacao: d.standingOf(doc.id),
         arquivo: doc.fileName,
         tamanho: doc.fileSize,
         enviado_por: doc.createdBy ? (d.people.get(doc.createdBy) ?? null) : null,

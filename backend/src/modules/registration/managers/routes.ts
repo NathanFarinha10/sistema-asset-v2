@@ -23,6 +23,7 @@ import {
   documentBodySchema,
   endOfficerBodySchema,
   listManagersQuerySchema,
+  managerDetailQuerySchema,
   managerIdParamsSchema,
   officerBodySchema,
   updateManagerBodySchema,
@@ -81,7 +82,7 @@ managerRouter.get(
   '/:id',
   authenticate,
   guardManagerOf('unit'),
-  validateRequest({ params: managerIdParamsSchema }),
+  validateRequest({ params: managerIdParamsSchema, query: managerDetailQuerySchema }),
   getManager,
 );
 managerRouter.patch(

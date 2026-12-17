@@ -8,7 +8,7 @@ export const isManagerKey = (value: string): boolean => MANAGER_KEY.test(value);
 /**
  * As abas da página da gestora que já têm conteúdo (a aba sem conteúdo não aparece): Panorama
  * (os números e a composição do AUM da gestora), Carteira (os fundos que ela gere), Governança
- * (os documentos, os mesmos do Cadastro) e Cadastro (a ficha resumida).
+ * (a Agenda dos eventos e o Histórico dos documentos) e Cadastro (a ficha resumida).
  */
 export const MANAGER_TABS = ['panorama', 'carteira', 'governanca', 'cadastro'] as const;
 export type ManagerTab = (typeof MANAGER_TABS)[number];
@@ -17,12 +17,23 @@ export const isManagerTab = (value: string): value is ManagerTab =>
 
 /**
  * Os nomes que a gestora lê nas abas. Os do modelo de sete abas valem para as outras entidades:
- * aqui a Carteira são os "Fundos Geridos" e a Governança são os "Documentos".
+ * aqui a Carteira são os "Fundos Geridos".
  */
 export const MANAGER_TAB_LABELS: Partial<Record<ManagerTab, string>> = {
   carteira: 'Fundos Geridos',
-  governanca: 'Documentos',
 };
+
+/** As sub-abas da Governança da gestora: o que vem a vencer e o que já aconteceu. */
+export const MANAGER_SUB_TABS = { governanca: ['agenda', 'historico'] } as const;
+export const MANAGER_SUB_TAB_LABELS: Record<string, string> = {
+  agenda: 'Agenda',
+  historico: 'Histórico',
+};
+export const managerSubTabs = (tab: string): readonly string[] =>
+  (MANAGER_SUB_TABS as Record<string, readonly string[]>)[tab] ?? [];
+export const defaultManagerSubTab = (tab: string): string | undefined => managerSubTabs(tab)[0];
+export const isManagerSubTab = (tab: string, sub: string | undefined): boolean =>
+  sub !== undefined && managerSubTabs(tab).includes(sub);
 
 /**
  * Cadastro e documentos são de quem tem CNPJ: a "gestora não informada" é só um agrupamento de
