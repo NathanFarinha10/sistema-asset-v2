@@ -471,8 +471,7 @@
         "analise",
         "resultados",
         "risco",
-        "governanca",
-        "cadastro"
+        "governanca"
       ],
       "subAbas": {
         "carteira": [
@@ -498,15 +497,7 @@
       "id": "classe",
       "label": "Subclasse",
       "rota": "/operacao/fundos/:id/classes/:classe/:aba",
-      "abas": [
-        "panorama",
-        "carteira",
-        "analise",
-        "resultados",
-        "risco",
-        "governanca",
-        "cadastro"
-      ]
+      "abas": ["panorama", "carteira", "analise", "resultados", "risco", "governanca"]
     },
     {
       "id": "ativo",

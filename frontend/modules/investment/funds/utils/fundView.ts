@@ -63,7 +63,10 @@ export function chosenClassId(
 /** Atraso de carteira que merece cor de alerta: mais de uma semana. */
 export const isLate = (days: number | null) => days !== null && days > 7;
 
-/** As abas do fundo que já têm conteúdo (a aba sem conteúdo não aparece). */
+/**
+ * As abas do fundo que já têm conteúdo (a aba sem conteúdo não aparece). O fundo não tem aba
+ * Cadastro: a ficha mora no Panorama, e a edição, em Cadastro › Fundos.
+ */
 export const FUND_TABS = [
   'panorama',
   'carteira',
@@ -71,7 +74,6 @@ export const FUND_TABS = [
   'resultados',
   'risco',
   'governanca',
-  'cadastro',
 ] as const;
 export type FundTab = (typeof FUND_TABS)[number];
 export const isFundTab = (tab: string): tab is FundTab =>

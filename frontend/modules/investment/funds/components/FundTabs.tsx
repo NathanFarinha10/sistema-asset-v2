@@ -4,16 +4,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { AssetClassEvolutionCard } from '@/modules/investment/assets';
-import { DataTable } from '@/shared/components/ui/DataTable';
-import { FactList, PanelSection } from '@/shared/components/ui/FactList';
-import { Pill } from '@/shared/components/ui/Pill';
-import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { useRemote } from '@/shared/lib/useRemote';
-import { formatCnpj, formatDate, formatNumber } from '@/shared/utils/format';
+import { PanelSection } from '@/shared/components/ui/FactList';
+import { EmptyState } from '@/shared/components/ui/States';
 
 import type { FundDetail } from '../schemas/funds.schemas';
-import { getFundRegistry } from '../services/funds.service';
-import { CLASS_KIND_LABELS } from '../utils/fundView';
 import { monthOf } from '../utils/portfolioTools';
 
 import { CapitalFlowsPanel } from '@/modules/investment/capital-flows';
@@ -220,99 +214,5 @@ function MovementsSections({
       </PanelSection>
       <FundEventsPanel classId={classId} canWrite={canLaunchEvent} />
     </>
-  );
-}
-
-const loadRegistry = (key: string) => {
-  const [id, query = ''] = key.split('?');
-  return getFundRegistry(id, new URLSearchParams(query));
-};
-
-/** Cadastro: resumo de leitura; a edição fica em Cadastro › Fundos e subclasses. */
-export function FundRegistryTab({ fundId, query }: { fundId: string; query: string }) {
-  const remote = useRemote(`${fundId}?${query}`, loadRegistry);
-  if (remote?.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
-  if (remote?.status === 'error') {
-    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
-  }
-  if (remote?.status !== 'ready') return null;
-  const fund = remote.data;
-  const party = (p: { cnpj: string | null; nome: string | null } | null) =>
-    p ? [p.nome, formatCnpj(p.cnpj)].filter(Boolean).join(' · ') : null;
-  const fee = (value: number | null) => (value === null ? null : `${formatNumber(value, 4)}% a.a.`);
-
-  return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <h3 className="text-heading-md text-ink-heading">Ficha</h3>
-          <Link
-            href={`/cadastro/fundos?fundo=${fund.id}`}
-            className="inline-flex min-h-9 items-center rounded-full border border-hairline-input px-4 text-body-md text-ink hover:bg-canvas-soft"
-          >
-            Editar no Cadastro
-          </Link>
-        </div>
-        <FactList
-          items={[
-            [
-              'CNPJ',
-              <span key="c" className="tnum">
-                {formatCnpj(fund.cnpj)}
-              </span>,
-            ],
-            ['Tipo ANBIMA', fund.tipo_anbima],
-            ['Condomínio', fund.condominio],
-            [
-              'Listado',
-              fund.listado === null ? null : fund.listado ? `Sim (${fund.ticker ?? '—'})` : 'Não',
-            ],
-            ['Gestora', party(fund.gestora)],
-            ['Administrador', party(fund.administrador)],
-            ['Custodiante', party(fund.custodiante)],
-            ['Taxa de gestão', fee(fund.taxas.gestao)],
-            ['Taxa de administração', fee(fund.taxas.administracao)],
-            ['Taxa de custódia', fee(fund.taxas.custodia)],
-          ]}
-        />
-      </section>
-      <PanelSection title="Subclasses">
-        <DataTable
-          caption="Subclasses do cadastro"
-          rows={fund.classes}
-          getRowKey={(row) => row.id}
-          density="dense"
-          columns={[
-            {
-              key: 'nome',
-              header: 'Subclasse',
-              render: (row) => (
-                <span className="inline-flex items-center gap-2">
-                  {row.nome}
-                  {row.encerrada ? <Pill>encerrada</Pill> : null}
-                </span>
-              ),
-            },
-            {
-              key: 'tipo',
-              header: 'Tipo',
-              render: (row) => CLASS_KIND_LABELS[row.tipo] ?? row.tipo,
-            },
-            {
-              key: 'isin',
-              header: 'ISIN',
-              render: (row) => row.identificadores.find((i) => i.tipo === 'isin')?.valor ?? '—',
-            },
-            {
-              key: 'vigencia',
-              header: 'Vigência',
-              numeric: true,
-              render: (row) =>
-                `${formatDate(row.vigente_desde)}${row.vigente_ate ? ` a ${formatDate(row.vigente_ate)}` : ''}`,
-            },
-          ]}
-        />
-      </PanelSection>
-    </div>
   );
 }

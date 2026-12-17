@@ -273,7 +273,7 @@ export function FundSheet({
       actions={
         <Link
           href={`/cadastro/fundos?fundo=${fund.id}&ficha=ficha`}
-          className="text-body-md text-primary underline-offset-2 hover:underline"
+          className="inline-flex min-h-9 items-center rounded-full border border-hairline-input px-4 text-body-md text-ink hover:bg-canvas-soft"
         >
           Editar no Cadastro
         </Link>

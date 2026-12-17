@@ -40,7 +40,7 @@ import {
 
 import { FundComposition, FundMaturities } from './FundAnalysisPanels';
 import { FundReportButton } from './FundReportButton';
-import { FundPanorama, FundPortfolio, FundRegistryTab } from './FundTabs';
+import { FundPanorama, FundPortfolio } from './FundTabs';
 
 const loadFund = (key: string) => {
   const [id, query = ''] = key.split('?');
@@ -80,7 +80,7 @@ export interface FundPageProps {
 /**
  * A página do fundo (arquitetura de páginas › Página de entidade): caminho, cabeçalho,
  * números-chave e as abas que já têm conteúdo (Panorama, Carteira, Análise, Resultados, Risco,
- * Governança, Cadastro). As outras entram quando houver o que mostrar.
+ * Governança). As outras entram quando houver o que mostrar. A ficha do fundo mora no Panorama.
  */
 export function FundPage({
   id,
@@ -242,7 +242,6 @@ export function FundPage({
           canEditCostAnchors={canEditCostAnchors}
         />
       ) : null}
-      {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}
       {tab === 'risco' && activeSub === 'indicadores' ? (
         <FundRiskPanel
           fundId={fund.id}

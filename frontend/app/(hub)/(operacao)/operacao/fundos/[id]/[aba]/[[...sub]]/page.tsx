@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { z } from 'zod';
 
@@ -19,6 +19,8 @@ export default async function Page({
   params: Promise<{ id: string; aba: string; sub?: string[] }>;
 }) {
   const { id, aba, sub = [] } = await params;
+  // A aba Cadastro saiu da página do fundo (a ficha mora no Panorama): o endereço antigo segue valendo.
+  if (aba === 'cadastro' && uuid.safeParse(id).success) redirect(`/operacao/fundos/${id}/panorama`);
   if (!uuid.safeParse(id).success || !isFundTab(aba) || sub.length > 1) notFound();
   const subTab = sub[0];
   if (subTab !== undefined && !isFundSubTab(aba, subTab)) notFound();

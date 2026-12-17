@@ -66,6 +66,8 @@ describe('estado do dado dos fundos', () => {
     expect(isFundTab('risco')).toBe(true);
     expect(isFundTab('resultados')).toBe(true);
     expect(isFundTab('governanca')).toBe(true);
+    // O fundo não tem aba Cadastro: a ficha mora no Panorama.
+    expect(isFundTab('cadastro')).toBe(false);
     expect(isFundTab('inexistente')).toBe(false);
   });
 

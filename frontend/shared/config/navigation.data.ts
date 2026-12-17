@@ -497,7 +497,7 @@ export const NAVIGATION_DATA: NavigationData = {
       label: 'Fundo',
       route: '/operacao/fundos/:id/:aba',
       shortRoute: '/f/:id',
-      tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
+      tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca'],
       subTabs: {
         carteira: [
           'Posição do dia',
@@ -517,7 +517,7 @@ export const NAVIGATION_DATA: NavigationData = {
       id: 'classe',
       label: 'Subclasse',
       route: '/operacao/fundos/:id/classes/:classe/:aba',
-      tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
+      tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca'],
       subTabs: {},
     },
     {
